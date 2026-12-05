@@ -1,0 +1,55 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { defaultImages, type Kit } from '../kit';
+import type { AssetSpec } from '../copy';
+
+export type Resolved = { values: Record<string, string>; agency: string };
+export type ToHtml = (r: Resolved, spec: AssetSpec, kit: Kit) => string;
+
+export const LABEL = 'Unofficial concept';
+
+export const esc = (s: string) =>
+  String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+// Single pass, so a slot value containing "{{x}}" is never expanded. Unknown placeholders throw.
+export function fill(template: string, vars: Record<string, string>): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => {
+    if (!Object.hasOwn(vars, key)) throw new Error(`unresolved template slot {{${key}}}`);
+    return vars[key];
+  });
+}
+
+const cache = new Map<string, string>();
+const dataUri = (path: string, mime: string) => {
+  let hit = cache.get(path);
+  if (!hit) cache.set(path, (hit = `data:${mime};base64,${readFileSync(path).toString('base64')}`));
+  return hit;
+};
+// Brand art lives in the kit. logo-on-dark.svg is the variant for dark slides.
+export const asset = (kit: Kit, rel: string) => dataUri(join(kit.dir, 'assets', rel), 'image/svg+xml');
+export const style = (kit: Kit, file: string) => readFileSync(join(kit.dir, 'styles', file), 'utf8');
+
+// The figure stays large; its unit and qualifier words are set small so long facts fit.
+export function figure(text: string): string {
+  const m = /^(.*?)([<>~+$]?\d[\d,.]*(?:[-–]\d[\d,.]*)?[%+x]?)(.*)$/.exec(text);
+  if (!m) return esc(text);
+  const small = (s: string) => (s.trim() ? `<span style="display:block;font-size:.34em;line-height:1.2;letter-spacing:0">${esc(s.trim())}</span>` : '');
+  return `${small(m[1])}${esc(m[2])}${small(m[3])}`;
+}
+
+export function fontCss(kit: Kit): string {
+  return kit.config.fonts.map(({ family, file, weight }) =>
+    `@font-face { font-family: "${family}"; font-weight: ${weight}; font-display: block; src: url("${dataUri(join(kit.dir, 'fonts', file), 'font/woff2')}") format("woff2"); }`,
+  ).join('\n');
+}
+
+export const template = (kit: Kit, family: string, file = 'template.html') =>
+  readFileSync(join(kit.dir, 'templates', family, file), 'utf8');
+
+const MIME: Record<string, string> = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+// An image slot value is "default:<key>"; check has already rejected unknown keys.
+export function imageUri(kit: Kit, value: string): string {
+  const file = defaultImages(kit)[value.replace(/^default:/, '')];
+  if (!file) throw new Error(`unknown default image "${value}"`);
+  return dataUri(join(kit.dir, 'assets', 'defaults', file), MIME[file.split('.').pop()!]);
+}
