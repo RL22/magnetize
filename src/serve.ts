@@ -16,13 +16,18 @@ import { readBrandLogo } from './onboarding';
 import * as detect from './reviewer-detect';
 import * as runner from './reviewer';
 import type { Provider, ReviewFile } from './reviewer-types';
+import type { BridgeSubmission } from './bridge';
+
+export type BridgeHooks = {
+  onBridgeSubmit?: (payload: BridgeSubmission) => void;
+};
 
 // Reviewer pieces are injectable so tests never touch a real CLI.
 export type ReviewerDeps = {
   probeProviders: typeof detect.probeProviders; pickReviewer: typeof detect.pickReviewer;
   readReview: typeof runner.readReview; runReview: typeof runner.runReview;
 };
-type Ctx = { root: string; deps: ReviewerDeps; reviewing: Set<string> };
+type Ctx = { root: string; deps: ReviewerDeps; reviewing: Set<string>; bridge: BridgeHooks };
 const realDeps: ReviewerDeps = { ...detect, ...runner };
 const PROVIDER_LIST: readonly string[] = ['claude', 'codex', 'agy'];
 
@@ -199,6 +204,11 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
     return { approved: clean.map((a) => a.jobId) };
   }
   if (at(/^\/api\/stories\/([a-z0-9-]+)\/export$/)) return exportStory(root, m![1]);
+  if (path === '/api/bridge/submit') {
+    if (!body || typeof body.kind !== 'string') throw new HttpError(400, 'missing bridge submission kind');
+    ctx.bridge.onBridgeSubmit?.(body as BridgeSubmission);
+    return { ok: true, message: 'Sent back to your agent.' };
+  }
   if (at(/^\/api\/runs\/([a-f0-9]+)\/cancel$/)) {
     cancel(m![1]);
     return { ok: true };
@@ -206,10 +216,10 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
   throw new HttpError(404, 'not found');
 }
 
-export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<ReviewerDeps> = {}) {
+export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<ReviewerDeps> = {}, bridge: BridgeHooks = {}) {
   mkdirSync(rootDir, { recursive: true });
   const root = realpathSync(rootDir);
-  const ctx: Ctx = { root, deps: { ...realDeps, ...reviewerDeps }, reviewing: new Set() };
+  const ctx: Ctx = { root, deps: { ...realDeps, ...reviewerDeps }, reviewing: new Set(), bridge };
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port,
@@ -222,7 +232,8 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
         if (!hosts.includes(req.headers.get('host') ?? '')) throw new HttpError(403, 'wrong host');
         if (req.method === 'POST') {
           const origin = req.headers.get('origin');
-          if (!origin || !hosts.some((h) => origin === `http://${h}`) || req.headers.get('x-dialed') !== 'page') {
+          const pageHeader = req.headers.get('x-magnetize') === 'page' || req.headers.get('x-dialed') === 'page';
+          if (!origin || !hosts.some((h) => origin === `http://${h}`) || !pageHeader) {
             throw new HttpError(403, 'only the review page can do this');
           }
         }

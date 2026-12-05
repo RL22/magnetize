@@ -7,6 +7,7 @@ import { addCandidate, addStory, isConfirmed, readMaterial } from './source';
 import { run } from './run';
 import { listStoryIds, storyAssets } from './state';
 import { serve } from './serve';
+import { runBridge } from './bridge';
 import { formatStats, stats } from './stats';
 import { checkKit, newKit } from './kit-tools';
 import { DEFAULT_KIT_DIR, KITS_DIR, resolveKitDir } from './kit';
@@ -79,6 +80,19 @@ async function main(argv: string[]): Promise<number> {
         initBrandKit(name, input, kits);
         console.log(`created starter brand kit: ${dir}\nURL and assets were not automatically analyzed; review and replace remaining sample details.`);
       }
+      return 0;
+    }
+    case 'bridge': {
+      const target = rest[0];
+      if (target !== 'onboarding' && target !== 'review') throw new Usage();
+      const storyId = rest[1];
+      const submission = await runBridge({
+        root,
+        route: target === 'onboarding' ? '/onboarding' : '/review',
+        storyId,
+        onReady(url) { console.error(`Magnetize browser bridge open: ${url}`); },
+      });
+      console.log(JSON.stringify(submission, null, 2));
       return 0;
     }
     case 'serve': {
