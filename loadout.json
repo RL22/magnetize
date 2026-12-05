@@ -1,0 +1,168 @@
+{
+  "$comment": "Global tool list for the writer agents and intake. tier core = npm modules (bun install); heavy = binaries (dialed doctor checks them); mlx = Apple silicon only. agent:true tools may be run by a writer through `dialed tool`, on files inside its own folders, with no shell and no network.",
+  "limits": {
+    "timeoutSeconds": 60,
+    "maxOutputBytes": 1048576
+  },
+  "tools": [
+    {
+      "id": "sharp",
+      "tier": "core",
+      "kind": "npm",
+      "module": "sharp",
+      "purpose": "resize, convert and quantize raster images at intake",
+      "agent": false,
+      "install": "bun add sharp"
+    },
+    {
+      "id": "resvg",
+      "tier": "core",
+      "kind": "npm",
+      "module": "@resvg/resvg-js",
+      "purpose": "render SVG to PNG",
+      "agent": false,
+      "install": "bun add @resvg/resvg-js"
+    },
+    {
+      "id": "svgo",
+      "tier": "core",
+      "kind": "npm",
+      "module": "svgo",
+      "purpose": "optimize SVG",
+      "agent": false,
+      "install": "bun add svgo"
+    },
+    {
+      "id": "unpdf",
+      "tier": "core",
+      "kind": "npm",
+      "module": "unpdf",
+      "purpose": "extract text from PDF sources",
+      "agent": false,
+      "install": "bun add unpdf"
+    },
+    {
+      "id": "mammoth",
+      "tier": "core",
+      "kind": "npm",
+      "module": "mammoth",
+      "purpose": "extract text from docx sources",
+      "agent": false,
+      "install": "bun add mammoth"
+    },
+    {
+      "id": "subset-font",
+      "tier": "core",
+      "kind": "npm",
+      "module": "subset-font",
+      "purpose": "subset and convert fonts to WOFF2",
+      "agent": false,
+      "install": "bun add subset-font"
+    },
+    {
+      "id": "ffmpeg",
+      "tier": "heavy",
+      "kind": "bin",
+      "cmd": "ffmpeg",
+      "purpose": "video, audio and email GIF conversion",
+      "agent": true,
+      "install": "brew install ffmpeg"
+    },
+    {
+      "id": "pandoc",
+      "tier": "heavy",
+      "kind": "bin",
+      "cmd": "pandoc",
+      "purpose": "convert documents to text",
+      "agent": true,
+      "install": "brew install pandoc"
+    },
+    {
+      "id": "exiftool",
+      "tier": "heavy",
+      "kind": "bin",
+      "cmd": "exiftool",
+      "purpose": "read and strip image metadata",
+      "agent": true,
+      "install": "brew install exiftool"
+    },
+    {
+      "id": "gifsicle",
+      "tier": "heavy",
+      "kind": "bin",
+      "cmd": "gifsicle",
+      "purpose": "shrink animated GIFs",
+      "agent": true,
+      "install": "brew install gifsicle"
+    },
+    {
+      "id": "pdftotext",
+      "tier": "heavy",
+      "kind": "bin",
+      "cmd": "pdftotext",
+      "purpose": "extract text from PDF sources",
+      "agent": true,
+      "install": "brew install poppler"
+    },
+    {
+      "id": "tesseract",
+      "tier": "heavy",
+      "kind": "bin",
+      "cmd": "tesseract",
+      "purpose": "OCR text from screenshots",
+      "agent": true,
+      "install": "brew install tesseract"
+    },
+    {
+      "id": "vale",
+      "tier": "heavy",
+      "kind": "bin",
+      "cmd": "vale",
+      "purpose": "lint prose against brand voice rules",
+      "agent": true,
+      "install": "brew install vale"
+    },
+    {
+      "id": "typos",
+      "tier": "heavy",
+      "kind": "bin",
+      "cmd": "typos",
+      "purpose": "spell check slot text",
+      "agent": true,
+      "install": "brew install typos-cli"
+    },
+    {
+      "id": "pastel",
+      "tier": "heavy",
+      "kind": "bin",
+      "cmd": "pastel",
+      "purpose": "colour conversion and contrast",
+      "agent": true,
+      "install": "brew install pastel"
+    },
+    {
+      "id": "mlx-whisper",
+      "tier": "mlx",
+      "kind": "bin",
+      "cmd": "mlx_whisper",
+      "purpose": "transcribe audio and video sources",
+      "agent": false,
+      "install": "uv tool install mlx-whisper",
+      "platforms": [
+        "darwin-arm64"
+      ]
+    },
+    {
+      "id": "mflux",
+      "tier": "mlx",
+      "kind": "bin",
+      "cmd": "mflux-generate",
+      "purpose": "generate default images",
+      "agent": false,
+      "install": "uv tool install mflux",
+      "platforms": [
+        "darwin-arm64"
+      ]
+    }
+  ]
+}
