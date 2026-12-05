@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Magnetize — Review &amp; Approve</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@0.3.2/dist/basecoat.cdn.min.css" />
+</head>
+<body class="bg-background text-foreground min-h-screen antialiased">
+  <header class="border-b bg-card">
+    <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="font-semibold tracking-tight text-lg">Magnetize</span>
+        <span class="badge-secondary">Phase 2 · Marketer Review</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="kit-badge" class="badge-outline">Loading kit…</span>
+        <a href="/onboarding" class="btn-ghost btn-sm">Brand Kit Setup</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-6 py-8 space-y-8">
+    <!-- Phase 2 Intake: Source + Audience + Goal -->
+    <section class="card">
+      <header>
+        <h2>New Source Brief</h2>
+        <p>Paste a customer story, transcript, brief, or email. Select your audience and state the goal.</p>
+      </header>
+      <section class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="space-y-1.5">
+            <label for="audience-select" class="label">Audience</label>
+            <select id="audience-select" class="select">
+              <option value="Clinical Ops & Home Health Leaders">Clinical Ops &amp; Home Health Leaders</option>
+              <option value="Founders & Executives">Founders &amp; Executives</option>
+              <option value="Marketing & Growth Teams">Marketing &amp; Growth Teams</option>
+              <option value="General Buyers">General Buyers</option>
+            </select>
+          </div>
+          <div class="space-y-1.5">
+            <label for="goal-input" class="label">Goal</label>
+            <input id="goal-input" class="input" placeholder="e.g. Book 15-minute product demos" />
+          </div>
+        </div>
+        <div class="space-y-1.5">
+          <label for="source-text" class="label">Source Text</label>
+          <textarea id="source-text" class="textarea min-h-32" placeholder="Paste customer story, call transcript, launch brief, or email…"></textarea>
+        </div>
+        <div class="flex items-center gap-3">
+          <button id="submit-intake-btn" type="button" class="btn">Create Source &amp; Send to Agent</button>
+          <span id="intake-status" class="text-sm text-muted-foreground"></span>
+        </div>
+      </section>
+    </section>
+
+    <!-- Active Sources & Asset Review -->
+    <section class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <label for="story-select" class="label">Active Source</label>
+          <select id="story-select" class="select w-64"></select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="approve-clean-btn" type="button" class="btn-outline btn-sm" disabled>Approve All Clean</button>
+          <button id="export-btn" type="button" class="btn btn-sm" disabled>Export Approved Bundle</button>
+        </div>
+      </div>
+
+      <div id="review-status" class="text-sm text-muted-foreground"></div>
+      <div id="assets-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+    </section>
+
+    <!-- Ask Agent to Revise (Bridge Round-Trip) -->
+    <section id="revise-card" class="card hidden">
+      <header>
+        <h2>Ask Agent to Revise</h2>
+        <p>Send revision notes back to your active agent session to rewrite <code>copy.md</code>.</p>
+      </header>
+      <section class="space-y-3">
+        <textarea id="revise-notes" class="textarea min-h-24" placeholder="e.g. Make the LinkedIn hook punchier and focus on charting time saved."></textarea>
+        <div class="flex items-center gap-3">
+          <button id="send-revise-btn" type="button" class="btn-outline">Send Revision to Agent</button>
+          <span id="revise-status" class="text-sm text-muted-foreground"></span>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script type="module">
+    const headers = { 'content-type': 'application/json', 'x-magnetize': 'page' };
+    const $ = (id) => document.getElementById(id);
+    let currentStoryId = new URLSearchParams(location.search).get('story') || '';
+    let currentView = null;
+
+    async function loadBrandKit() {
+      const res = await fetch('/api/brand-kit');
+      if (!res.ok) return;
+      const kit = await res.json();
+      $('kit-badge').textContent = kit.brandName + (kit.isSample ? ' (sample)' : '');
+    }
+
+    async function loadStories() {
+      const res = await fetch('/api/stories');
+      const stories = await res.json();
+      const select = $('story-select');
+      if (!stories.length) {
+        select.innerHTML = '<option value="">No sources yet</option>';
+        $('assets-grid').innerHTML = '';
+        return;
+      }
+      select.innerHTML = stories.map((s) => `<option value="${s.storyId}">${s.storyId}</option>`).join('');
+      if (!currentStoryId || !stories.some((s) => s.storyId === currentStoryId)) {
+        currentStoryId = stories[0].storyId;
+      }
+      select.value = currentStoryId;
+      await loadStoryView(currentStoryId);
+    }
+
+    async function loadStoryView(storyId) {
+      if (!storyId) return;
+      const res = await fetch(`/api/stories/${storyId}`);
+      if (!res.ok) return;
+      currentView = await res.json();
+      $('approve-clean-btn').disabled = !currentView.assets.length;
+      $('export-btn').disabled = !currentView.assets.some((a) => a.approved);
+      $('revise-card').classList.remove('hidden');
+
+      const grid = $('assets-grid');
+      if (!currentView.assets.length) {
+        grid.innerHTML = '<p class="text-sm text-muted-foreground">No rendered assets yet for this source.</p>';
+        return;
+      }
+
+      grid.innerHTML = currentView.assets.map((a) => {
+        const blocked = a.findings.some((f) => f.sev === 'BLOCK');
+        const badge = a.approved
+          ? '<span class="badge">Approved</span>'
+          : blocked
+            ? '<span class="badge-destructive">Blocked</span>'
+            : '<span class="badge-secondary">Ready</span>';
+        const preview = a.family === 'text' && a.text
+          ? `<pre class="p-3 bg-muted rounded text-xs whitespace-pre-wrap">${JSON.stringify(a.text, null, 2)}</pre>`
+          : a.hash
+            ? `<img src="/api/jobs/${a.jobId}/preview/${a.hash}" alt="${a.jobId}" class="w-full rounded border bg-white" />`
+            : '<p class="text-xs text-muted-foreground">No preview</p>';
+        const findingsHtml = a.findings.length
+          ? `<ul class="text-xs space-y-1 text-destructive">${a.findings.map((f) => `<li>[${f.sev}] ${f.message}</li>`).join('')}</ul>`
+          : '';
+        return `
+          <article class="card">
+            <header class="flex items-center justify-between">
+              <div>
+                <h3 class="font-medium text-sm">${a.jobId}</h3>
+                <p class="text-xs text-muted-foreground">${a.family} · ${a.channel} · ${a.agent}</p>
+              </div>
+              ${badge}
+            </header>
+            <section class="space-y-3">
+              ${preview}
+              ${findingsHtml}
+              <div class="flex items-center gap-2">
+                <button type="button" class="btn btn-sm approve-one-btn" data-job="${a.jobId}" data-hash="${a.hash || ''}" ${a.approved || blocked || !a.hash ? 'disabled' : ''}>Approve</button>
+              </div>
+            </section>
+          </article>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.approve-one-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const res = await fetch(`/api/jobs/${btn.dataset.job}/approve`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ hash: btn.dataset.hash }),
+          });
+          if (res.ok) await loadStoryView(currentStoryId);
+        });
+      });
+    }
+
+    $('story-select').addEventListener('change', (e) => {
+      currentStoryId = e.target.value;
+      loadStoryView(currentStoryId);
+    });
+
+    $('submit-intake-btn').addEventListener('click', async () => {
+      const text = $('source-text').value.trim();
+      const audience = $('audience-select').value;
+      const goal = $('goal-input').value.trim() || 'Drive engagement';
+      if (!text) { $('intake-status').textContent = 'Paste source text first.'; return; }
+      $('intake-status').textContent = 'Saving source brief…';
+      const res = await fetch('/api/stories', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ stories: [text], audience, goal }),
+      });
+      const data = await res.json();
+      if (!res.ok) { $('intake-status').textContent = data.error || 'Failed to save source'; return; }
+      currentStoryId = data[0].storyId;
+      await fetch('/api/bridge/submit', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ kind: 'review.intake', storyId: currentStoryId, audience, goal }),
+      });
+      $('intake-status').textContent = `Created ${currentStoryId} and sent to your agent.`;
+      await loadStories();
+    });
+
+    $('approve-clean-btn').addEventListener('click', async () => {
+      if (!currentView) return;
+      const res = await fetch(`/api/stories/${currentStoryId}/approve-clean`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ assets: currentView.assets }),
+      });
+      if (res.ok) await loadStoryView(currentStoryId);
+    });
+
+    $('export-btn').addEventListener('click', async () => {
+      const res = await fetch(`/api/stories/${currentStoryId}/export`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        $('review-status').textContent = `Exported to ${data.dir || 'Downloads'}`;
+        await fetch('/api/bridge/submit', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ kind: 'review.approved', storyId: currentStoryId, exported: true }),
+        });
+      }
+    });
+
+    $('send-revise-btn').addEventListener('click', async () => {
+      const feedback = $('revise-notes').value.trim();
+      if (!feedback || !currentStoryId) return;
+      const res = await fetch('/api/bridge/submit', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ kind: 'review.revise', storyId: currentStoryId, agent: 'claude', feedback }),
+      });
+      if (res.ok) $('revise-status').textContent = 'Revision request sent back to your agent.';
+    });
+
+    loadBrandKit();
+    loadStories();
+  </script>
+</body>
+</html>
