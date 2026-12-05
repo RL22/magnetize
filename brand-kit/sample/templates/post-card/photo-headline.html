@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{{title}}</title>
+<style>
+{{fontCss}}
+{{styleCss}}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+/* --u is one design pixel at 1080 wide. Wide frames cap at 1.35x the height so text stays readable on landscape. */
+:root { --u: calc(min({{width}}px, {{height}}px * 1.35) / 1080); }
+html, body { width: {{width}}px; height: {{height}}px; overflow: hidden; background: var(--c-bg); color: var(--c-ink);
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.card { position: relative; width: {{width}}px; height: {{height}}px; overflow: hidden; }
+.mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.logo { position: absolute; z-index: 3; top: calc(var(--u) * 56); left: calc(var(--u) * 72); height: calc(var(--u) * 44); width: auto; }
+.strip { position: absolute; z-index: 3; left: calc(var(--u) * 72); right: calc(var(--u) * 72); bottom: calc(var(--u) * 40);
+  font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: calc(var(--u) * 22); line-height: 1.3;
+  border-top: 1px solid currentColor; padding-top: calc(var(--u) * 16); display: flex; justify-content: space-between; gap: 24px; }
+.photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: {{focus}}; }
+.scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(22,8,40,.88) 0%, rgba(22,8,40,.55) 38%, rgba(22,8,40,0) 68%), linear-gradient(to bottom, rgba(22,8,40,.55) 0%, rgba(22,8,40,0) 22%); }
+.headline { position: absolute; z-index: 3; left: calc(var(--u) * 72); right: calc(var(--u) * 72); bottom: calc(var(--u) * 132);
+  color: #fff; font-weight: 700; font-size: calc(var(--u) * 72); line-height: 1.08; letter-spacing: -0.02em; max-width: 18ch; }
+.strip { color: rgba(255,255,255,.82); }
+</style></head><body>
+<div class="card family-photo-headline">
+  <img class="photo" src="{{image}}" alt="{{altText}}">
+  <div class="scrim"></div>
+  <img class="logo" src="{{logoOnDark}}" alt="{{logoAlt}}">
+  <div class="headline" data-text-box>{{headline}}</div>
+  <div class="strip"><span>{{stripLeft}}</span><span>{{stripRight}}</span></div>
+</div></body></html>

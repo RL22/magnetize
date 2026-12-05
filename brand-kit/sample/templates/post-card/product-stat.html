@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{{title}}</title>
+<style>
+{{fontCss}}
+{{styleCss}}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --u: calc(min({{width}}px, {{height}}px * 1.35) / 1080); }
+html, body { width: {{width}}px; height: {{height}}px; overflow: hidden; background: var(--c-night, #1d1450); color: #fff;
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.card { position: relative; width: {{width}}px; height: {{height}}px; overflow: hidden; background: linear-gradient(160deg, #2a1d73 0%, #1d1450 70%); }
+.logo { position: absolute; z-index: 3; top: calc(var(--u) * 56); left: calc(var(--u) * 72); height: calc(var(--u) * 44); width: auto; }
+.mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.card { background: linear-gradient(160deg, #5b3fd0 0%, #7f62e8 100%); }
+.headline { position: absolute; left: calc(var(--u) * 72); top: 50%; transform: translateY(-50%); width: 46%; font-weight: 700; font-size: calc(var(--u) * 112); line-height: 1.02; letter-spacing: -0.03em; }
+.device { position: absolute; right: calc(var(--u) * 72); top: calc(var(--u) * 150); bottom: calc(var(--u) * 150); width: 40%; height: auto; object-fit: contain; object-position: center; }
+.tagline { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 56); text-align: center; font-size: calc(var(--u) * 38); font-weight: 500; }
+</style></head><body>
+<div class="card family-product-stat">
+  <img class="logo" src="{{logoOnDark}}" alt="{{logoAlt}}">
+  <div class="headline" data-text-box>{{headline}}</div>
+  <img class="device" src="{{image}}" alt="{{altText}}">
+  <div class="tagline" data-text-box>{{tagline}}</div>
+</div></body></html>

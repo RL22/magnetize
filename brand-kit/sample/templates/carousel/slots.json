@@ -1,0 +1,19 @@
+{
+  "slots": [
+    { "name": "eyebrow", "kind": "free", "maxLen": 40 },
+    { "name": "title", "kind": "free", "maxLen": 80, "required": true },
+    { "name": "problem", "kind": "free", "maxLen": 160, "required": true },
+    { "name": "change", "kind": "free", "maxLen": 160, "required": true },
+    { "name": "stat", "kind": "number-id", "required": true },
+    { "name": "statLabel", "kind": "free", "maxLen": 100, "required": true },
+    { "name": "quote", "kind": "quote-id", "required": true },
+    { "name": "cta", "kind": "free", "maxLen": 40, "required": true },
+    { "name": "altText", "kind": "free", "maxLen": 250, "required": true },
+    { "name": "link", "kind": "url", "required": true }
+  ],
+  "layouts": ["story"],
+  "channels": ["linkedin"],
+  "sizes": {
+    "story": { "width": 1080, "height": 1350 }
+  }
+}

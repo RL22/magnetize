@@ -1,0 +1,99 @@
+{
+  "patterns": [
+    {
+      "label": "SOC 2",
+      "pattern": "\\bsoc\\s*2\\b",
+      "flags": "i"
+    },
+    {
+      "label": "HITRUST",
+      "pattern": "\\bhitrust\\b",
+      "flags": "i"
+    },
+    {
+      "label": "HIPAA-certified",
+      "pattern": "\\bhipaa[- ]certified\\b",
+      "flags": "i"
+    },
+    {
+      "label": "HIPAA COMPLIANT",
+      "pattern": "\\bhipaa[- ]compliant\\b",
+      "flags": "i"
+    },
+    {
+      "label": "instantly",
+      "pattern": "\\binstantly\\b",
+      "flags": "i"
+    },
+    {
+      "label": "always",
+      "pattern": "\\balways\\b",
+      "flags": "i"
+    },
+    {
+      "label": "never",
+      "pattern": "\\bnever\\b",
+      "flags": "i"
+    },
+    {
+      "label": "guarantee",
+      "pattern": "\\bguarantee[sd]?\\b",
+      "flags": "i"
+    },
+    {
+      "label": "audit-proof",
+      "pattern": "\\baudit[- ]proof\\b",
+      "flags": "i"
+    },
+    {
+      "label": "replaces",
+      "pattern": "\\breplaces\\b",
+      "flags": "i"
+    },
+    {
+      "label": "HIPAA approval or guarantee",
+      "pattern": "\\bhipaa[- ](?:approved|guaranteed)\\b",
+      "flags": "i"
+    },
+    {
+      "label": "CMS-approved",
+      "pattern": "\\bcms[- ]approved\\b",
+      "flags": "i"
+    },
+    {
+      "label": "compliance guarantee",
+      "pattern": "\\b(?:guarantee[sd]?\\s+compliance|zero\\s+compliance\\s+risk)\\b",
+      "flags": "i"
+    },
+    {
+      "label": "universal outcome",
+      "pattern": "\\b(?:every\\s+agency|all\\s+agencies|everyone|zero\\s+errors|eliminates)\\b",
+      "flags": "i"
+    },
+    {
+      "label": "numeric promise",
+      "pattern": "\\b(?:you\\s+will|you\\s+can\\s+expect)\\b[^.!?\\n]*\\d",
+      "flags": "i"
+    },
+    {
+      "label": "generalized result",
+      "pattern": "\\b(?:typical|on\\s+average|most\\s+agencies|agencies\\s+save)\\b",
+      "flags": "i"
+    },
+    {
+      "label": "superlative",
+      "pattern": "\\b(?:best|(?:industry[- ])?leading|largest|fastest|most\\s+accurate|most\\s+comprehensive|only\\s+tool)\\b",
+      "flags": "i"
+    },
+    {
+      "label": "reimbursement promise",
+      "pattern": "\\b(?:maximize|boost|optimize)\\s+(?:your\\s+)?(?:reimbursement|revenue|coding)\\b",
+      "flags": "i"
+    },
+    {
+      "label": "time-sensitive wording",
+      "pattern": "\\b(?:recently|today|this\\s+week|yesterday|just\\s+announced)\\b",
+      "flags": "i"
+    }
+  ]
+}

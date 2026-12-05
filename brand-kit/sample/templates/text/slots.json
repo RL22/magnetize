@@ -1,0 +1,9 @@
+{
+  "slots": [
+    { "name": "body", "kind": "free", "required": true, "maxLenByChannel": { "linkedin": 3000, "email": 2000 } },
+    { "name": "subject", "kind": "free", "maxLen": 80, "required": true, "channels": ["email"] }
+  ],
+  "layouts": ["plain"],
+  "channels": ["linkedin", "email"],
+  "sizes": {}
+}

@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{TITLE}}</title>
+  <style>
+{{FONT_CSS}}
+
+    @page {
+      size: 1080px 1350px;
+      margin: 0;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 1080px;
+      margin: 0;
+      padding: 0;
+      background: #f5f6f7;
+      font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .deck {
+      width: 1080px;
+    }
+
+    /* Fixed 1080x1350 slide frame with exact pagination */
+    .slide {
+      position: relative;
+      width: 1080px;
+      height: 1350px;
+      padding: 64px 72px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: var(--s-bg);
+      color: var(--s-ink);
+      break-after: page;
+      page-break-after: always;
+    }
+
+    .slide:last-child {
+      break-after: auto;
+      page-break-after: auto;
+    }
+
+    /* =========================================================================
+       Part I Surface Tokens (design-language.md §2 & §7 — WCAG AA enforced)
+       Never place small white text on #3b3bd0 (fails AA; white on the new primary is 7.7:1).
+       All panels are flat (zero box-shadow).
+       ========================================================================= */
+    .surface-night {
+      --s-bg: #10131f;
+      --s-ink: #ffffff;
+      --s-body: #ffffff;
+      --s-muted: #dedefa;
+      --s-accent: #dedefa;
+      --s-eyebrow: #a3a3f5;
+      --s-symbol: #a3a3f5;
+      --s-cta-bg: #2c2ca8;
+      --s-cta-fg: #ffffff;
+      --s-panel-bg: #220f3d;
+      --s-panel-border: #4a3670;
+      --s-hairline: #4a3670;
+      --s-footer: #dedefa;
+      --s-badge-bg: #220f3d;
+      --s-badge-fg: #dedefa;
+      --s-badge-border: #4a3670;
+    }
+
+    .surface-alabaster {
+      --s-bg: #f5f6f7;
+      --s-ink: #1c2733;
+      --s-body: #444444;
+      --s-muted: #444444;
+      --s-accent: #2c2ca8;
+      --s-eyebrow: #1c2733;
+      --s-symbol: #2c2ca8;
+      --s-cta-bg: #10151b;
+      --s-cta-fg: #ffffff;
+      --s-panel-bg: #ffffff;
+      --s-panel-border: #a9b8c2;
+      --s-hairline: #a9b8c2;
+      --s-footer: #444444;
+      --s-badge-bg: #ffffff;
+      --s-badge-fg: #1c2733;
+      --s-badge-border: #a9b8c2;
+    }
+
+    .surface-cream {
+      --s-bg: #e8eaed;
+      --s-ink: #1c2733;
+      --s-body: #1c2733;
+      --s-muted: #1c2733;
+      --s-accent: #2c2ca8;
+      --s-eyebrow: #1c2733;
+      --s-symbol: #2c2ca8;
+      --s-cta-bg: #10151b;
+      --s-cta-fg: #ffffff;
+      --s-panel-bg: #ffffff;
+      --s-panel-border: #a9b8c2;
+      --s-hairline: #a9b8c2;
+      --s-footer: #1c2733;
+      --s-badge-bg: #ffffff;
+      --s-badge-fg: #1c2733;
+      --s-badge-border: #a9b8c2;
+    }
+
+    .surface-white {
+      --s-bg: #ffffff;
+      --s-ink: #1c2733;
+      --s-body: #444444;
+      --s-muted: #444444;
+      --s-accent: #2c2ca8;
+      --s-eyebrow: #1c2733;
+      --s-symbol: #2c2ca8;
+      --s-cta-bg: #10151b;
+      --s-cta-fg: #ffffff;
+      --s-panel-bg: #f5f6f7;
+      --s-panel-border: #d8dde3;
+      --s-hairline: #d8dde3;
+      --s-footer: #444444;
+      --s-badge-bg: #f5f6f7;
+      --s-badge-fg: #1c2733;
+      --s-badge-border: #d8dde3;
+    }
+
+    /* Ambient background glow + wave-lines (non-interactive, behind content) */
+    .bg-stage {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .bg-glow {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .surface-night .bg-glow {
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 0%, rgba(59,59,208, 0.26) 0%, rgba(59,59,208, 0.08) 46%, rgba(23, 9, 41, 0) 78%),
+        radial-gradient(ellipse 65% 45% at 85% 92%, rgba(59,59,208, 0.14) 0%, rgba(23, 9, 41, 0) 70%);
+    }
+
+    .surface-alabaster .bg-glow,
+    .surface-cream .bg-glow,
+    .surface-white .bg-glow {
+      background:
+        radial-gradient(ellipse 75% 40% at 50% 0%, rgba(59,59,208, 0.07) 0%, rgba(59,59,208, 0) 70%);
+    }
+
+    .bg-waves {
+      position: absolute;
+      left: 0;
+      bottom: 84px;
+      width: 100%;
+      height: auto;
+      pointer-events: none;
+    }
+
+    .surface-night .bg-waves { opacity: 0.44; }
+    .surface-alabaster .bg-waves { opacity: 0.18; }
+    .surface-cream .bg-waves { opacity: 0.2; }
+    .surface-white .bg-waves { opacity: 0.14; }
+
+    
+    .slide-header {
+      position: relative;
+      z-index: 2;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      min-height: 44px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1.25;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--s-eyebrow);
+      max-width: 680px;
+    }
+
+    .eyebrow-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 9999px;
+      background: #3b3bd0;
+      flex-shrink: 0;
+    }
+
+    .header-logo {
+      height: 38px;
+      width: auto;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    /* Main content area — monitored by overflow detector */
+    .slide-content {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 32px;
+      padding: 28px 0;
+    }
+
+    /* Typography */
+    .headline {
+      font-family: "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+      font-weight: 700;
+      font-size: 54px;
+      line-height: 1.14;
+      letter-spacing: -0.02em;
+      color: var(--s-ink);
+    }
+
+    .headline .accent {
+      color: var(--s-accent);
+    }
+
+    .lead {
+      font-family: "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+      font-weight: 500;
+      font-size: 27px;
+      line-height: 1.46;
+      color: var(--s-body);
+      max-width: 44ch;
+    }
+
+    /* Stat Hero Layout */
+    .layout-stat-hero .headline {
+      font-size: 50px;
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 36px 40px;
+      border-radius: 24px;
+      background: var(--s-panel-bg);
+      border: 1px solid var(--s-panel-border);
+      box-shadow: none;
+    }
+
+    .stat-figure {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-family: "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: var(--s-ink);
+    }
+
+    .stat-prefix {
+      font-size: 72px;
+      color: var(--s-symbol);
+      margin-right: 4px;
+    }
+
+    .stat-value {
+      font-size: 132px;
+      color: var(--s-ink);
+    }
+
+    .stat-unit {
+      font-size: 46px;
+      font-weight: 700;
+      color: var(--s-accent);
+      letter-spacing: -0.01em;
+    }
+
+    .stat-label {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 19px;
+      font-weight: 500;
+      line-height: 1.4;
+      color: var(--s-muted);
+    }
+
+    /* Inline stat badge (used when non-stat layouts also carry proof.stat) */
+    .stat-badge {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 14px;
+      align-self: flex-start;
+      padding: 16px 24px;
+      border-radius: 24px;
+      background: var(--s-badge-bg);
+      border: 1px solid var(--s-badge-border);
+      box-shadow: none;
+    }
+
+    .stat-badge-num {
+      font-family: "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+      font-weight: 700;
+      font-size: 36px;
+      line-height: 1;
+      color: var(--s-ink);
+    }
+
+    .stat-badge-num .stat-badge-sym {
+      color: var(--s-symbol);
+      margin-right: 2px;
+    }
+
+    .stat-badge-label {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--s-muted);
+    }
+
+    /* Quote Card Layout (Cream #ffffff flat card, 24px radius, #a9b8c2 border, #dedefa quote marks) */
+    .layout-quote-card .headline {
+      font-size: 42px;
+    }
+
+    .quote-panel {
+      background: #ffffff;
+      border: 1px solid #a9b8c2;
+      border-radius: 24px;
+      padding: 44px 48px;
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      color: #1c2733;
+    }
+
+    .surface-night .quote-panel {
+      background: #220f3d;
+      border-color: #4a3670;
+      color: #ffffff;
+    }
+
+    .quote-mark {
+      font-family: "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+      font-weight: 800;
+      font-size: 96px;
+      line-height: 0.65;
+      color: #dedefa;
+      user-select: none;
+    }
+
+    .quote-text {
+      font-family: "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+      font-weight: 700;
+      font-size: 30px;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+      color: #1c2733;
+    }
+
+    .surface-night .quote-text {
+      color: #ffffff;
+    }
+
+    .quote-attribution {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding-top: 20px;
+      border-top: 1px solid #d8dde3;
+    }
+
+    .surface-night .quote-attribution {
+      border-top-color: #4a3670;
+    }
+
+    .quote-avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      background: #dedefa;
+      color: #1c2733;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-weight: 500;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .quote-author {
+      font-weight: 700;
+      font-size: 21px;
+      line-height: 1.25;
+      color: #1c2733;
+    }
+
+    .surface-night .quote-author {
+      color: #ffffff;
+    }
+
+    .quote-role {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-weight: 400;
+      font-size: 16px;
+      line-height: 1.35;
+      color: #444444;
+      margin-top: 4px;
+    }
+
+    .surface-night .quote-role {
+      color: #dedefa;
+    }
+
+    /* Split Left-Right Layout */
+    .layout-split-lr .headline {
+      font-size: 46px;
+    }
+
+    .layout-split-lr .lead {
+      font-size: 24px;
+    }
+
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    .split-grid.cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .split-grid.cols-3 .split-card {
+      padding: 28px 24px;
+    }
+
+    .split-grid.cols-3 .split-card-body {
+      font-size: 21px;
+      line-height: 1.42;
+    }
+
+    .stat-mini-quote {
+      background: var(--s-panel-bg);
+      border: 1px solid var(--s-panel-border);
+      border-radius: 20px;
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stat-mini-quote blockquote {
+      font-family: "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+      font-weight: 500;
+      font-size: 21px;
+      line-height: 1.42;
+      color: var(--s-ink);
+    }
+
+    .stat-mini-quote .stat-mini-author {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--s-muted);
+    }
+
+    .split-card {
+      background: var(--s-panel-bg);
+      border: 1px solid var(--s-panel-border);
+      border-radius: 24px;
+      padding: 34px 32px;
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .split-card-index {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 36px;
+      border-radius: 9999px;
+      background: #2c2ca8;
+      color: #ffffff;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 15px;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+
+    .split-card-title {
+      font-weight: 700;
+      font-size: 24px;
+      line-height: 1.3;
+      color: var(--s-ink);
+    }
+
+    .split-card-body {
+      font-weight: 500;
+      font-size: 21px;
+      line-height: 1.45;
+      color: var(--s-body);
+    }
+
+    /* Checklist Guide & Numbered Item Cards */
+    .layout-checklist-guide .headline {
+      font-size: 46px;
+    }
+
+    .layout-checklist-guide .lead {
+      font-size: 24px;
+    }
+
+    .cards-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .item-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 20px;
+      padding: 22px 26px;
+      border-radius: 24px;
+      background: var(--s-panel-bg);
+      border: 1px solid var(--s-panel-border);
+      box-shadow: none;
+    }
+
+    .item-squircle {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: #3b3bd0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .item-num-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 9999px;
+      background: #2c2ca8;
+      color: #ffffff;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 15px;
+      font-weight: 500;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .item-copy {
+      font-weight: 500;
+      font-size: 23px;
+      line-height: 1.42;
+      color: var(--s-ink);
+    }
+
+    /* CTA + Trust Badges Row */
+    .action-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-top: 4px;
+    }
+
+    .cta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 18px 34px;
+      border-radius: 9999px;
+      background: var(--s-cta-bg);
+      color: var(--s-cta-fg);
+      font-family: "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+      font-weight: 700;
+      font-size: 22px;
+      line-height: 1.2;
+      text-decoration: none;
+      box-shadow: none;
+    }
+
+    .cta-url {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 17px;
+      font-weight: 500;
+      color: var(--s-muted);
+    }
+
+    .trust-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .trust-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 18px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 1px solid #a9b8c2;
+      color: #1c2733;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 14px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .surface-night .trust-pill {
+      border-color: #4a3670;
+    }
+
+    .trust-pill img {
+      width: 24px;
+      height: 22px;
+      display: block;
+    }
+
+    /* Crisp Footer Strip */
+    .slide-footer {
+      position: relative;
+      z-index: 2;
+      flex-shrink: 0;
+      border-top: 1px solid var(--s-hairline);
+      padding-top: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.35;
+      color: var(--s-footer);
+    }
+
+    .footer-concept {
+      white-space: nowrap;
+    }
+
+    .footer-counter {
+      font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <main class="deck">
+{{SLIDES_HTML}}
+  </main>
+  <script>
+    (function () {
+      function checkSlideOverflow() {
+        var slides = document.querySelectorAll('.slide');
+        for (var i = 0; i < slides.length; i++) {
+          var slide = slides[i];
+          var contentBox = slide.querySelector('[data-content-box]') || slide;
+          var footer = slide.querySelector('.slide-footer');
+          var overflowContent =
+            contentBox.scrollHeight > contentBox.clientHeight + 1 ||
+            contentBox.scrollWidth > contentBox.clientWidth + 1;
+          var overflowSlide =
+            slide.scrollHeight > slide.clientHeight + 1 ||
+            slide.scrollWidth > slide.clientWidth + 1;
+          var overflowFooter = footer && footer.scrollWidth > footer.clientWidth + 1;
+          if (overflowContent || overflowSlide || overflowFooter) {
+            slide.setAttribute('data-overflow', '1');
+          } else {
+            slide.removeAttribute('data-overflow');
+          }
+        }
+      }
+      checkSlideOverflow();
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(checkSlideOverflow);
+      }
+    })();
+  </script>
+</body>
+</html>

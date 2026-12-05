@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{{title}}</title>
+<style>
+{{fontCss}}
+{{styleCss}}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+/* --u is one design pixel at 1080 wide. Wide frames cap at 1.35x the height so text stays readable on landscape. */
+:root { --u: calc(min({{width}}px, {{height}}px * 1.35) / 1080); }
+html, body { width: {{width}}px; height: {{height}}px; overflow: hidden; background: var(--c-bg); color: var(--c-ink);
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.card { position: relative; width: {{width}}px; height: {{height}}px; overflow: hidden; }
+.mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.logo { position: absolute; z-index: 3; top: calc(var(--u) * 56); left: calc(var(--u) * 72); height: calc(var(--u) * 44); width: auto; }
+.strip { position: absolute; z-index: 3; left: calc(var(--u) * 72); right: calc(var(--u) * 72); bottom: calc(var(--u) * 40);
+  font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: calc(var(--u) * 22); line-height: 1.3;
+  border-top: 1px solid currentColor; padding-top: calc(var(--u) * 16); display: flex; justify-content: space-between; gap: 24px; }
+.body { position: absolute; z-index: 2; inset: calc(var(--u) * 140) calc(var(--u) * 72) calc(var(--u) * 112); display: flex; flex-direction: column; gap: calc(var(--u) * 44); }
+.headline { font-weight: 700; font-size: calc(var(--u) * 56); line-height: 1.1; letter-spacing: -0.02em; max-width: 22ch; }
+.stats { flex: 1; display: grid; grid-template-rows: repeat(3, 1fr); gap: calc(var(--u) * 20); min-height: 0; }
+.stat { display: flex; align-items: center; gap: calc(var(--u) * 32); padding: calc(var(--u) * 20) calc(var(--u) * 32); background: var(--c-shape-1); border-radius: calc(var(--u) * 20); }
+.num { font-family: "IBM Plex Mono", ui-monospace, monospace; font-weight: 500; font-size: calc(var(--u) * 112); letter-spacing: -0.05em; color: var(--c-num); line-height: 1; min-width: 4.2ch; }
+.label { font-weight: 500; font-size: calc(var(--u) * 34); line-height: 1.2; color: var(--c-ink); max-width: 20ch; }
+.strip { color: var(--c-muted); }
+@media (min-aspect-ratio: 4/3) {            /* landscape: three columns */
+  .stats { grid-template-rows: none; grid-template-columns: repeat(3, 1fr); }
+  .stat { flex-direction: column; align-items: flex-start; justify-content: center; gap: calc(var(--u) * 16); }
+  .num { font-size: calc(var(--u) * 92); min-width: 0; white-space: nowrap; }
+}
+</style></head><body>
+<div class="card family-stat-grid">
+  <img class="logo" src="{{logoImg}}" alt="{{logoAlt}}">
+  <div class="body" data-text-box>
+    <div class="headline">{{headline}}</div>
+    <div class="stats">
+      <div class="stat"><div class="num">{{stat1}}</div><div class="label">{{label1}}</div></div>
+      <div class="stat"><div class="num">{{stat2}}</div><div class="label">{{label2}}</div></div>
+      <div class="stat"><div class="num">{{stat3}}</div><div class="label">{{label3}}</div></div>
+    </div>
+  </div>
+  <div class="strip"><span>{{stripLeft}}</span><span>{{stripRight}}</span></div>
+</div></body></html>

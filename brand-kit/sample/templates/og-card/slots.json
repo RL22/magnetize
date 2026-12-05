@@ -1,0 +1,74 @@
+{
+  "slots": [
+    {
+      "name": "eyebrow",
+      "kind": "free",
+      "maxLen": 40,
+      "required": true
+    },
+    {
+      "name": "headline",
+      "kind": "free",
+      "maxLen": 70,
+      "required": true
+    },
+    {
+      "name": "description",
+      "kind": "free",
+      "maxLen": 160,
+      "required": true
+    },
+    {
+      "name": "stat",
+      "kind": "number-id",
+      "required": true,
+      "layouts": [
+        "story"
+      ]
+    },
+    {
+      "name": "statLabel",
+      "kind": "free",
+      "maxLen": 60,
+      "required": true,
+      "layouts": [
+        "story"
+      ]
+    },
+    {
+      "name": "brandStat",
+      "kind": "brand-stat",
+      "layouts": [
+        "page"
+      ]
+    },
+    {
+      "name": "altText",
+      "kind": "free",
+      "maxLen": 250,
+      "required": true
+    },
+    {
+      "name": "link",
+      "kind": "url",
+      "required": true
+    }
+  ],
+  "layouts": [
+    "page",
+    "story"
+  ],
+  "channels": [
+    "web"
+  ],
+  "sizes": {
+    "page": {
+      "width": 1200,
+      "height": 630
+    },
+    "story": {
+      "width": 1200,
+      "height": 630
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "slots": [
+    {
+      "name": "headline",
+      "kind": "free",
+      "maxLen": 70,
+      "required": true
+    },
+    {
+      "name": "image",
+      "kind": "image",
+      "required": true
+    },
+    {
+      "name": "altText",
+      "kind": "free",
+      "maxLen": 250,
+      "required": true
+    },
+    {
+      "name": "link",
+      "kind": "url",
+      "required": true
+    }
+  ],
+  "layouts": [
+    "header"
+  ],
+  "channels": [
+    "email"
+  ],
+  "sizes": {
+    "header": {
+      "width": 1200,
+      "height": 400
+    }
+  }
+}

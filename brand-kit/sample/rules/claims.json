@@ -1,0 +1,19 @@
+{
+  "name": "Magnetize",
+  "productNames": [
+    "Magnetize"
+  ],
+  "ownerLabel": "the sample case study",
+  "owners": [
+    "Magnetize reports",
+    "Magnetize states"
+  ],
+  "agencies": [],
+  "allowedUrls": [
+    "https://www.example.com"
+  ],
+  "allowedEmails": [],
+  "placeholderEmails": [],
+  "illustrativeIds": [],
+  "scopedFigures": []
+}

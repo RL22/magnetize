@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{attribution}} | Quote card</title>
+  <style>
+{{fontCss}}
+{{styleCss}}
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: {{width}}px;
+      height: {{height}}px;
+      overflow: hidden;
+      background: var(--c-bg);
+      color: var(--c-ink);
+      font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .card {
+      position: relative;
+      width: {{width}}px;
+      height: {{height}}px;
+      overflow: hidden;
+      background: var(--c-bg);
+      color: var(--c-ink);
+    }
+    .layer-glow {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      pointer-events: none;
+    }
+    .layer-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: right bottom;
+      pointer-events: none;
+    }
+    .post-logo {
+      position: absolute;
+      top: 64px;
+      right: 80px;
+      width: 18%;
+      height: auto;
+      z-index: 2;
+    }
+    .card-body {
+      position: absolute;
+      z-index: 2;
+      top: 176px;
+      right: 80px;
+      bottom: 128px;
+      left: 80px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 36px;
+      overflow: hidden;
+    }
+    .q {
+      font-weight: 700;
+      font-size: 56px;
+      line-height: 1.24;
+      letter-spacing: -0.015em;
+      color: var(--c-ink);
+    }
+    /* Post family display face: IBM Plex Mono (user choice 2026-11-21, fills the unidentified serif slot). Plex Mono ships 400 and 500 only. */
+    .card:not(.family-site) .q {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-weight: 500;
+      font-size: 42px;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+    }
+    .att-row {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .att {
+      font-weight: 500;
+      font-size: 40px;
+      line-height: 1.25;
+      color: var(--c-ink);
+    }
+    .src {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 22px;
+      line-height: 1.45;
+      color: var(--c-muted);
+    }
+    .strip {
+      position: absolute;
+      z-index: 2;
+      left: 80px;
+      right: 80px;
+      bottom: 44px;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 22px;
+      line-height: 1.3;
+      color: var(--c-muted);
+      border-top: 1px solid currentColor;
+      padding-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    /* Website family (site-quote): white 24px-radius card on cream page, initials avatar, ink quote, decorative lilac quote mark */
+    .card.family-site {
+      background: var(--c-page);
+      padding: 40px;
+      display: flex;
+    }
+    .card.family-site .site-surface {
+      position: relative;
+      flex: 1;
+      background: var(--c-card);
+      border: 1px solid var(--c-border);
+      border-radius: 24px;
+      padding: 44px 56px 96px 56px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .card.family-site .card-body {
+      position: relative;
+      inset: auto;
+      flex: 1;
+      min-height: 0;
+      justify-content: flex-start;
+      gap: 28px;
+      z-index: 2;
+    }
+    .card.family-site .att-row {
+      order: -1;
+    }
+    .site-avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      background: var(--c-tile);
+      color: var(--c-ink);
+      font-weight: 700;
+      font-size: 26px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .card.family-site .att {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--c-ink);
+    }
+    .card.family-site .q {
+      font-size: 38px;
+      line-height: 1.28;
+      max-width: 36ch;
+      padding-right: 120px;
+    }
+    .site-decor-mark {
+      position: absolute;
+      right: 48px;
+      bottom: 64px;
+      font-size: 220px;
+      line-height: 0.7;
+      font-weight: 700;
+      color: var(--c-quote-mark);
+      opacity: 0.7;
+      pointer-events: none;
+      user-select: none;
+      z-index: 1;
+    }
+    .card.family-site .strip {
+      left: 56px;
+      right: 56px;
+      bottom: 34px;
+      z-index: 2;
+    }
+  </style>
+</head>
+<body>
+  <div class="card {{layoutClass}}">
+    {{artLayers}}
+    {{logo}}
+    <div class="site-surface">
+      <div class="card-body" data-text-box>
+        <div class="q">{{quote}}</div>
+        <div class="att-row">
+          {{avatar}}
+          <div class="att">{{attribution}}</div>
+        </div>
+        <div class="src">{{disclaimer}}</div>
+      </div>
+      {{decorMark}}
+      <div class="strip"><span>{{stripLeft}}</span><span>{{stripRight}}</span></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      function check() {
+        var box = document.querySelector('[data-text-box]');
+        var strip = document.querySelector('.strip');
+        var stripStyle = strip && getComputedStyle(strip);
+        var stripWrapped = strip && strip.clientHeight >
+          parseFloat(stripStyle.lineHeight) + parseFloat(stripStyle.paddingTop) +
+          parseFloat(stripStyle.paddingBottom) + 1;
+        if ((box && (box.scrollHeight > box.clientHeight || box.scrollWidth > box.clientWidth)) ||
+            (strip && (strip.scrollWidth > strip.clientWidth || stripWrapped))) {
+          document.body.dataset.overflow = '1';
+        }
+      }
+      check();
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(check);
+      }
+    })();
+  </script>
+</body>
+</html>

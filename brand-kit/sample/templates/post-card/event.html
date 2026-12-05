@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{{title}}</title>
+<style>
+{{fontCss}}
+{{styleCss}}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --u: calc(min({{width}}px, {{height}}px * 1.35) / 1080); }
+html, body { width: {{width}}px; height: {{height}}px; overflow: hidden; background: var(--c-night, #1d1450); color: #fff;
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.card { position: relative; width: {{width}}px; height: {{height}}px; overflow: hidden; background: linear-gradient(160deg, #2a1d73 0%, #1d1450 70%); }
+.logo { position: absolute; z-index: 3; top: calc(var(--u) * 56); left: calc(var(--u) * 72); height: calc(var(--u) * 44); width: auto; }
+.mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.head { position: absolute; left: calc(var(--u) * 72); right: calc(var(--u) * 72); top: calc(var(--u) * 190); }
+h1 { font-weight: 700; font-size: calc(var(--u) * 96); line-height: 1.02; letter-spacing: -0.03em; }
+.sub { margin-top: calc(var(--u) * 32); font-weight: 500; font-size: calc(var(--u) * 34); line-height: 1.35; color: #e1dcff; max-width: 34ch; }
+.details { position: absolute; left: calc(var(--u) * 72); right: calc(var(--u) * 72); bottom: calc(var(--u) * 190); display: flex; flex-wrap: wrap; gap: calc(var(--u) * 16) calc(var(--u) * 40); font-size: calc(var(--u) * 30); font-weight: 600; }
+.details span::before { content: ""; display: inline-block; width: calc(var(--u) * 14); height: calc(var(--u) * 14); border-radius: 50%; background: #9b8cff; margin-right: calc(var(--u) * 14); }
+.people { position: absolute; left: calc(var(--u) * 72); right: calc(var(--u) * 72); bottom: calc(var(--u) * 56); display: flex; gap: calc(var(--u) * 32); font-size: calc(var(--u) * 24); color: #cfc8ff; }
+.people span { border-top: 1px solid #5a4aa8; padding-top: calc(var(--u) * 14); flex: 1; }
+@media (min-aspect-ratio: 4/3) { .head { right: 52%; top: calc(var(--u) * 150); } .details { right: 52%; } .people { flex-direction: column; left: auto; width: 36%; top: calc(var(--u) * 150); bottom: auto; } }
+</style></head><body>
+<div class="card family-event">
+  <img class="logo" src="{{logoOnDark}}" alt="{{logoAlt}}">
+  <div class="head" data-text-box><h1>{{headline}}</h1><p class="sub">{{subhead}}</p></div>
+  <div class="details mono" data-text-box><span>{{detail1}}</span><span>{{detail2}}</span><span>{{detail3}}</span></div>
+  <div class="people" data-text-box><span>{{person1}}</span><span>{{person2}}</span><span>{{person3}}</span></div>
+</div></body></html>

@@ -1,0 +1,363 @@
+{
+  "slots": [
+    {
+      "name": "headline",
+      "kind": "free",
+      "maxLen": 90,
+      "required": true,
+      "layouts": [
+        "stat",
+        "photo-headline",
+        "stat-grid",
+        "announcement",
+        "event",
+        "product-stat"
+      ],
+      "help": "Say what the number measures and who it applies to."
+    },
+    {
+      "name": "owner",
+      "kind": "free",
+      "maxLen": 60,
+      "required": true,
+      "layouts": [
+        "stat"
+      ]
+    },
+    {
+      "name": "stat",
+      "kind": "number-id",
+      "required": true,
+      "layouts": [
+        "stat",
+        "before-after"
+      ]
+    },
+    {
+      "name": "quote",
+      "kind": "quote-id",
+      "required": true,
+      "layouts": [
+        "quote"
+      ]
+    },
+    {
+      "name": "stat1",
+      "kind": "number-id",
+      "required": true,
+      "layouts": [
+        "stat-grid"
+      ]
+    },
+    {
+      "name": "stat2",
+      "kind": "number-id",
+      "required": true,
+      "layouts": [
+        "stat-grid"
+      ]
+    },
+    {
+      "name": "stat3",
+      "kind": "number-id",
+      "required": true,
+      "layouts": [
+        "stat-grid"
+      ]
+    },
+    {
+      "name": "label1",
+      "kind": "free",
+      "maxLen": 40,
+      "required": true,
+      "layouts": [
+        "stat-grid"
+      ]
+    },
+    {
+      "name": "label2",
+      "kind": "free",
+      "maxLen": 40,
+      "required": true,
+      "layouts": [
+        "stat-grid"
+      ]
+    },
+    {
+      "name": "label3",
+      "kind": "free",
+      "maxLen": 40,
+      "required": true,
+      "layouts": [
+        "stat-grid"
+      ]
+    },
+    {
+      "name": "problem",
+      "kind": "free",
+      "maxLen": 120,
+      "required": true,
+      "layouts": [
+        "before-after"
+      ]
+    },
+    {
+      "name": "change",
+      "kind": "free",
+      "maxLen": 120,
+      "required": true,
+      "layouts": [
+        "before-after"
+      ]
+    },
+    {
+      "name": "subhead",
+      "kind": "free",
+      "maxLen": 160,
+      "required": true,
+      "layouts": [
+        "announcement",
+        "event"
+      ],
+      "help": "One sentence under the headline."
+    },
+    {
+      "name": "supporters",
+      "kind": "free",
+      "maxLen": 120,
+      "required": false,
+      "layouts": [
+        "announcement"
+      ],
+      "help": "Optional line such as who backed or partnered."
+    },
+    {
+      "name": "detail1",
+      "kind": "free",
+      "maxLen": 40,
+      "required": true,
+      "layouts": [
+        "event"
+      ]
+    },
+    {
+      "name": "detail2",
+      "kind": "free",
+      "maxLen": 40,
+      "required": false,
+      "layouts": [
+        "event"
+      ]
+    },
+    {
+      "name": "detail3",
+      "kind": "free",
+      "maxLen": 40,
+      "required": false,
+      "layouts": [
+        "event"
+      ]
+    },
+    {
+      "name": "person1",
+      "kind": "free",
+      "maxLen": 60,
+      "required": false,
+      "layouts": [
+        "event"
+      ],
+      "help": "Name, role"
+    },
+    {
+      "name": "person2",
+      "kind": "free",
+      "maxLen": 60,
+      "required": false,
+      "layouts": [
+        "event"
+      ]
+    },
+    {
+      "name": "person3",
+      "kind": "free",
+      "maxLen": 60,
+      "required": false,
+      "layouts": [
+        "event"
+      ]
+    },
+    {
+      "name": "tagline",
+      "kind": "free",
+      "maxLen": 60,
+      "required": false,
+      "layouts": [
+        "product-stat"
+      ]
+    },
+    {
+      "name": "image",
+      "kind": "image",
+      "required": true,
+      "layouts": [
+        "photo-headline",
+        "before-after",
+        "announcement",
+        "product-stat"
+      ],
+      "help": "default:<key> from the kit defaults; keys are listed in the check output."
+    },
+    {
+      "name": "altText",
+      "kind": "free",
+      "maxLen": 250,
+      "required": true
+    },
+    {
+      "name": "link",
+      "kind": "url",
+      "required": true
+    }
+  ],
+  "layouts": [
+    "stat",
+    "quote",
+    "photo-headline",
+    "stat-grid",
+    "before-after",
+    "announcement",
+    "event",
+    "product-stat"
+  ],
+  "channels": [
+    "linkedin",
+    "instagram",
+    "x",
+    "instagram-story"
+  ],
+  "sizes": {
+    "stat": {
+      "width": 1080,
+      "height": 1350
+    },
+    "quote": {
+      "width": 1080,
+      "height": 1350
+    },
+    "photo-headline": {
+      "width": 1080,
+      "height": 1350
+    },
+    "photo-headline@instagram": {
+      "width": 1080,
+      "height": 1080
+    },
+    "photo-headline@x": {
+      "width": 1600,
+      "height": 900
+    },
+    "stat-grid": {
+      "width": 1080,
+      "height": 1350
+    },
+    "stat-grid@instagram": {
+      "width": 1080,
+      "height": 1080
+    },
+    "stat-grid@x": {
+      "width": 1600,
+      "height": 900
+    },
+    "before-after": {
+      "width": 1080,
+      "height": 1350
+    },
+    "before-after@instagram": {
+      "width": 1080,
+      "height": 1080
+    },
+    "before-after@x": {
+      "width": 1600,
+      "height": 900
+    },
+    "announcement": {
+      "width": 1080,
+      "height": 1350
+    },
+    "announcement@instagram": {
+      "width": 1080,
+      "height": 1080
+    },
+    "announcement@x": {
+      "width": 1600,
+      "height": 900
+    },
+    "event": {
+      "width": 1080,
+      "height": 1350
+    },
+    "event@instagram": {
+      "width": 1080,
+      "height": 1080
+    },
+    "event@x": {
+      "width": 1600,
+      "height": 900
+    },
+    "product-stat": {
+      "width": 1080,
+      "height": 1350
+    },
+    "product-stat@instagram": {
+      "width": 1080,
+      "height": 1080
+    },
+    "product-stat@x": {
+      "width": 1600,
+      "height": 900
+    },
+    "photo-headline@instagram-story": {
+      "width": 1080,
+      "height": 1920
+    }
+  },
+  "combos": {
+    "stat": [
+      "linkedin"
+    ],
+    "quote": [
+      "linkedin"
+    ],
+    "photo-headline": [
+      "linkedin",
+      "instagram",
+      "instagram-story",
+      "x"
+    ],
+    "stat-grid": [
+      "linkedin",
+      "instagram",
+      "x"
+    ],
+    "before-after": [
+      "linkedin",
+      "instagram",
+      "x"
+    ],
+    "announcement": [
+      "linkedin",
+      "instagram",
+      "x"
+    ],
+    "event": [
+      "linkedin",
+      "instagram",
+      "x"
+    ],
+    "product-stat": [
+      "linkedin",
+      "instagram",
+      "x"
+    ]
+  }
+}

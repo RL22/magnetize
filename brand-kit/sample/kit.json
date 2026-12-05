@@ -1,0 +1,26 @@
+{
+  "name": "sample",
+  "brandName": "Magnetize",
+  "theme": "sample",
+  "logoAlt": "Magnetize",
+  "homeUrl": "https://www.example.com",
+  "footer": "Sample brand kit · Sample figures per Magnetize's public site.",
+  "figureNote": "Sample figure per Magnetize's public site.",
+  "fonts": [
+    {
+      "family": "Plus Jakarta Sans",
+      "file": "PlusJakartaSans-latin-var.woff2",
+      "weight": "200 800"
+    },
+    {
+      "family": "IBM Plex Mono",
+      "file": "IBMPlexMono-400-latin.woff2",
+      "weight": "400"
+    },
+    {
+      "family": "IBM Plex Mono",
+      "file": "IBMPlexMono-500-latin.woff2",
+      "weight": "500"
+    }
+  ]
+}
