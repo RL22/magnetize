@@ -1,6 +1,6 @@
 // Review page and its API. Loopback only. Every human decision (confirm, accept, approve, export) lives here.
 import { strictClaims } from './policy';
-import { appendFileSync, existsSync, readFileSync, realpathSync, mkdirSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, realpathSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { appendEvent, readEvents } from './store';
 import { addStory, confirm, isConfirmed, readMaterial, storyDir } from './source';
@@ -10,7 +10,11 @@ import { jobDir, readCurrent, readVersion, verifyVersion } from './assemble';
 import { listStoryIds, storyAssets } from './state';
 import { closeBrowser, renderPreview, renderSlide, slideCount } from './preview';
 import { exportStory } from './export';
-import { DEFAULT_KIT_DIR, loadKit } from './kit';
+import { DEFAULT_KIT_DIR, KITS_DIR, loadKit } from './kit';
+import { checkKit } from './kit-tools';
+import { initBrandKit } from './onboarding';
+import { extractUrlTokens } from './url-tokens';
+import { mineVoiceAndLexicon } from './voice-miner';
 import { parsePlan } from './plan';
 import { readBrandLogo } from './onboarding';
 import * as detect from './reviewer-detect';
@@ -204,6 +208,44 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
     return { approved: clean.map((a) => a.jobId) };
   }
   if (at(/^\/api\/stories\/([a-z0-9-]+)\/export$/)) return exportStory(root, m![1]);
+  if (path === '/api/onboarding/extract-url') {
+    return extractUrlTokens(need(body.url, 'website URL'));
+  }
+  if (path === '/api/onboarding/draft-voice') {
+    const brandName = typeof body.brandName === 'string' && body.brandName.trim() ? body.brandName.trim() : 'Brand';
+    const samples = Array.isArray(body.samples) ? body.samples.filter((s: unknown): s is string => typeof s === 'string') : [];
+    const guideNotes = typeof body.guideNotes === 'string' ? body.guideNotes : '';
+    return mineVoiceAndLexicon(brandName, samples, guideNotes);
+  }
+  if (path === '/api/onboarding/save-kit') {
+    const slug = need(body.slug, 'kit slug').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new HttpError(400, 'invalid kit slug');
+    const brandName = need(body.brandName, 'brand name').trim();
+    const kitsDir = process.env.MAGNETIZE_HOME
+      ? join(process.env.MAGNETIZE_HOME, 'brand-kit')
+      : process.env.DIALED_BRAND_KITS_DIR || KITS_DIR;
+    const dir = join(kitsDir, slug);
+    if (!existsSync(dir)) {
+      initBrandKit(slug, {
+        brandName,
+        site: typeof body.site === 'string' ? body.site : undefined,
+        primary: typeof body.primary === 'string' ? body.primary : undefined,
+      }, kitsDir);
+    }
+    if (typeof body.voiceMarkdown === 'string' && body.voiceMarkdown.trim()) {
+      mkdirSync(join(dir, 'playbooks'), { recursive: true });
+      writeFileSync(join(dir, 'playbooks', 'voice.md'), body.voiceMarkdown.trim() + '\n');
+    }
+    if (Array.isArray(body.bannedPatterns) && body.bannedPatterns.length) {
+      mkdirSync(join(dir, 'rules'), { recursive: true });
+      const patterns = body.bannedPatterns
+        .filter((p: unknown): p is string => typeof p === 'string' && p.trim().length > 0)
+        .map((pattern: string) => ({ pattern: pattern.trim(), reason: 'Brand banned rule' }));
+      writeFileSync(join(dir, 'rules', 'banned.json'), JSON.stringify({ patterns }, null, 2) + '\n');
+    }
+    const problems = checkKit(dir);
+    return { slug, kitDir: dir, problems };
+  }
   if (path === '/api/bridge/submit') {
     if (!body || typeof body.kind !== 'string') throw new HttpError(400, 'missing bridge submission kind');
     ctx.bridge.onBridgeSubmit?.(body as BridgeSubmission);
@@ -245,6 +287,11 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
             if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new HttpError(404, 'no brand logo');
             throw error;
           }
+        }
+        if (req.method === 'GET' && url.pathname === '/onboarding') {
+          return new Response(Bun.file(join(PKG, 'web/onboarding.html')), {
+            headers: { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY' },
+          });
         }
         if (req.method === 'GET' && url.pathname === '/') {
           return Response.redirect(new URL('/review', url), 302);
