@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, readFileSync, realpathSync, mkdirSync, writ
 import { join, resolve } from 'node:path';
 import { appendEvent, readEvents } from './store';
 import { addStory, confirm, isConfirmed, readMaterial, storyDir } from './source';
-import { acceptedPlan, agentDir, AGENTS, textHash } from './run';
+import { acceptedPlan, agentDir, AGENTS, run, textHash } from './run';
 import { cancel, generate, shutdownAgents, status } from './agents';
 import { jobDir, readCurrent, readVersion, verifyVersion } from './assemble';
 import { listStoryIds, storyAssets } from './state';
@@ -145,10 +145,24 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
   if (path === '/api/stories') {
     const stories = body.stories;
     if (!Array.isArray(stories) || stories.length < 1 || stories.length > 3) throw new HttpError(400, 'paste 1 to 3 stories');
+    const audience = typeof body.audience === 'string' ? body.audience.trim() : '';
+    const goal = typeof body.goal === 'string' ? body.goal.trim() : '';
     return stories.map((text: unknown) => {
       const { storyId } = addStory(root, 'local', { text: need(text, 'story text') });
+      if (audience || goal) {
+        writeFileSync(join(storyDir(root, storyId), 'brief.json'), JSON.stringify({ audience, goal }, null, 2) + '\n');
+      }
       return { storyId };
     });
+  }
+  if (at(/^\/api\/stories\/([a-z0-9-]+)\/agents\/(claude|codex)\/copy-inline$/)) {
+    const [, id, agent] = m!;
+    const copyText = need(body.copy, 'copy');
+    const dir = agentDir(root, id, agent);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'copy.md'), copyText);
+    const result = run(root, id, agent);
+    return { ok: result.exit === 0, exit: result.exit, out: result.out };
   }
   if (at(/^\/api\/stories\/([a-z0-9-]+)\/confirm$/)) {
     const [, id] = m!;
@@ -287,6 +301,11 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
             if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new HttpError(404, 'no brand logo');
             throw error;
           }
+        }
+        if (req.method === 'GET' && url.pathname === '/review') {
+          return new Response(Bun.file(join(PKG, 'web/review.html')), {
+            headers: { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY' },
+          });
         }
         if (req.method === 'GET' && url.pathname === '/onboarding') {
           return new Response(Bun.file(join(PKG, 'web/onboarding.html')), {
