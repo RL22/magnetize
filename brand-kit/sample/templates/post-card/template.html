@@ -83,16 +83,53 @@
       max-width: 24ch;
       color: var(--c-ink);
     }
-    /* Post family display face: IBM Plex Mono (user choice 2026-11-21, fills the unidentified serif slot). Plex Mono ships 400 and 500 only, so no 700 here. */
+    /* Agency-grade editorial display face using brand's captured --font-sans */
+    .card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 10px;
+      background: linear-gradient(90deg, var(--c-accent), var(--c-shape-1, var(--c-accent)));
+      z-index: 3;
+    }
+    .card::after {
+      content: "";
+      position: absolute;
+      top: -180px; right: -140px;
+      width: 620px; height: 620px;
+      border-radius: 999px;
+      background: radial-gradient(circle, var(--c-accent) 0%, transparent 70%);
+      opacity: 0.14;
+      pointer-events: none;
+      z-index: 1;
+    }
     .card:not(.family-site) .owner,
     .card:not(.family-site) .num,
     .card:not(.family-site) .measure {
-      font-family: "IBM Plex Mono", ui-monospace, monospace;
-      font-weight: 500;
+      font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
     }
-    .card:not(.family-site) .owner { font-size: 48px; letter-spacing: -0.02em; }
-    .card:not(.family-site) .num { font-size: 200px; letter-spacing: -0.06em; }
-    .card:not(.family-site) .measure { font-size: 46px; font-weight: 400; max-width: 28ch; letter-spacing: -0.02em; }
+    .card:not(.family-site) .owner {
+      font-size: 26px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--c-accent);
+    }
+    .card:not(.family-site) .num {
+      font-size: 210px;
+      font-weight: 800;
+      letter-spacing: -0.045em;
+      line-height: 0.92;
+      color: var(--c-ink);
+    }
+    .card:not(.family-site) .measure {
+      font-size: 46px;
+      font-weight: 600;
+      line-height: 1.22;
+      max-width: 24ch;
+      letter-spacing: -0.02em;
+      color: var(--c-ink);
+    }
     .src {
       font-family: "IBM Plex Mono", ui-monospace, monospace;
       font-size: 22px;
