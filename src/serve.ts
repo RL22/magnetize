@@ -14,6 +14,7 @@ import { DEFAULT_KIT_DIR, KITS_DIR, loadKit } from './kit';
 import { checkKit } from './kit-tools';
 import { initBrandKit } from './onboarding';
 import { extractUrlTokens } from './url-tokens';
+import { crawlSite } from './site-crawler';
 import { mineVoiceAndLexicon } from './voice-miner';
 import { readGuide } from './kit-guide';
 import { renderSmokePreview, SMOKE_FAMILIES, type SmokeFamily } from './smoke-preview';
@@ -128,11 +129,20 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
   if (method === 'GET') {
     if (path === '/api/brand-kit') {
       const kit = loadKit(DEFAULT_KIT_DIR);
+      let audiences: string[] = [];
+      try {
+        const bizPath = join(kit.dir, 'sources', 'business.json');
+        if (existsSync(bizPath)) {
+          const biz = JSON.parse(readFileSync(bizPath, 'utf8')) as { audiences?: string[] };
+          if (Array.isArray(biz.audiences)) audiences = biz.audiences;
+        }
+      } catch {}
       return {
         brandName: kit.config.brandName,
         colors: kit.tokens.colors ?? {},
         isSample: kit.config.name === 'sample',
         sansFont: kit.tokens.fonts?.sans ?? null,
+        audiences,
       };
     }
     if (path === '/api/counter') return counter(root);
@@ -230,15 +240,24 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
   if (path === '/api/onboarding/scan-url') {
     const url = need(body.url, 'website URL');
     const guideNotes = typeof body.guideNotes === 'string' ? body.guideNotes : '';
-    const tokens = await extractUrlTokens(url);
-    const brandName = (tokens.title || new URL(url).hostname.replace(/^www\./, '').split('.')[0]).trim();
-    const voice = mineVoiceAndLexicon(brandName, tokens.homepageCopy, guideNotes);
+    const crawl = await crawlSite(url);
+    const voice = mineVoiceAndLexicon(crawl.brandName, crawl.copySamples, guideNotes);
     const missing: string[] = [];
-    if (!tokens.primary) missing.push('primary-color');
-    if (!tokens.sansFont) missing.push('font');
-    if (!tokens.logoUrl) missing.push('logo');
-    if (tokens.homepageCopy.length < 2 && !guideNotes.trim()) missing.push('copy-samples');
-    return { brandName, tokens, voice, missing };
+    if (!crawl.tokens.primary) missing.push('primary-color');
+    if (!crawl.tokens.sansFont) missing.push('font');
+    if (!crawl.tokens.logoUrl) missing.push('logo');
+    if (crawl.copySamples.length < 2 && !guideNotes.trim()) missing.push('copy-samples');
+    return {
+      brandName: crawl.brandName,
+      tokens: { ...crawl.tokens, homepageCopy: crawl.copySamples },
+      voice,
+      business: crawl.business,
+      opengraph: crawl.opengraph,
+      images: crawl.images,
+      pagesCrawled: crawl.pagesCrawled,
+      sitemapUrl: crawl.sitemapUrl,
+      missing,
+    };
   }
   if (path === '/api/onboarding/parse-guide') {
     const filename = need(body.filename, 'filename');
@@ -295,6 +314,11 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
         mkdirSync(subDir, { recursive: true });
         writeFileSync(join(subDir, safeName), Buffer.from(f.contentBase64, 'base64'));
       }
+    }
+    if (Array.isArray(body.audiences) && body.audiences.length) {
+      mkdirSync(join(dir, 'sources'), { recursive: true });
+      const audiences = body.audiences.filter((a: unknown): a is string => typeof a === 'string' && a.trim().length > 0);
+      writeFileSync(join(dir, 'sources', 'business.json'), JSON.stringify({ audiences }, null, 2) + '\n');
     }
     if (Array.isArray(body.templateInboxFiles)) {
       const inboxDir = join(dir, 'templates', 'inbox');

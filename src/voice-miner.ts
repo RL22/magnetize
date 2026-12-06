@@ -3,7 +3,7 @@
 export type VoiceDraft = {
   voiceMarkdown: string;
   bannedRules: {
-    patterns: Array<{ pattern: string; reason: string }>;
+    patterns: Array<{ label: string; pattern: string; reason: string }>;
   };
   stats: {
     sampleCount: number;
@@ -13,12 +13,12 @@ export type VoiceDraft = {
   };
 };
 
-const DEFAULT_BANNED: Array<{ pattern: string; reason: string }> = [
-  { pattern: '\\bgame[- ]?changer\\b', reason: 'Generic hype cliché' },
-  { pattern: '\\brevolutioniz(e|ing|ed)\\b', reason: 'Unverified hype claim' },
-  { pattern: '\\bsynergy\\b', reason: 'Corporate jargon' },
-  { pattern: '\\bdelve\\b', reason: 'AI-sounding filler verb' },
-  { pattern: '\\bseamless(ly)?\\b', reason: 'Overused marketing cliché' },
+const DEFAULT_BANNED: Array<{ label: string; pattern: string; reason: string }> = [
+  { label: 'game-changer', pattern: '\\bgame[- ]?changer\\b', reason: 'Generic hype cliché' },
+  { label: 'revolutionize', pattern: '\\brevolutioniz(e|ing|ed)\\b', reason: 'Unverified hype claim' },
+  { label: 'synergy', pattern: '\\bsynergy\\b', reason: 'Corporate jargon' },
+  { label: 'delve', pattern: '\\bdelve\\b', reason: 'AI-sounding filler verb' },
+  { label: 'seamless', pattern: '\\bseamless(ly)?\\b', reason: 'Overused marketing cliché' },
 ];
 
 export function mineVoiceAndLexicon(
