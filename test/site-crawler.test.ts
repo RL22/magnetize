@@ -208,4 +208,51 @@ describe('site-crawler', () => {
   test('rejects blocked SSRF URLs immediately', async () => {
     await expect(crawlSite('http://127.0.0.1:8080/')).rejects.toThrow(/Blocked or invalid URL/);
   });
+
+  test('stops early when homepage meets all media & copy quotas and extracts external CSS + inline SVG decorations', async () => {
+    const fetched: string[] = [];
+    const routes: Record<string, { body: string; contentType?: string }> = {
+      'https://rich.example/': {
+        body: `<html><head><title>RichCo</title><link rel="stylesheet" href="/css/theme.css" /></head><body>
+          <nav><a href="/blog">Blog</a></nav>
+          <main>
+            <h1>Ship faster with RichCo</h1>
+            <h2>Automated workflows for finance teams</h2>
+            <h3>Real-time spend visibility across every team</h3>
+            <blockquote>RichCo cut our monthly close from five days to four hours flat.</blockquote>
+            <p>Built for modern finance leaders who want zero manual reconciliation.</p>
+            <p>Connect your ERP in minutes with full audit trails and automated approvals.</p>
+            <img src="/img/product-1.png" alt="Product dashboard view" width="800" height="500" />
+            <img src="/img/product-2.png" alt="Mobile app UI screen" width="800" height="500" />
+            <img src="/img/product-3.png" alt="Analytics chart interface" width="800" height="500" />
+            <img src="/img/team-1.jpg" alt="Finance team collaborating" width="800" height="500" />
+            <img src="/img/team-2.jpg" alt="Customer office meeting" width="800" height="500" />
+            <img src="/img/team-3.jpg" alt="Founder workshop session" width="800" height="500" />
+            <svg class="hero-wave-bg" width="400" height="200" viewBox="0 0 400 200"><path d="M0 100 Q 100 0 200 100 T 400 100 L 400 200 L 0 200 Z" fill="#2563eb" /><circle cx="50" cy="50" r="30" fill="#0f766e" /></svg>
+          </main>
+        </body></html>`,
+      },
+      'https://rich.example/css/theme.css': {
+        contentType: 'text/css',
+        body: `:root { --primary: #2563eb; } .hero { background-image: url('../img/hero-mesh.svg'); }`,
+      },
+      'https://rich.example/blog': {
+        body: `<html><body><main><h1>Should not be fetched due to early stop</h1></main></body></html>`,
+      },
+    };
+    const fetchFn: FetchFn = async (input) => {
+      const u = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      fetched.push(u);
+      const entry = routes[u];
+      if (!entry) return new Response('Not Found', { status: 404 });
+      return new Response(entry.body, { status: 200, headers: { 'content-type': entry.contentType ?? 'text/html' } });
+    };
+
+    const result = await crawlSite('https://rich.example/', { maxPages: 4, fetchFn });
+    expect(result.pagesCrawled).toBe(1);
+    expect(fetched).not.toContain('https://rich.example/blog');
+    expect(result.mediaQuotas.met).toBe(true);
+    expect(result.images.some((i) => i.url === 'https://rich.example/img/hero-mesh.svg' && i.role === 'decoration')).toBe(true);
+    expect(result.images.some((i) => i.url.startsWith('data:image/svg+xml;base64,') && i.role === 'decoration')).toBe(true);
+  });
 });
