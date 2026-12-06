@@ -1,4 +1,6 @@
-// Pure source-code website crawler & brand/business extractor (fetch-only, no Playwright).
+// Pure source-code website crawler & brand/business extractor.
+// Falls back to chrome-agent / cloakbrowser-playwright only when fetch is blocked or returns an empty SPA shell.
+import { fetchRenderedHtml } from './html-fallback';
 
 export type FetchFn = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -899,7 +901,14 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const timeoutMs = options.timeoutMs ?? 10_000;
   const fetchFn: FetchFn = options.fetchFn ?? globalThis.fetch;
 
-  const homeHtml = await fetchTextBounded(homeUrl, fetchFn, timeoutMs);
+  let homeHtml = await fetchTextBounded(homeUrl, fetchFn, timeoutMs);
+  const needsFallback =
+    !options.fetchFn &&
+    (homeHtml === null || extractPageContent(homeHtml, homeUrl).copySamples.length === 0);
+  if (needsFallback) {
+    const rendered = await fetchRenderedHtml(homeUrl, Math.max(timeoutMs, 15_000));
+    if (rendered?.html) homeHtml = rendered.html;
+  }
   if (homeHtml === null) {
     throw new Error(`Failed to fetch homepage: ${homeUrl}`);
   }
