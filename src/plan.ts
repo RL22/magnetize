@@ -1,4 +1,6 @@
 // plan.md: one "- family · channel · layout · angle · why" line per asset.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Material } from './source';
 import { defaultImages, layoutAllowed, sizeFor, slotsFor, type Family, type Kit } from './kit';
 
@@ -45,13 +47,26 @@ export function layoutGuide(kit: Kit): string[] {
 export function scaffoldPlan(material: Material, kit: Kit): string {
   const allowed = Object.entries(kit.families)
     .map(([f, d]) => `<!-- ${f}: channels ${d.channels.join('|')} · layouts ${d.layouts.join('|')} -->`);
+  const hasCapturedMedia = existsSync(join(kit.dir, 'assets', 'captured-media.json'));
+  const postCardLayouts = kit.families['post-card']?.layouts ?? [];
+  const suggested = hasCapturedMedia
+    ? SUGGESTED.map((entry): [Family, string, string, string, string] => {
+        if (entry[0] === 'post-card' && entry[2] === 'stat' && postCardLayouts.includes('product-stat')) {
+          return ['post-card', entry[1], 'product-stat', entry[3], entry[4]];
+        }
+        if (entry[0] === 'post-card' && entry[2] === 'quote' && postCardLayouts.includes('photo-headline')) {
+          return ['post-card', entry[1], 'photo-headline', entry[3], entry[4]];
+        }
+        return entry;
+      })
+    : SUGGESTED;
   return [
     `# Asset plan for ${material.storyId}`,
     '<!-- One line per asset: - family · channel · layout · angle · why. Edit, add or remove lines. -->',
     ...allowed,
     ...layoutGuide(kit).map((l) => `<!-- ${l} -->`),
     '',
-    ...SUGGESTED.map((s) => `- ${s.join(' · ')}`),
+    ...suggested.map((s) => `- ${s.join(' · ')}`),
     '',
   ].join('\n');
 }

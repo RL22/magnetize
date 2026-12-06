@@ -25,8 +25,18 @@ const dataUri = (path: string, mime: string) => {
   if (!hit) cache.set(path, (hit = `data:${mime};base64,${readFileSync(path).toString('base64')}`));
   return hit;
 };
+const MIME: Record<string, string> = {
+  svg: 'image/svg+xml',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  avif: 'image/avif',
+};
+const mimeFor = (file: string): string => MIME[file.split('.').pop()?.toLowerCase() ?? ''] ?? 'image/svg+xml';
+
 // Brand art lives in the kit. logo-on-dark.svg is the variant for dark slides.
-export const asset = (kit: Kit, rel: string) => dataUri(join(kit.dir, 'assets', rel), 'image/svg+xml');
+export const asset = (kit: Kit, rel: string) => dataUri(join(kit.dir, 'assets', rel), mimeFor(rel));
 export const style = (kit: Kit, file: string) => readFileSync(join(kit.dir, 'styles', file), 'utf8');
 
 // The figure stays large; its unit and qualifier words are set small so long facts fit.
@@ -46,10 +56,9 @@ export function fontCss(kit: Kit): string {
 export const template = (kit: Kit, family: string, file = 'template.html') =>
   readFileSync(join(kit.dir, 'templates', family, file), 'utf8');
 
-const MIME: Record<string, string> = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
 // An image slot value is "default:<key>"; check has already rejected unknown keys.
 export function imageUri(kit: Kit, value: string): string {
   const file = defaultImages(kit)[value.replace(/^default:/, '')];
   if (!file) throw new Error(`unknown default image "${value}"`);
-  return dataUri(join(kit.dir, 'assets', 'defaults', file), MIME[file.split('.').pop()!]);
+  return dataUri(join(kit.dir, 'assets', 'defaults', file), mimeFor(file));
 }

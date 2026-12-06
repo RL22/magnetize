@@ -15,6 +15,16 @@ function isDarkHex(hex: string): boolean {
   return (0.299 * r + 0.587 * g + 0.114 * b) < 128;
 }
 
+function formatFontStack(raw: string): string {
+  const families = raw
+    .split(',')
+    .map((f) => f.trim().replace(/^["']|["']$/g, ''))
+    .filter(Boolean)
+    .map((f) => `"${f}"`);
+  if (!families.length) families.push('"Inter"');
+  return `${families.join(', ')}, ui-sans-serif, system-ui, -apple-system, sans-serif`;
+}
+
 function buildWordmarkSvg(brandName: string, font: string, fg: string, accent: string): string {
   const safeName = escXml(brandName);
   const safeFont = escXml(font);
@@ -46,6 +56,7 @@ export function syncKitTheme(kitDir: string): void {
   const ink = colors.text || (darkCanvas ? '#f7f8f8' : '#111827');
   const muted = darkCanvas ? '#9ca3af' : '#4b5563';
   const sansFont = tokens.fonts?.sans?.trim() || 'Inter';
+  const fontStack = formatFontStack(sansFont);
 
   // 1. Rewrite styles/post.css (the actual CSS vars consumed by post-card, og-card, carousel, banner)
   const stylesDir = join(kitDir, 'styles');
@@ -59,7 +70,8 @@ export function syncKitTheme(kitDir: string): void {
   --c-num: ${ink};
   --c-shape-1: ${primary};
   --c-shape-2: ${secondary};
-  --font-sans: "${sansFont}", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --c-mesh: radial-gradient(at 85% 15%, ${accent}33 0%, transparent 55%), radial-gradient(at 15% 85%, ${primary}22 0%, transparent 55%);
+  --font-sans: ${fontStack};
 }
 body, .card, .slide, .banner, .og, h1, h2, h3, p, .headline, .subhead, .stat, .quote, .caption, .body {
   font-family: var(--font-sans) !important;
@@ -82,7 +94,7 @@ body, .card, .slide, .banner, .og {
       .replace(/--color-accent:\s*[^;]+;/g, `--color-accent: ${accent};`)
       .replace(/--color-base-100:\s*[^;]+;/g, `--color-base-100: ${bg};`)
       .replace(/--color-base-content:\s*[^;]+;/g, `--color-base-content: ${ink};`)
-      .replace(/font-family:\s*"Plus Jakarta Sans"[^;]*;/g, `font-family: "${sansFont}", ui-sans-serif, system-ui, sans-serif;`);
+      .replace(/font-family:\s*"Plus Jakarta Sans"[^;]*;/g, `font-family: ${fontStack};`);
     writeFileSync(themePath, css);
   }
 
