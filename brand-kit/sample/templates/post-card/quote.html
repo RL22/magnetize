@@ -70,13 +70,30 @@
       letter-spacing: -0.015em;
       color: var(--c-ink);
     }
-    /* Post family display face: IBM Plex Mono (user choice 2026-11-21, fills the unidentified serif slot). Plex Mono ships 400 and 500 only. */
+    /* Agency-grade editorial quote layout using brand's captured --font-sans & accent */
+    .card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 10px;
+      background: linear-gradient(90deg, var(--c-accent), var(--c-shape-1, var(--c-accent)));
+      z-index: 3;
+    }
     .card:not(.family-site) .q {
-      font-family: "IBM Plex Mono", ui-monospace, monospace;
-      font-weight: 500;
-      font-size: 42px;
-      line-height: 1.3;
-      letter-spacing: -0.02em;
+      font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+      font-weight: 700;
+      font-size: 48px;
+      line-height: 1.24;
+      letter-spacing: -0.025em;
+      padding-left: 32px;
+      border-left: 6px solid var(--c-accent);
+    }
+    .card:not(.family-site) .att {
+      font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+      font-size: 30px;
+      font-weight: 600;
+      color: var(--c-muted);
+      padding-left: 38px;
     }
     .att-row {
       display: flex;
