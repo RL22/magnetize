@@ -27,13 +27,16 @@
   </header>
 
   <main class="max-w-5xl mx-auto px-6 py-8 space-y-6">
-    <!-- Stepper -->
-    <nav class="flex items-center gap-2" aria-label="Onboarding progress">
-      <span id="pill-1" class="step-pill active">1. Scan Website</span>
-      <span class="text-muted-foreground text-xs">→</span>
-      <span id="pill-2" class="step-pill">2. Confirm &amp; Fill Gaps</span>
-      <span class="text-muted-foreground text-xs">→</span>
-      <span id="pill-3" class="step-pill">3. Visual Brand Check</span>
+    <!-- 4-Step Gated Stepper: Capture -> Ingest -> Translate -> Present -->
+    <nav class="flex flex-wrap items-center justify-between gap-2" aria-label="Onboarding progress">
+      <div class="flex items-center gap-2">
+        <span id="pill-1" class="step-pill active">1. Capture</span>
+        <span class="text-muted-foreground text-xs">→</span>
+        <span id="pill-2" class="step-pill">2. Ingest &amp; Translate</span>
+        <span class="text-muted-foreground text-xs">→</span>
+        <span id="pill-3" class="step-pill">3. Present &amp; Approve</span>
+      </div>
+      <span id="completeness-pill" class="badge-outline text-xs">0/8 ready</span>
     </nav>
 
     <!-- STEP 1: URL + Optional Brand Guidelines -->
@@ -137,11 +140,17 @@
             </div>
           </div>
 
-          <!-- Inferred Business Context -->
+          <!-- Inferred Business Context (Company + Audience) -->
           <div class="space-y-3 pt-3 border-t">
-            <div class="space-y-1.5">
-              <label for="inferred-audiences" class="label">Target Audiences / ICPs (comma-separated)</label>
-              <input id="inferred-audiences" type="text" class="input" placeholder="e.g. Clinical Ops Leaders, Founders, Marketing Teams" />
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="space-y-1.5">
+                <label for="company-oneliner" class="label">Company One-Liner / Positioning</label>
+                <input id="company-oneliner" type="text" class="input" placeholder="e.g. Financial operations platform for modern finance teams" />
+              </div>
+              <div class="space-y-1.5">
+                <label for="inferred-audiences" class="label">Target Audiences / ICPs (comma-separated)</label>
+                <input id="inferred-audiences" type="text" class="input" placeholder="e.g. Clinical Ops Leaders, Founders, Marketing Teams" />
+              </div>
             </div>
             <div id="inferred-meta" class="flex flex-wrap gap-2"></div>
           </div>
@@ -215,6 +224,9 @@
           <!-- Brand Identity Specimen -->
           <div id="identity-specimen" class="rounded-lg border p-5 space-y-4 bg-muted/20"></div>
 
+          <!-- 8-Item Completeness Gate Checklist -->
+          <div id="completeness-checklist" class="rounded-lg border p-4 space-y-2 bg-card"></div>
+
           <div id="kit-problems" class="hidden alert-destructive"></div>
 
           <div class="space-y-2">
@@ -242,6 +254,8 @@
     let savedKit = null;
     let guideText = '';
     let detectedFonts = [];
+    let capturedImages = [];
+    let crawledCopySamples = [];
     let inferredBusiness = { ctas: [], offerings: [], audiences: [] };
     let triagedFiles = [];
     let templateInboxFiles = [];
@@ -331,9 +345,11 @@
         applyVoiceDraft(data.voice);
 
         // Captured site images
-        if (Array.isArray(data.images) && data.images.length) {
+        capturedImages = Array.isArray(data.images) ? data.images : [];
+        crawledCopySamples = Array.isArray(data.tokens?.homepageCopy) ? data.tokens.homepageCopy : [];
+        if (capturedImages.length) {
           $('captured-images-wrap').classList.remove('hidden');
-          $('captured-images-grid').innerHTML = data.images.slice(0, 8).map((img) => `
+          $('captured-images-grid').innerHTML = capturedImages.slice(0, 8).map((img) => `
             <div class="border rounded p-2 space-y-1 bg-card">
               <img src="${esc(img.url)}" alt="${esc(img.alt || 'Brand media')}" class="w-full h-20 object-contain bg-muted/40 rounded" />
               <div class="flex items-center justify-between text-[11px] text-muted-foreground">
@@ -348,6 +364,7 @@
 
         // Business context
         inferredBusiness = data.business || { ctas: [], offerings: [], audiences: [] };
+        $('company-oneliner').value = data.opengraph?.description || inferredBusiness.offerings?.[0] || '';
         $('inferred-audiences').value = (inferredBusiness.audiences || []).join(', ');
         const metaBadges = [
           ...(inferredBusiness.ctas || []).slice(0, 4).map((c) => `<span class="badge-outline text-xs">CTA: ${esc(c)}</span>`),
@@ -491,6 +508,7 @@
       const sansFont = $('sans-font').value.trim() || 'Plus Jakarta Sans';
       const bannedLines = $('banned-words').value.split('\n').map((s) => s.trim()).filter(Boolean);
       const audiences = $('inferred-audiences').value.split(',').map((s) => s.trim()).filter(Boolean);
+      const pastedSamples = [...document.querySelectorAll('.sample-item')].map((el) => el.value.trim()).filter(Boolean);
       const res = await fetch('/api/onboarding/save-kit', {
         method: 'POST',
         headers,
@@ -502,8 +520,13 @@
           sansFont,
           fonts: detectedFonts.length ? detectedFonts : [sansFont],
           voiceMarkdown: $('voice-md').value,
+          voiceSamples: [...pastedSamples, ...crawledCopySamples],
           bannedPatterns: bannedLines,
+          oneLiner: $('company-oneliner').value.trim(),
+          offerings: inferredBusiness.offerings || [],
+          ctas: inferredBusiness.ctas || [],
           audiences,
+          capturedImages,
           triagedFiles,
           templateInboxFiles,
         }),
@@ -514,6 +537,27 @@
       $('step2-status').textContent = '';
 
       renderIdentitySpecimen(brandName, colors, sansFont, detectedFonts);
+
+      // Render 8-item completeness gate
+      const comp = data.completeness;
+      if (comp) {
+        $('completeness-pill').textContent = `${comp.score}/${comp.total} ready`;
+        $('completeness-checklist').innerHTML = `
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-medium">Brand Kit Completeness (${comp.score}/${comp.total})</h3>
+            <span class="${comp.ready ? 'badge' : 'badge-destructive'} text-xs">${comp.ready ? 'All requirements met' : 'Complete remaining gaps to approve'}</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
+            ${comp.items.map((it) => `
+              <div class="flex items-center justify-between text-xs border rounded px-3 py-2">
+                <span><strong>${esc(it.label)}</strong> <span class="text-muted-foreground">— ${esc(it.reason)}</span></span>
+                <span class="${it.status === 'pass' ? 'badge-secondary' : 'badge-destructive'} text-[10px]">${it.status === 'pass' ? 'PASS' : 'MISSING'}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        $('approve-kit-btn').disabled = !comp.ready;
+      }
 
       if (data.problems && data.problems.length) {
         $('kit-problems').classList.remove('hidden');

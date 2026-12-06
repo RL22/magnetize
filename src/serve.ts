@@ -18,6 +18,7 @@ import { crawlSite } from './site-crawler';
 import { mineVoiceAndLexicon } from './voice-miner';
 import { readGuide } from './kit-guide';
 import { renderSmokePreview, SMOKE_FAMILIES, type SmokeFamily } from './smoke-preview';
+import { evaluateKitCompleteness } from './kit-completeness';
 import { parsePlan } from './plan';
 import { readBrandLogo } from './onboarding';
 import * as detect from './reviewer-detect';
@@ -334,10 +335,22 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
         writeFileSync(join(subDir, safeName), Buffer.from(f.contentBase64, 'base64'));
       }
     }
-    if (Array.isArray(body.audiences) && body.audiences.length) {
+    const oneLiner = typeof body.oneLiner === 'string' ? body.oneLiner.trim() : '';
+    const offerings = Array.isArray(body.offerings) ? body.offerings.filter((o: unknown): o is string => typeof o === 'string' && o.trim().length > 0) : [];
+    const ctas = Array.isArray(body.ctas) ? body.ctas.filter((c: unknown): c is string => typeof c === 'string' && c.trim().length > 0) : [];
+    const audiences = Array.isArray(body.audiences) ? body.audiences.filter((a: unknown): a is string => typeof a === 'string' && a.trim().length > 0) : [];
+    if (oneLiner || offerings.length || ctas.length || audiences.length) {
       mkdirSync(join(dir, 'sources'), { recursive: true });
-      const audiences = body.audiences.filter((a: unknown): a is string => typeof a === 'string' && a.trim().length > 0);
-      writeFileSync(join(dir, 'sources', 'business.json'), JSON.stringify({ audiences }, null, 2) + '\n');
+      writeFileSync(join(dir, 'sources', 'business.json'), JSON.stringify({ oneLiner, offerings, ctas, audiences }, null, 2) + '\n');
+    }
+    if (Array.isArray(body.voiceSamples) && body.voiceSamples.length) {
+      mkdirSync(join(dir, 'sources'), { recursive: true });
+      const samples = body.voiceSamples.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0);
+      writeFileSync(join(dir, 'sources', 'voice-corpus.json'), JSON.stringify({ samples }, null, 2) + '\n');
+    }
+    if (Array.isArray(body.capturedImages) && body.capturedImages.length) {
+      mkdirSync(join(dir, 'assets'), { recursive: true });
+      writeFileSync(join(dir, 'assets', 'captured-media.json'), JSON.stringify({ images: body.capturedImages }, null, 2) + '\n');
     }
     if (Array.isArray(body.templateInboxFiles)) {
       const inboxDir = join(dir, 'templates', 'inbox');
@@ -349,7 +362,8 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
       }
     }
     const problems = checkKit(dir);
-    return { slug, kitDir: dir, problems, families: [...SMOKE_FAMILIES] };
+    const completeness = evaluateKitCompleteness(dir);
+    return { slug, kitDir: dir, problems, families: [...SMOKE_FAMILIES], completeness };
   }
   if (path === '/api/bridge/submit') {
     if (!body || typeof body.kind !== 'string') throw new HttpError(400, 'missing bridge submission kind');
