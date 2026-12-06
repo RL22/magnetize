@@ -1,6 +1,7 @@
 import { closeSync, constants, existsSync, fstatSync, openSync, readFileSync, readSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { newKit } from './kit-tools';
+import { syncKitTheme } from './kit-theme';
 import { inflateSync } from 'node:zlib';
 
 export type BrandInputs = { brandName?: string; site?: string; primary?: string; logo?: string };
@@ -110,5 +111,6 @@ export function initBrandKit(name: string, input: BrandInputs, kitsDir?: string)
     writeFileSync(join(dir, 'assets/logo-on-dark.svg'), svg);
   }
   writeFileSync(join(dir, 'onboarding.json'), JSON.stringify({ source: 'user-provided', automaticallyExtracted: false, provided: { brandName: !!input.brandName, site: !!site, primary: !!input.primary, logo: !!logo }, note: 'Brand name defaults to the kit name; other unprovided details remain sample placeholders. Review before use.' }, null, 2) + '\n');
+  syncKitTheme(dir);
   });
 }

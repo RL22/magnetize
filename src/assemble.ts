@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { appendEvent, writeAtomic } from './store';
 import { readMaterial, storyDir, type Material } from './source';
-import { DEFAULT_KIT_DIR, loadKit, type Kit } from './kit';
+import { activeKitDir, loadKit, type Kit } from './kit';
 import type { AssetSpec, SlotSources } from './copy';
 import { checkSpec, storyAgencies, stripTags, type Finding } from './check';
 import { carousel } from './families/carousel';
@@ -70,7 +70,7 @@ function versionHash(spec: object, resolved: Resolved, kit: Kit) {
 }
 
 // Approve and export call this: the stored source must still be what its hash names.
-export function verifyVersion(root: string, jobId: string, hash: string, kitDir = DEFAULT_KIT_DIR) {
+export function verifyVersion(root: string, jobId: string, hash: string, kitDir = activeKitDir()) {
   const { spec, resolved } = readVersion(root, jobId, hash);
   if (spec.jobId !== jobId || versionHash(spec, resolved, loadKit(kitDir)) !== hash) {
     throw new Error(`${jobId}: version ${hash} changed on disk or its templates changed; run the agent again and re-review`);
@@ -79,7 +79,7 @@ export function verifyVersion(root: string, jobId: string, hash: string, kitDir 
 
 export type Assembled = { jobId: string; hash?: string; skipped?: 'unchanged'; findings: Finding[] };
 
-export function assemble(root: string, specs: AssetSpec[], kitDir = DEFAULT_KIT_DIR): Assembled[] {
+export function assemble(root: string, specs: AssetSpec[], kitDir = activeKitDir()): Assembled[] {
   const kit = loadKit(kitDir);
   return specs.map((spec) => {
     const material = readMaterial(root, spec.storyId);
