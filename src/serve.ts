@@ -15,6 +15,8 @@ import { checkKit } from './kit-tools';
 import { initBrandKit } from './onboarding';
 import { extractUrlTokens } from './url-tokens';
 import { mineVoiceAndLexicon } from './voice-miner';
+import { readGuide } from './kit-guide';
+import { renderSmokePreview, SMOKE_FAMILIES, type SmokeFamily } from './smoke-preview';
 import { parsePlan } from './plan';
 import { readBrandLogo } from './onboarding';
 import * as detect from './reviewer-detect';
@@ -225,6 +227,17 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
   if (path === '/api/onboarding/extract-url') {
     return extractUrlTokens(need(body.url, 'website URL'));
   }
+  if (path === '/api/onboarding/parse-guide') {
+    const filename = need(body.filename, 'filename');
+    const base64 = need(body.contentBase64, 'file content');
+    const tmpDir = join(root, '.tmp-guide');
+    mkdirSync(tmpDir, { recursive: true });
+    const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const filePath = join(tmpDir, safeName);
+    writeFileSync(filePath, Buffer.from(base64, 'base64'));
+    const { text } = await readGuide(filePath);
+    return { filename: safeName, text: text.slice(0, 8000) };
+  }
   if (path === '/api/onboarding/draft-voice') {
     const brandName = typeof body.brandName === 'string' && body.brandName.trim() ? body.brandName.trim() : 'Brand';
     const samples = Array.isArray(body.samples) ? body.samples.filter((s: unknown): s is string => typeof s === 'string') : [];
@@ -257,8 +270,21 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
         .map((pattern: string) => ({ pattern: pattern.trim(), reason: 'Brand banned rule' }));
       writeFileSync(join(dir, 'rules', 'banned.json'), JSON.stringify({ patterns }, null, 2) + '\n');
     }
+    if (Array.isArray(body.triagedFiles)) {
+      for (const f of body.triagedFiles) {
+        if (!f || typeof f.name !== 'string' || typeof f.role !== 'string' || f.role === 'skip') continue;
+        if (typeof f.contentBase64 !== 'string' || !f.contentBase64) continue;
+        const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const subDir =
+          f.role === 'font' ? join(dir, 'fonts')
+          : f.role === 'default-image' ? join(dir, 'assets', 'defaults')
+          : join(dir, 'assets');
+        mkdirSync(subDir, { recursive: true });
+        writeFileSync(join(subDir, safeName), Buffer.from(f.contentBase64, 'base64'));
+      }
+    }
     const problems = checkKit(dir);
-    return { slug, kitDir: dir, problems };
+    return { slug, kitDir: dir, problems, families: [...SMOKE_FAMILIES] };
   }
   if (path === '/api/bridge/submit') {
     if (!body || typeof body.kind !== 'string') throw new HttpError(400, 'missing bridge submission kind');
@@ -301,6 +327,18 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
             if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new HttpError(404, 'no brand logo');
             throw error;
           }
+        }
+        const smoke = /^\/api\/onboarding\/smoke-preview\/([a-z0-9-]+)\/([a-z-]+)$/.exec(url.pathname);
+        if (req.method === 'GET' && smoke) {
+          const [, slug, family] = smoke;
+          if (!(SMOKE_FAMILIES as readonly string[]).includes(family)) throw new HttpError(404, 'unknown family');
+          const kitsDir = process.env.MAGNETIZE_HOME
+            ? join(process.env.MAGNETIZE_HOME, 'brand-kit')
+            : process.env.DIALED_BRAND_KITS_DIR || KITS_DIR;
+          const dir = join(kitsDir, slug);
+          if (!existsSync(dir)) throw new HttpError(404, 'no such kit');
+          const html = renderSmokePreview(dir, family as SmokeFamily);
+          return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'SAMEORIGIN' } });
         }
         if (req.method === 'GET' && url.pathname === '/review') {
           return new Response(Bun.file(join(PKG, 'web/review.html')), {
