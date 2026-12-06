@@ -10,7 +10,8 @@ import { jobDir, readCurrent, readVersion, verifyVersion } from './assemble';
 import { listStoryIds, storyAssets } from './state';
 import { closeBrowser, renderPreview, renderSlide, slideCount } from './preview';
 import { exportStory } from './export';
-import { DEFAULT_KIT_DIR, KITS_DIR, loadKit } from './kit';
+import { activeKitDir, KITS_DIR, loadKit } from './kit';
+import { syncKitTheme } from './kit-theme';
 import { checkKit } from './kit-tools';
 import { initBrandKit } from './onboarding';
 import { extractUrlTokens } from './url-tokens';
@@ -51,7 +52,7 @@ function storyView(ctx: Ctx, id: string) {
   const { root } = ctx;
   const dir = storyDir(root, id);
   if (!existsSync(join(dir, 'story.txt'))) throw new HttpError(404, 'no such story');
-  const kit = loadKit(DEFAULT_KIT_DIR);
+  const kit = loadKit(activeKitDir());
   const runs = status().filter((r) => r.storyId === id);
   return {
     storyId: id,
@@ -129,7 +130,7 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
   const at = (re: RegExp) => (m = re.exec(path));
   if (method === 'GET') {
     if (path === '/api/brand-kit') {
-      const kit = loadKit(DEFAULT_KIT_DIR);
+      const kit = loadKit(activeKitDir());
       let audiences: string[] = [];
       try {
         const bizPath = join(kit.dir, 'sources', 'business.json');
@@ -190,7 +191,7 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
     if (plan === null) throw new HttpError(409, 'there is no plan yet');
     if (action === 'accept') {
       if (body.planHash !== textHash(plan)) throw new HttpError(409, 'the plan changed; review it again');
-      const { errors } = parsePlan(plan, id, agent, loadKit(DEFAULT_KIT_DIR));
+      const { errors } = parsePlan(plan, id, agent, loadKit(activeKitDir()));
       if (errors.length) throw new HttpError(409, 'the plan has errors');
       appendEvent(storyDir(root, id), { type: 'plan.accepted', person: 'local', agent, data: { planHash: textHash(plan) } });
     } else {
@@ -310,6 +311,7 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
         existingTokens.fonts = { ...(existingTokens.fonts ?? {}), detected: body.fonts };
       }
       writeFileSync(tokensPath, JSON.stringify(existingTokens, null, 2) + '\n');
+      syncKitTheme(dir);
     }
     if (typeof body.voiceMarkdown === 'string' && body.voiceMarkdown.trim()) {
       mkdirSync(join(dir, 'playbooks'), { recursive: true });
@@ -400,7 +402,7 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
         }
         if (req.method === 'GET' && url.pathname === '/api/brand-logo') {
           try {
-            const bytes = readBrandLogo(DEFAULT_KIT_DIR);
+            const bytes = readBrandLogo(activeKitDir());
             return new Response(new Uint8Array(bytes), { headers: { 'content-type': 'image/png', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
           } catch (error) {
             if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new HttpError(404, 'no brand logo');

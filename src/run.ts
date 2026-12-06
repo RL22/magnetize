@@ -5,7 +5,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appendEvent, readEvents, writeAtomic } from './store';
 import { isConfirmed, readMaterial, storyDir } from './source';
-import { DEFAULT_KIT_DIR, loadKit } from './kit';
+import { activeKitDir, loadKit } from './kit';
 import { parsePlan, scaffoldPlan, type PlanItem } from './plan';
 import { parseCopy, scaffoldCopy } from './copy';
 import { formatFindings } from './check';
@@ -30,7 +30,7 @@ export function acceptedPlan(root: string, storyId: string, agent: string): Plan
   const plan = read(join(agentDir(root, storyId, agent), 'plan.md'));
   const last = agentEvents(root, storyId, agent, 'plan.accepted').at(-1);
   if (plan === null || last?.data?.planHash !== textHash(plan)) return null;
-  return parsePlan(plan, storyId, agent, loadKit(DEFAULT_KIT_DIR)).items;
+  return parsePlan(plan, storyId, agent, loadKit(activeKitDir())).items;
 }
 
 export function unreadFeedback(root: string, storyId: string, agent: string): { fresh: string; length: number } {
@@ -82,7 +82,7 @@ export function run(root: string, storyId: string, agent: string, hold?: (markRe
 
   function step(): { exit: 0 | 1; out: string } {
     const material = readMaterial(root, storyId);
-    const kit = loadKit(DEFAULT_KIT_DIR);
+    const kit = loadKit(activeKitDir());
     const plan = read(join(dir, 'plan.md'));
     if (plan === null) {
       writeAtomic(join(dir, 'plan.md'), scaffoldPlan(material, kit));

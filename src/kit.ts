@@ -68,6 +68,11 @@ export function resolveKitDir(choice = process.env.DIALED_KIT, kitsDir = KITS_DI
 
 export const DEFAULT_KIT_DIR = resolveKitDir();
 
+export function activeKitDir(): string {
+  const override = process.env.MAGNETIZE_BRAND_KIT || process.env.DIALED_BRAND_KIT;
+  return override ? resolve(override) : DEFAULT_KIT_DIR;
+}
+
 export function playbooks(dir: string): Playbook[] {
   const folder = join(dir, 'playbooks');
   if (!existsSync(folder)) return [];

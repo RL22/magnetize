@@ -8,7 +8,7 @@ import { readVersion, verifyVersion } from './assemble';
 import { approvedAssets } from './state';
 import { renderPages } from './preview';
 import { LABEL } from './families/shared';
-import { DEFAULT_KIT_DIR, loadKit } from './kit';
+import { activeKitDir, loadKit } from './kit';
 
 export function utmLink(link: string, channel: string, storyId: string) {
   const url = new URL(link);
@@ -49,7 +49,7 @@ export async function exportStory(root: string, storyId: string, out?: string): 
   mkdirSync(dir, { recursive: true });
   removePrevious(dir, storyId);
   const files: string[] = [];
-  const kit = loadKit(DEFAULT_KIT_DIR);
+  const kit = loadKit(activeKitDir());
   const assets: object[] = [];
   const save = (name: string, data: string | Uint8Array) => {
     writeFileSync(join(dir, name), data);
