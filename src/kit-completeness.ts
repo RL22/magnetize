@@ -1,5 +1,5 @@
 // Deterministic 8-item Brand Kit completeness engine (5 Design + 3 Copy requirements).
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadKit } from './kit';
 
@@ -155,4 +155,26 @@ export function evaluateKitCompleteness(kitDir: string): KitCompleteness {
     ready: score === items.length,
     items,
   };
+}
+
+/**
+ * ICM Invariant #6 & #9: writes `check.md` beside the kit so status lives on disk.
+ * Line 1 is strictly `pass` or `fail: <missing items>`.
+ */
+export function writeKitCheckMd(kitDir: string): KitCompleteness {
+  const result = evaluateKitCompleteness(kitDir);
+  const missing = result.items.filter((i) => i.status !== 'pass');
+  const firstLine = result.ready
+    ? 'pass'
+    : `fail: ${missing.map((m) => m.id).join(', ')}`;
+  const lines = [
+    firstLine,
+    '',
+    `# Brand Kit Check (${result.score}/${result.total})`,
+    '',
+    ...result.items.map((i) => `- [${i.status === 'pass' ? 'x' : ' '}] **${i.label}** (${i.category}): ${i.reason}`),
+    '',
+  ];
+  writeFileSync(join(kitDir, 'check.md'), lines.join('\n'));
+  return result;
 }

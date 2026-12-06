@@ -19,7 +19,7 @@ import { crawlSite } from './site-crawler';
 import { mineVoiceAndLexicon } from './voice-miner';
 import { readGuide } from './kit-guide';
 import { renderSmokePreview, SMOKE_FAMILIES, type SmokeFamily } from './smoke-preview';
-import { evaluateKitCompleteness } from './kit-completeness';
+import { writeKitCheckMd } from './kit-completeness';
 import { parsePlan } from './plan';
 import { readBrandLogo } from './onboarding';
 import * as detect from './reviewer-detect';
@@ -364,7 +364,7 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
       }
     }
     const problems = checkKit(dir);
-    const completeness = evaluateKitCompleteness(dir);
+    const completeness = writeKitCheckMd(dir);
     return { slug, kitDir: dir, problems, families: [...SMOKE_FAMILIES], completeness };
   }
   if (path === '/api/bridge/submit') {
