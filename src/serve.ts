@@ -15,11 +15,11 @@ import { syncKitTheme } from './kit-theme';
 import { checkKit } from './kit-tools';
 import { initBrandKit } from './onboarding';
 import { extractUrlTokens } from './url-tokens';
-import { crawlSite } from './site-crawler';
+import { crawlSite, isBlockedUrl } from './site-crawler';
 import { mineVoiceAndLexicon } from './voice-miner';
 import { readGuide } from './kit-guide';
-import { renderSmokePreview, SMOKE_FAMILIES, type SmokeFamily } from './smoke-preview';
-import { writeKitCheckMd } from './kit-completeness';
+import { renderSmokePreview, SMOKE_FAMILIES, STUDIO_SMOKE_FAMILIES, type SmokeFamily } from './smoke-preview';
+import { evaluatePaletteContrast, writeKitCheckMd } from './kit-completeness';
 import { downloadCapturedMedia } from './media-download';
 import { parsePlan } from './plan';
 import { readBrandLogo } from './onboarding';
@@ -365,7 +365,20 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
     }
     const problems = checkKit(dir);
     const completeness = writeKitCheckMd(dir);
-    return { slug, kitDir: dir, problems, families: [...SMOKE_FAMILIES], completeness };
+    const contrastReport = evaluatePaletteContrast({
+      primary: typeof body.primary === 'string' ? body.primary : undefined,
+      secondary: typeof body.secondary === 'string' ? body.secondary : undefined,
+      accent: typeof body.accent === 'string' ? body.accent : undefined,
+      background: typeof body.background === 'string' ? body.background : undefined,
+    });
+    return {
+      slug,
+      kitDir: dir,
+      problems,
+      families: [...STUDIO_SMOKE_FAMILIES],
+      completeness,
+      contrastReport,
+    };
   }
   if (path === '/api/bridge/submit') {
     if (!body || typeof body.kind !== 'string') throw new HttpError(400, 'missing bridge submission kind');
@@ -408,6 +421,22 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
             if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new HttpError(404, 'no brand logo');
             throw error;
           }
+        }
+        if (req.method === 'GET' && url.pathname === '/api/onboarding/media-proxy') {
+          const target = url.searchParams.get('url') || '';
+          if (!target || isBlockedUrl(target)) throw new HttpError(400, 'invalid media url');
+          const upstream = await fetch(target, {
+            signal: AbortSignal.timeout(8_000),
+            headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' },
+          });
+          if (!upstream.ok) throw new HttpError(404, 'media not reachable');
+          const ct = (upstream.headers.get('content-type') || '').toLowerCase();
+          if (!ct.startsWith('image/')) throw new HttpError(415, 'not an image');
+          const buf = new Uint8Array(await upstream.arrayBuffer());
+          if (buf.byteLength < 64 || buf.byteLength > 3 * 1024 * 1024) throw new HttpError(415, 'invalid image size');
+          return new Response(buf, {
+            headers: { 'content-type': ct, 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff' },
+          });
         }
         const smoke = /^\/api\/onboarding\/smoke-preview\/([a-z0-9-]+)\/([a-z-]+)$/.exec(url.pathname);
         if (req.method === 'GET' && smoke) {

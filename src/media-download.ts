@@ -35,16 +35,18 @@ export async function downloadCapturedMedia(
   const counts = { 'brand-asset': 0, product: 0, lifestyle: 0, decoration: 0, 'default-image': 0 };
   const limits: Record<SiteImage['role'], number> = {
     'brand-asset': 1,
-    product: 3,
-    lifestyle: 3,
-    decoration: 2,
+    product: 7,
+    lifestyle: 7,
+    decoration: 4,
     'default-image': 2,
   };
+  const MAX_TOTAL_SAVED = 20;
 
   const saved: DownloadedMediaResult['saved'] = [];
   let skipped = 0;
 
   for (const img of images) {
+    if (saved.length >= MAX_TOTAL_SAVED) break;
     if (!img || typeof img.url !== 'string') { skipped++; continue; }
     const role: SiteImage['role'] = img.role in limits ? img.role : 'lifestyle';
     if (counts[role] >= limits[role]) continue;
@@ -58,12 +60,18 @@ export async function downloadCapturedMedia(
       ext = 'svg';
     } else if (!isBlockedUrl(img.url)) {
       try {
-        const res = await fetchFn(img.url, { signal: AbortSignal.timeout(timeoutMs) });
+        const res = await fetchFn(img.url, {
+          signal: AbortSignal.timeout(timeoutMs),
+          headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' },
+        });
         if (!res.ok) { skipped++; continue; }
-        const ct = res.headers.get('content-type');
-        if (ct && !ct.toLowerCase().startsWith('image/')) { skipped++; continue; }
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (ct && !ct.startsWith('image/') && !ct.includes('octet-stream')) { skipped++; continue; }
         const buf = new Uint8Array(await res.arrayBuffer());
         if (!buf.byteLength || buf.byteLength > MAX_BYTES) { skipped++; continue; }
+        // Guard against HTML error pages served with 200 or octet-stream
+        const head = Buffer.from(buf.subarray(0, 64)).toString('utf8').trim().toLowerCase();
+        if (head.startsWith('<!doctype html') || head.startsWith('<html')) { skipped++; continue; }
         bytes = buf;
         ext = extFor(img, ct);
       } catch {

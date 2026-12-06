@@ -41,6 +41,7 @@ export type MediaQuotas = {
   product: { count: number; min: number };
   lifestyle: { count: number; min: number };
   decoration: { count: number; min: number };
+  total?: { count: number; min: number; target: number };
   met: boolean;
 };
 
@@ -65,7 +66,7 @@ export type SiteCrawlResult = {
   copySamples: string[];
 };
 
-const MAX_BODY_BYTES = 500 * 1024;
+const MAX_BODY_BYTES = 1_500 * 1024;
 const CRAWL_CONCURRENCY = 4;
 const DEFAULT_PRIMARY = '#2563eb';
 const DEFAULT_ACCENT = '#0ea5e9';
@@ -74,10 +75,66 @@ const DEFAULT_TEXT = '#111827';
 const DEFAULT_DARK_TEXT = '#f9fafb';
 const DEFAULT_FONT = 'Inter';
 
+const GENERIC_FONTS = new Set([
+  'system-ui',
+  'ui-sans-serif',
+  'ui-serif',
+  'ui-monospace',
+  'ui-rounded',
+  'sans-serif',
+  'serif',
+  'monospace',
+  'cursive',
+  'fantasy',
+  'emoji',
+  'math',
+  'fangsong',
+  'inherit',
+  'initial',
+  'unset',
+  'revert',
+  '-apple-system',
+  'blinkmacsystemfont',
+  'segoe ui',
+  'helvetica neue',
+  'helvetica',
+  'arial',
+  'times new roman',
+  'times',
+  'courier new',
+  'courier',
+  'menlo',
+  'monaco',
+  'consolas',
+  'liberation mono',
+  'apple color emoji',
+  'segoe ui emoji',
+  'segoe ui symbol',
+  'noto color emoji',
+]);
+
+// Common browser UA / cookie-banner / default link colors to deprioritize unless explicitly declared in brand CSS vars
+const NOISE_COLORS = new Set([
+  '#0000ee',
+  '#551a8b',
+  '#1863dc',
+  '#b400aa',
+  '#006400',
+  '#000080',
+  '#800080',
+  '#008000',
+  '#ff0000',
+  '#00ff00',
+  '#0000ff',
+]);
+
 const KEY_PAGE_WEIGHTS: ReadonlyArray<{ pattern: RegExp; score: number }> = [
   { pattern: /^\/?$/, score: 100 },
-  { pattern: /^\/product(?:s)?(?:\/|$)/i, score: 90 },
-  { pattern: /^\/solutions?(?:\/|$)/i, score: 88 },
+  { pattern: /^\/product(?:s)?(?:\/|$)/i, score: 92 },
+  { pattern: /^\/solutions?(?:\/|$)/i, score: 90 },
+  { pattern: /^\/os(?:\/|$)/i, score: 89 },
+  { pattern: /^\/clinicians?(?:\/|$)/i, score: 88 },
+  { pattern: /^\/partners?(?:\/|$)/i, score: 87 },
   { pattern: /^\/customers?(?:\/|$)/i, score: 85 },
   { pattern: /^\/case-studies?(?:\/|$)/i, score: 84 },
   { pattern: /^\/about(?:-us)?(?:\/|$)/i, score: 82 },
@@ -87,6 +144,8 @@ const KEY_PAGE_WEIGHTS: ReadonlyArray<{ pattern: RegExp; score: number }> = [
   { pattern: /^\/news(?:room)?(?:\/|$)/i, score: 70 },
   { pattern: /^\/features?(?:\/|$)/i, score: 68 },
   { pattern: /^\/platform(?:\/|$)/i, score: 66 },
+  { pattern: /^\/how-it-works(?:\/|$)/i, score: 65 },
+  { pattern: /^\/enterprise(?:\/|$)/i, score: 64 },
 ];
 
 const SKIP_PATH_PATTERN =
@@ -394,56 +453,103 @@ export function extractBrandName(
 type CssTokenSignals = {
   primaryCandidates: string[];
   accentCandidates: string[];
+  tokenChromaticColors: string[];
+  tokenTintColors: string[];
+  tokenSurfaceColors: string[];
+  tokenInkColors: string[];
   background: string | null;
   text: string | null;
   fonts: string[];
   allColors: string[];
 };
 
+function isChromatic(hex: string): boolean {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  return max - min >= 28;
+}
+
+function cleanFontName(raw: string): string | null {
+  for (const part of raw.split(',')) {
+    const cleaned = part.replace(/["']/g, '').trim();
+    if (!cleaned || /^var\(/i.test(cleaned)) continue;
+    if (GENERIC_FONTS.has(cleaned.toLowerCase())) continue;
+    if (/^\d/.test(cleaned) || cleaned.length > 60) continue;
+    return cleaned;
+  }
+  return null;
+}
+
 function extractCssSignals(cssText: string): CssTokenSignals {
   const signals: CssTokenSignals = {
     primaryCandidates: [],
     accentCandidates: [],
+    tokenChromaticColors: [],
+    tokenTintColors: [],
+    tokenSurfaceColors: [],
+    tokenInkColors: [],
     background: null,
     text: null,
     fonts: [],
     allColors: [],
   };
 
-  // CSS custom properties
-  const varRe = /--([a-z0-9_-]+)\s*:\s*([^;}{]+)/gi;
+  // 1. @font-face font-family (highest priority: real self-hosted brand fonts)
+  const fontFaceRe = /@font-face\s*\{[^}]*font-family\s*:\s*["']?([^;"'}\n]+)["']?/gi;
   let m: RegExpExecArray | null;
+  while ((m = fontFaceRe.exec(cssText)) !== null) {
+    const family = cleanFontName(m[1]);
+    if (family) signals.fonts.push(family);
+  }
+
+  // 2. CSS custom properties (--color-*, --brand-*, --font-*, etc.)
+  const varRe = /--([a-z0-9_-]+)\s*:\s*([^;}{]+)/gi;
   while ((m = varRe.exec(cssText)) !== null) {
     const name = m[1].toLowerCase();
     const val = m[2].trim();
     const color = normalizeColor(val);
     if (color) {
+      const isSemanticError = /(?:error|danger|alert|warning|invalid|destructive)/i.test(name);
       if (/(?:^|[-_])(primary|brand|main|theme)(?:$|[-_])/.test(name)) {
         signals.primaryCandidates.push(color);
       } else if (/(?:^|[-_])(accent|secondary|highlight|cta)(?:$|[-_])/.test(name)) {
         signals.accentCandidates.push(color);
-      } else if (/(?:^|[-_])(bg|background|surface|canvas)(?:$|[-_])/.test(name) && !signals.background) {
-        signals.background = color;
-      } else if (/(?:^|[-_])(text|foreground|fg|ink)(?:$|[-_])/.test(name) && !signals.text) {
-        signals.text = color;
+      } else if (/(?:^|[-_])(bg|background|surface|canvas|offwhite|off-white|cream)(?:$|[-_])/.test(name)) {
+        signals.tokenSurfaceColors.push(color);
+        if (!signals.background && /(?:bg|background|surface|canvas)/.test(name)) {
+          signals.background = color;
+        }
+      } else if (/(?:^|[-_])(text|foreground|fg|ink|black)(?:$|[-_])/.test(name)) {
+        signals.tokenInkColors.push(color);
+        if (!signals.text && relativeLuminance(color) < 0.25) {
+          signals.text = color;
+        }
+      } else if (/^color[-_]/.test(name) && !isSemanticError) {
+        if (isChromatic(color)) {
+          const isLikelyStatusRed = /(?:^|[-_])(red|rose|crimson)(?:$|[-_])/.test(name);
+          // Preserve declaration order: primary full-strength tokens first, then tints/status reds
+          if (/(?:-100|-500|-600|^color-[a-z]+)$/.test(name) && !isLikelyStatusRed) {
+            signals.tokenChromaticColors.push(color);
+          } else {
+            signals.tokenTintColors.push(color);
+          }
+        } else if (relativeLuminance(color) > 0.85) {
+          signals.tokenSurfaceColors.push(color);
+        } else if (relativeLuminance(color) < 0.15) {
+          signals.tokenInkColors.push(color);
+        }
       }
       signals.allColors.push(color);
-    } else if (/font[-_]?(?:sans|body|primary|display|heading)?/i.test(name)) {
-      const firstFont = val.split(',')[0]?.replace(/["']/g, '').trim();
-      if (firstFont && !/^(?:system-ui|sans-serif|serif|monospace|inherit|initial|-apple-system)$/i.test(firstFont)) {
-        signals.fonts.push(firstFont);
-      }
+    } else if (/font[-_]?/i.test(name) && !/mono|code/i.test(name)) {
+      const firstFont = cleanFontName(val);
+      if (firstFont) signals.fonts.push(firstFont);
     }
   }
 
-  // @font-face font-family
-  const fontFaceRe = /@font-face\s*\{[^}]*font-family\s*:\s*["']?([^;"'}\n]+)["']?/gi;
-  while ((m = fontFaceRe.exec(cssText)) !== null) {
-    const family = m[1].trim();
-    if (family) signals.fonts.push(family);
-  }
-
-  // body background-color and color
+  // 3. body/html background-color, color, and font-family
   const bodyBlockRe = /(?:^|[}\s])(?:body|html)\s*\{([^}]+)\}/gi;
   while ((m = bodyBlockRe.exec(cssText)) !== null) {
     const block = m[1];
@@ -463,17 +569,18 @@ function extractCssSignals(cssText: string): CssTokenSignals {
     }
     const fontMatch = /font-family\s*:\s*([^;]+)/i.exec(block);
     if (fontMatch) {
-      const firstFont = fontMatch[1].split(',')[0]?.replace(/["']/g, '').trim();
-      if (firstFont && !/^(?:system-ui|sans-serif|serif|monospace|inherit|initial|-apple-system|var\()/i.test(firstFont)) {
-        signals.fonts.push(firstFont);
-      }
+      const firstFont = cleanFontName(fontMatch[1]);
+      if (firstFont) signals.fonts.push(firstFont);
     }
   }
 
-  // Collect all hex colors for frequency fallback
+  // 4. Collect all hex colors for frequency fallback (skip noise defaults)
   const hexRe = /#([0-9a-fA-F]{6})\b/g;
   while ((m = hexRe.exec(cssText)) !== null) {
-    signals.allColors.push(`#${m[1].toLowerCase()}`);
+    const hex = `#${m[1].toLowerCase()}`;
+    if (!NOISE_COLORS.has(hex)) {
+      signals.allColors.push(hex);
+    }
   }
 
   return signals;
@@ -495,21 +602,34 @@ function extractGoogleFontsFromHtml(html: string): string[] {
   return fonts;
 }
 
+function rootDomain(hostname: string): string {
+  const parts = hostname.toLowerCase().split('.').filter(Boolean);
+  return parts.length >= 2 ? parts.slice(-2).join('.') : hostname.toLowerCase();
+}
+
 function extractStylesheetUrls(html: string, baseUrl: string): string[] {
-  const origin = new URL(baseUrl).origin;
+  const baseParsed = new URL(baseUrl);
+  const origin = baseParsed.origin;
+  const baseRoot = rootDomain(baseParsed.hostname);
   const urls: string[] = [];
   const seen = new Set<string>();
   const linkTags = html.match(/<link\b[^>]*>/gi) ?? [];
 
   for (const tag of linkTags) {
     const rel = (getAttr(tag, 'rel') ?? '').toLowerCase();
-    if (!rel.split(/\s+/).includes('stylesheet')) continue;
+    const asAttr = (getAttr(tag, 'as') ?? '').toLowerCase();
+    const isStylesheet = rel.split(/\s+/).includes('stylesheet') || (rel.includes('preload') && asAttr === 'style');
+    if (!isStylesheet) continue;
     const href = resolveUrl(getAttr(tag, 'href'), baseUrl);
     if (!href || seen.has(href) || isBlockedUrl(href)) continue;
 
     try {
       const parsed = new URL(href);
-      if (parsed.origin === origin || parsed.hostname === 'fonts.googleapis.com') {
+      if (
+        parsed.origin === origin ||
+        rootDomain(parsed.hostname) === baseRoot ||
+        parsed.hostname === 'fonts.googleapis.com'
+      ) {
         seen.add(href);
         urls.push(href);
       }
@@ -518,7 +638,7 @@ function extractStylesheetUrls(html: string, baseUrl: string): string[] {
     }
   }
 
-  return urls.slice(0, 8);
+  return urls.slice(0, 12);
 }
 
 function extractInlineStyles(html: string): string {
@@ -866,6 +986,28 @@ const CTA_PATTERN =
 const AUDIENCE_PATTERN =
   /(?:built for|designed for|made for|trusted by|for)\s+([a-z0-9,&\-\s]{4,60}?)(?:[.!?;,\n]|$)/gi;
 
+const KNOWN_ICP_ROLES: ReadonlyArray<{ pattern: RegExp; label: string }> = [
+  { pattern: /\bclinicians?\b/i, label: 'Clinicians' },
+  { pattern: /\bphysicians?\b/i, label: 'Physicians' },
+  { pattern: /\bhealth\s+systems?\b/i, label: 'Health Systems' },
+  { pattern: /\b(?:ehr|emr)\s+partners?\b|\bpartners?\b/i, label: 'EHR & Platform Partners' },
+  { pattern: /\bhome\s+health\b/i, label: 'Home Health Teams' },
+  { pattern: /\bambulatory\b/i, label: 'Ambulatory Care Teams' },
+  { pattern: /\binpatient\b/i, label: 'Inpatient Care Teams' },
+  { pattern: /\brevenue\s+cycle\b/i, label: 'Revenue Cycle Leaders' },
+  { pattern: /\bclinical\s+operations?\b/i, label: 'Clinical Operations Leaders' },
+  { pattern: /\bmedical\s+groups?\b/i, label: 'Medical Groups' },
+  { pattern: /\bhospital(?:s|\s+it|\s+leaders?)?\b/i, label: 'Hospital & Health IT Leaders' },
+  { pattern: /\bcare\s+teams?\b/i, label: 'Care Teams' },
+  { pattern: /\benterprise\s+teams?\b|\benterprises?\b/i, label: 'Enterprise Teams' },
+  { pattern: /\bfounders?\b/i, label: 'Founders & Executives' },
+  { pattern: /\bmarketing\s+teams?\b|\bmarketers?\b/i, label: 'Marketing Teams' },
+  { pattern: /\bproduct\s+teams?\b|\bproduct\s+managers?\b/i, label: 'Product Teams' },
+  { pattern: /\bengineering\s+teams?\b|\bdevelopers?\b/i, label: 'Engineering Teams' },
+  { pattern: /\bfinance\s+teams?\b|\bcfos?\b/i, label: 'Finance Teams' },
+  { pattern: /\bsales\s+teams?\b|\brevops\b/i, label: 'Sales & RevOps Teams' },
+];
+
 function extractPageContent(html: string, pageUrl: string): PageContent {
   const copySamples: string[] = [];
   const offerings: string[] = [];
@@ -922,13 +1064,19 @@ function extractPageContent(html: string, pageUrl: string): PageContent {
     }
   }
 
-  // Audiences
+  // Audiences (explicit "for X" patterns + known B2B/clinical ICP roles)
   const plainText = stripTags(contentScope);
   let am: RegExpExecArray | null;
   while ((am = AUDIENCE_PATTERN.exec(plainText)) !== null) {
     const segment = am[1].trim();
-    if (segment.length >= 4 && segment.length <= 60) {
+    if (segment.length >= 4 && segment.length <= 48 && !/^(?:more|details|example|instance|your|the|this|that|all|every|now|today|free)$/i.test(segment)) {
       audiences.push(segment);
+    }
+  }
+  const roleScope = `${pathname} ${plainText.slice(0, 6000)}`;
+  for (const { pattern, label } of KNOWN_ICP_ROLES) {
+    if (pattern.test(roleScope)) {
+      audiences.push(label);
     }
   }
 
@@ -1019,46 +1167,72 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const themeColorTag = /<meta\b[^>]*name\s*=\s*["']theme-color["'][^>]*>/i.exec(homeHtml)?.[0] ?? null;
   const themeColor = themeColorTag ? normalizeColor(getAttr(themeColorTag, 'content') ?? '') : null;
 
-  // Color frequency fallback
+  // Color frequency fallback (excluding noise defaults)
   const colorCounts = new Map<string, number>();
   for (const c of cssSignals.allColors) {
-    if (isBlackOrWhite(c)) continue;
+    if (isBlackOrWhite(c) || NOISE_COLORS.has(c)) continue;
     colorCounts.set(c, (colorCounts.get(c) ?? 0) + 1);
   }
   const frequentColors = [...colorCounts.entries()]
     .sort((a, b) => b[1] - a[1])
     .map(([hex]) => hex);
 
-  const background = cssSignals.background ?? DEFAULT_BG;
-  const primary = applyContrastGuard(
-    cssSignals.primaryCandidates[0] ?? themeColor ?? null,
-    background,
-    [...cssSignals.primaryCandidates.slice(1), ...cssSignals.accentCandidates, ...frequentColors],
-  );
-  const accent = applyContrastGuard(
-    cssSignals.accentCandidates[0] ?? null,
-    background,
-    [...frequentColors.filter((c) => c !== primary), DEFAULT_ACCENT],
-  );
+  const declaredChromatic = dedupeCap([
+    ...cssSignals.primaryCandidates,
+    ...cssSignals.accentCandidates,
+    ...cssSignals.tokenChromaticColors,
+    ...cssSignals.tokenTintColors,
+  ], 10);
+
+  const background = cssSignals.background ?? cssSignals.tokenSurfaceColors[0] ?? DEFAULT_BG;
   const text =
     cssSignals.text && cssSignals.text !== background
       ? cssSignals.text
-      : relativeLuminance(background) < 0.35
-        ? DEFAULT_DARK_TEXT
-        : DEFAULT_TEXT;
+      : cssSignals.tokenInkColors.find((c) => c !== background) ??
+        (relativeLuminance(background) < 0.35 ? DEFAULT_DARK_TEXT : DEFAULT_TEXT);
+
+  // Primary: prefer explicit --primary/--brand, else strong ink or chromatic brand token with good contrast on bg
+  const primary = applyContrastGuard(
+    cssSignals.primaryCandidates[0] ?? themeColor ?? cssSignals.tokenInkColors[0] ?? declaredChromatic[0] ?? null,
+    background,
+    [...cssSignals.primaryCandidates.slice(1), ...declaredChromatic, ...frequentColors],
+  );
+  // Accent: prefer explicit --accent/--cta, else highest-priority declared chromatic token (e.g. #ffe148)
+  const accent =
+    cssSignals.accentCandidates.find((c) => c !== primary && c !== background) ??
+    declaredChromatic.find((c) => c !== primary && c !== background) ??
+    applyContrastGuard(null, background, [...frequentColors.filter((c) => c !== primary), DEFAULT_ACCENT]);
 
   const secondary =
+    declaredChromatic.find((c) => c !== primary && c !== accent && c !== background) ??
+    frequentColors.find((c) => c !== primary && c !== accent && c !== background && isChromatic(c)) ??
     frequentColors.find((c) => c !== primary && c !== accent && c !== background) ??
     '#1e293b';
-  // Exactly 10 brand colors (min 10, max 10)
+
+  // Exactly 10 brand colors (prioritize declared CSS custom property tokens over arbitrary hexes)
   const PALETTE_FILLERS = ['#2563eb', '#1e293b', '#0f766e', '#ffffff', '#f8fafc', '#e2e8f0', '#64748b', '#0f172a', '#f59e0b', '#10b981'];
-  const palette = dedupeCap([primary, secondary, accent, background, text, ...cssSignals.primaryCandidates, ...cssSignals.accentCandidates, ...frequentColors], 10);
+  const palette = dedupeCap(
+    [
+      primary,
+      accent,
+      secondary,
+      background,
+      text,
+      ...cssSignals.tokenChromaticColors,
+      ...cssSignals.tokenSurfaceColors,
+      ...cssSignals.tokenInkColors,
+      ...cssSignals.primaryCandidates,
+      ...cssSignals.accentCandidates,
+      ...frequentColors,
+    ],
+    10,
+  );
   for (const filler of PALETTE_FILLERS) {
     if (palette.length >= 10) break;
     if (!palette.includes(filler)) palette.push(filler);
   }
   const googleFonts = extractGoogleFontsFromHtml(homeHtml);
-  const fonts = dedupeCap([...googleFonts, ...cssSignals.fonts], 8);
+  const fonts = dedupeCap([...cssSignals.fonts, ...googleFonts], 8);
   const sansFont = fonts[0] ?? DEFAULT_FONT;
   if (!fonts.length) fonts.push(sansFont);
 
@@ -1120,10 +1294,10 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     const p = allImages.filter((i) => i.role === 'product').length;
     const l = allImages.filter((i) => i.role === 'lifestyle').length;
     const d = allImages.filter((i) => i.role === 'decoration').length;
-    return p >= 3 && l >= 3 && d >= 1 && dedupeCap(allCopy, 15).length >= 6;
+    return allImages.length >= 20 && p >= 4 && l >= 4 && d >= 2 && dedupeCap(allCopy, 15).length >= 6;
   };
 
-  // 2. Crawl sub-pages in bounded batches ONLY while quotas remain unmet
+  // 2. Crawl sub-pages in bounded batches while target media quota (20 images) or copy remains unmet
   for (let offset = 0; offset < subPageUrls.length && !quotasMet(); offset += CRAWL_CONCURRENCY) {
     const batch = subPageUrls.slice(offset, offset + CRAWL_CONCURRENCY);
     const batchResults = await runWithConcurrency(batch, CRAWL_CONCURRENCY, async (pageUrl) => {
@@ -1135,7 +1309,7 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     }
   }
 
-  // 3. Balanced bucket selection (up to 12 returned images) so quotas match returned array
+  // 3. Balanced bucket selection (min 12, target 20 returned images)
   const selectedImages: SiteImage[] = [];
   const selectedUrls = new Set<string>();
   const pickRole = (role: SiteImage['role'], count: number): void => {
@@ -1150,11 +1324,11 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     }
   };
   pickRole('brand-asset', 1);
-  pickRole('product', 3);
-  pickRole('lifestyle', 3);
-  pickRole('decoration', 2);
+  pickRole('product', 7);
+  pickRole('lifestyle', 7);
+  pickRole('decoration', 4);
   for (const img of allImages) {
-    if (selectedImages.length >= 12) break;
+    if (selectedImages.length >= 20) break;
     if (!selectedUrls.has(img.url)) {
       selectedUrls.add(img.url);
       selectedImages.push(img);
@@ -1171,7 +1345,8 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     product: { count: productCount, min: 3 },
     lifestyle: { count: lifestyleCount, min: 3 },
     decoration: { count: decorationCount, min: 1 },
-    met: productCount >= 3 && lifestyleCount >= 3 && decorationCount >= 1,
+    total: { count: selectedImages.length, min: 12, target: 20 },
+    met: selectedImages.length >= 12 && productCount >= 3 && lifestyleCount >= 3 && decorationCount >= 1,
   };
 
   return {

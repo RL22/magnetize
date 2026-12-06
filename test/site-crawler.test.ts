@@ -225,9 +225,21 @@ describe('site-crawler', () => {
             <img src="/img/product-1.png" alt="Product dashboard view" width="800" height="500" />
             <img src="/img/product-2.png" alt="Mobile app UI screen" width="800" height="500" />
             <img src="/img/product-3.png" alt="Analytics chart interface" width="800" height="500" />
+            <img src="/img/product-4.png" alt="Workflow app interface" width="800" height="500" />
+            <img src="/img/product-5.png" alt="Desktop product demo" width="800" height="500" />
+            <img src="/img/product-6.png" alt="Mobile device card UI" width="800" height="500" />
+            <img src="/img/product-7.png" alt="Analytics dashboard screen" width="800" height="500" />
+            <img src="/img/product-8.png" alt="Product chart workflow" width="800" height="500" />
+            <img src="/img/product-9.png" alt="App screen overview" width="800" height="500" />
             <img src="/img/team-1.jpg" alt="Finance team collaborating" width="800" height="500" />
             <img src="/img/team-2.jpg" alt="Customer office meeting" width="800" height="500" />
             <img src="/img/team-3.jpg" alt="Founder workshop session" width="800" height="500" />
+            <img src="/img/team-4.jpg" alt="Clinical team huddle" width="800" height="500" />
+            <img src="/img/team-5.jpg" alt="Hospital leaders talking" width="800" height="500" />
+            <img src="/img/team-6.jpg" alt="Office collaboration" width="800" height="500" />
+            <img src="/img/team-7.jpg" alt="Customer success call" width="800" height="500" />
+            <img src="/img/team-8.jpg" alt="Team portrait smiling" width="800" height="500" />
+            <img src="/img/team-9.jpg" alt="Executive briefing" width="800" height="500" />
             <svg class="hero-wave-bg" width="400" height="200" viewBox="0 0 400 200"><path d="M0 100 Q 100 0 200 100 T 400 100 L 400 200 L 0 200 Z" fill="#2563eb" /><circle cx="50" cy="50" r="30" fill="#0f766e" /></svg>
           </main>
         </body></html>`,

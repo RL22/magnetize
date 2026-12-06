@@ -38,6 +38,54 @@ export function contrastRatio(hexA: string, hexB: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+export type ContrastPairCheck = {
+  label: string;
+  fg: string;
+  bg: string;
+  ratio: number;
+  aaNormal: boolean;
+  aaLarge: boolean;
+  status: 'pass' | 'large-only' | 'fail';
+};
+
+export function pickReadableText(bgHex: string, darkInk = '#111827', lightInk = '#ffffff'): string {
+  return contrastRatio(darkInk, bgHex) >= contrastRatio(lightInk, bgHex) ? darkInk : lightInk;
+}
+
+export function evaluatePaletteContrast(colors: {
+  primary?: string;
+  secondary?: string;
+  accent?: string;
+  background?: string;
+  text?: string;
+}): ContrastPairCheck[] {
+  const bg = colors.background || '#ffffff';
+  const primary = colors.primary || '#111827';
+  const accent = colors.accent || primary;
+  const text = colors.text || pickReadableText(bg);
+
+  const pairs: Array<{ label: string; fg: string; bg: string }> = [
+    { label: 'Body Text on Background', fg: text, bg },
+    { label: 'Primary on Background', fg: primary, bg },
+    { label: 'Accent on Background', fg: accent, bg },
+    { label: 'Accent on Primary', fg: accent, bg: primary },
+    { label: 'Button Text on Accent', fg: pickReadableText(accent), bg: accent },
+  ];
+
+  return pairs.map((p) => {
+    const ratio = Math.round(contrastRatio(p.fg, p.bg) * 100) / 100;
+    const aaNormal = ratio >= 4.5;
+    const aaLarge = ratio >= 3.0;
+    return {
+      ...p,
+      ratio,
+      aaNormal,
+      aaLarge,
+      status: aaNormal ? 'pass' : aaLarge ? 'large-only' : 'fail',
+    };
+  });
+}
+
 export function evaluateKitCompleteness(kitDir: string): KitCompleteness {
   const kit = loadKit(kitDir);
   const items: CompletenessItem[] = [];
