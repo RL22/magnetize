@@ -304,9 +304,24 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
         ...(typeof body.secondary === 'string' && body.secondary ? { secondary: body.secondary } : {}),
         ...(typeof body.accent === 'string' && body.accent ? { accent: body.accent } : {}),
         ...(typeof body.background === 'string' && body.background ? { background: body.background } : {}),
+        ...(typeof body.darkBackground === 'string' && body.darkBackground ? { darkBackground: body.darkBackground } : {}),
       };
-      if (typeof body.sansFont === 'string' && body.sansFont.trim()) {
-        existingTokens.fonts = { ...(existingTokens.fonts ?? {}), sans: body.sansFont.trim() };
+      if (Array.isArray(body.gradients) && body.gradients.length) {
+        existingTokens.gradients = body.gradients;
+      }
+      const resolvedBodyFont = (typeof body.bodyFont === 'string' && body.bodyFont.trim())
+        ? body.bodyFont.trim()
+        : (typeof body.sansFont === 'string' && body.sansFont.trim() ? body.sansFont.trim() : '');
+      const resolvedHeadingFont = (typeof body.headingFont === 'string' && body.headingFont.trim())
+        ? body.headingFont.trim()
+        : resolvedBodyFont;
+      if (resolvedBodyFont) {
+        existingTokens.fonts = {
+          ...(existingTokens.fonts ?? {}),
+          sans: resolvedBodyFont,
+          heading: resolvedHeadingFont,
+          body: resolvedBodyFont,
+        };
       }
       if (Array.isArray(body.fonts) && body.fonts.length) {
         existingTokens.fonts = { ...(existingTokens.fonts ?? {}), detected: body.fonts };
@@ -342,9 +357,12 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
     const offerings = Array.isArray(body.offerings) ? body.offerings.filter((o: unknown): o is string => typeof o === 'string' && o.trim().length > 0) : [];
     const ctas = Array.isArray(body.ctas) ? body.ctas.filter((c: unknown): c is string => typeof c === 'string' && c.trim().length > 0) : [];
     const audiences = Array.isArray(body.audiences) ? body.audiences.filter((a: unknown): a is string => typeof a === 'string' && a.trim().length > 0) : [];
-    if (oneLiner || offerings.length || ctas.length || audiences.length) {
+    const testimonials = Array.isArray(body.testimonials)
+      ? body.testimonials.filter((t: unknown): t is { quote: string; author?: string } => Boolean(t && typeof (t as { quote?: unknown }).quote === 'string' && (t as { quote: string }).quote.trim()))
+      : [];
+    if (oneLiner || offerings.length || ctas.length || audiences.length || testimonials.length) {
       mkdirSync(join(dir, 'sources'), { recursive: true });
-      writeFileSync(join(dir, 'sources', 'business.json'), JSON.stringify({ oneLiner, offerings, ctas, audiences }, null, 2) + '\n');
+      writeFileSync(join(dir, 'sources', 'business.json'), JSON.stringify({ oneLiner, offerings, ctas, audiences, testimonials }, null, 2) + '\n');
     }
     if (Array.isArray(body.voiceSamples) && body.voiceSamples.length) {
       mkdirSync(join(dir, 'sources'), { recursive: true });
@@ -399,7 +417,7 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port,
-    maxRequestBodySize: 1_000_000,
+    maxRequestBodySize: 15_000_000,
     async fetch(req) {
       const url = new URL(req.url);
       const hosts = [`127.0.0.1:${server.port}`, `localhost:${server.port}`];

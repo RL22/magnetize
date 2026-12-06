@@ -10,14 +10,23 @@ export type CrawlSiteOptions = {
   fetchFn?: FetchFn;
 };
 
+export type SiteGradient = {
+  css: string;
+  useCase: string;
+};
+
 export type SiteTokens = {
   primary: string;
   secondary: string;
   accent: string;
   background: string;
+  darkBackground?: string;
   text: string;
   palette: string[];
+  gradients?: SiteGradient[];
   sansFont: string;
+  headingFont?: string;
+  bodyFont?: string;
   fonts: string[];
   logoUrl: string | null;
 };
@@ -29,26 +38,46 @@ export type SiteOpenGraph = {
   image: string | null;
 };
 
+export type SiteImageRole =
+  | 'brand-asset'
+  | 'default-image'
+  | 'product'
+  | 'lifestyle'
+  | 'decoration'
+  | 'icon'
+  | 'client.logo'
+  | 'client.avatar'
+  | 'blog-tile';
+
 export type SiteImage = {
   url: string;
   alt: string;
   description?: string;
   format: string;
-  role: 'brand-asset' | 'default-image' | 'product' | 'lifestyle' | 'decoration';
+  role: SiteImageRole;
 };
 
 export type MediaQuotas = {
   product: { count: number; min: number };
   lifestyle: { count: number; min: number };
   decoration: { count: number; min: number };
+  icons?: { count: number };
+  clientLogos?: { count: number };
+  clientAvatars?: { count: number };
   total?: { count: number; min: number; target: number };
   met: boolean;
+};
+
+export type SiteTestimonial = {
+  quote: string;
+  author?: string;
 };
 
 export type SiteBusinessContext = {
   offerings: string[];
   ctas: string[];
   audiences: string[];
+  testimonials?: SiteTestimonial[];
   keyPages: string[];
 };
 
@@ -139,8 +168,8 @@ const KEY_PAGE_WEIGHTS: ReadonlyArray<{ pattern: RegExp; score: number }> = [
   { pattern: /^\/case-studies?(?:\/|$)/i, score: 84 },
   { pattern: /^\/about(?:-us)?(?:\/|$)/i, score: 82 },
   { pattern: /^\/pricing(?:\/|$)/i, score: 80 },
-  { pattern: /^\/blog(?:\/|$)/i, score: 75 },
-  { pattern: /^\/resources?(?:\/|$)/i, score: 72 },
+  { pattern: /^\/blog(?:\/|$)/i, score: 86 },
+  { pattern: /^\/resources?(?:\/|$)/i, score: 78 },
   { pattern: /^\/news(?:room)?(?:\/|$)/i, score: 70 },
   { pattern: /^\/features?(?:\/|$)/i, score: 68 },
   { pattern: /^\/platform(?:\/|$)/i, score: 66 },
@@ -461,6 +490,7 @@ type CssTokenSignals = {
   tokenTintColors: string[];
   tokenSurfaceColors: string[];
   tokenInkColors: string[];
+  gradients: SiteGradient[];
   background: string | null;
   text: string | null;
   fonts: string[];
@@ -496,6 +526,7 @@ function extractCssSignals(cssText: string): CssTokenSignals {
     tokenTintColors: [],
     tokenSurfaceColors: [],
     tokenInkColors: [],
+    gradients: [],
     background: null,
     text: null,
     fonts: [],
@@ -579,7 +610,23 @@ function extractCssSignals(cssText: string): CssTokenSignals {
     }
   }
 
-  // 4. Collect all hex colors for frequency fallback (skip noise defaults)
+  // 4. Collect CSS gradients (linear, radial, conic) with inferred use case
+  const seenGradients = new Set<string>();
+  const gradRe = /(linear|radial|conic)-gradient\(([^;{}]{10,220})\)/gi;
+  while ((m = gradRe.exec(cssText)) !== null) {
+    const kind = m[1].toLowerCase();
+    const full = `${kind}-gradient(${m[2].trim()})`;
+    if (seenGradients.has(full) || /var\(/i.test(full)) continue;
+    seenGradients.add(full);
+    const useCase =
+      kind === 'conic' ? 'Stat Ring / Accent Border'
+      : kind === 'radial' ? 'Ambient Glow / Hero Wash'
+      : 'Surface / Section Gradient';
+    signals.gradients.push({ css: full, useCase });
+    if (signals.gradients.length >= 6) break;
+  }
+
+  // 5. Collect all hex colors for frequency fallback (skip noise defaults)
   const hexRe = /#([0-9a-fA-F]{6})\b/g;
   while ((m = hexRe.exec(cssText)) !== null) {
     const hex = `#${m[1].toLowerCase()}`;
@@ -859,12 +906,21 @@ function pickBestSrcset(srcset: string | null, baseUrl: string): string | null {
   return resolveUrl(last, baseUrl);
 }
 
-function classifyMediaRole(url: string, alt: string, cls: string): 'product' | 'lifestyle' | 'decoration' {
+function classifyMediaRole(url: string, alt: string, cls: string, pageUrl = ''): SiteImageRole {
   const hay = `${url} ${alt} ${cls}`.toLowerCase();
+  if (/\/blog\b|\/insights\b|\/articles?\b|\/news\b/i.test(pageUrl) && !/avatar|headshot|logo/i.test(hay)) {
+    return 'blog-tile';
+  }
+  if (/avatar|headshot|portrait|ceo|founder|director|nurse|doctor|testimonial|author|profile/i.test(hay)) {
+    return 'client.avatar';
+  }
+  if (/customer[-_\s]?logo|client[-_\s]?logo|partner[-_\s]?logo|trust|home\s*care|home\s*health|san\s*antonio|commonwealth|summit|logo[-_\s]?(wall|bar|strip|grid)|agency/i.test(hay)) {
+    return 'client.logo';
+  }
   if (/bg|background|pattern|wave|mesh|gradient|blur|blob|shape|grid|decor|texture|abstract/i.test(hay)) {
     return 'decoration';
   }
-  if (/product|dashboard|app|screen|ui|card|interface|workflow|chart|analytics|mobile|desktop|device|demo/i.test(hay)) {
+  if (/product|dashboard|app|screen|ui|card|interface|workflow|chart|analytics|mobile|desktop|device|demo|pulse|waveform|ehr|oasis/i.test(hay)) {
     return 'product';
   }
   return 'lifestyle';
@@ -918,20 +974,32 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
       addImage(resolved, 'Section background', 'decoration');
     }
   }
-  // Capture large decorative inline <svg> before stripBoilerplate deletes <svg>
+  // Capture decorative inline <svg> AND clean labeled UI icons (<svg aria-label="...">)
+  let inlineDecoCount = 0;
+  let inlineIconCount = 0;
   for (const m of html.matchAll(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi)) {
     const svg = m[0];
-    if (svg.length < 180 || svg.length > 40_000) continue;
+    if (svg.length < 80 || svg.length > 40_000) continue;
     const cls = (getAttr(svg, 'class') ?? '').toLowerCase();
+    const ariaLabel = (getAttr(svg, 'aria-label') ?? '').trim();
     const w = Number(getAttr(svg, 'width') ?? 0);
     const h = Number(getAttr(svg, 'height') ?? 0);
-    if (/bg|wave|blob|pattern|decor|graphic|hero|mesh|shape/i.test(cls) || w >= 120 || h >= 120) {
+    const isLargeDeco = /bg|wave|blob|pattern|decor|graphic|hero|mesh|shape/i.test(cls) || w >= 120 || h >= 120;
+
+    if (isLargeDeco && inlineDecoCount < 2) {
       const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
       if (!seen.has(dataUrl)) {
         seen.add(dataUrl);
-        images.push({ url: dataUrl, alt: 'Decorative vector graphic', format: 'svg', role: 'decoration' });
+        images.push({ url: dataUrl, alt: ariaLabel || 'Decorative vector graphic', format: 'svg', role: 'decoration' });
+        inlineDecoCount++;
       }
-      break; // 1 inline decorative SVG per page is plenty
+    } else if ((ariaLabel || /icon/i.test(cls)) && svg.length >= 100 && svg.length <= 8_000 && inlineIconCount < 8) {
+      const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+      if (!seen.has(dataUrl)) {
+        seen.add(dataUrl);
+        images.push({ url: dataUrl, alt: ariaLabel || 'Brand icon', format: 'svg', role: 'icon' });
+        inlineIconCount++;
+      }
     }
   }
 
@@ -939,7 +1007,7 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
   const cleanHtml = stripBoilerplate(html);
   for (const m of cleanHtml.matchAll(/<source\b[^>]*>/gi)) {
     const src = pickBestSrcset(getAttr(m[0], 'srcset'), baseUrl);
-    if (src) addImage(src, 'Hero visual', classifyMediaRole(src, '', ''));
+    if (src) addImage(src, 'Hero visual', classifyMediaRole(src, '', '', baseUrl));
   }
 
   // 4. Content <img> tags (src, data-src, srcset) with size filter & surrounding context
@@ -949,7 +1017,7 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
     const img = imgMatch[0];
     const w = Number(getAttr(img, 'width') ?? 0);
     const h = Number(getAttr(img, 'height') ?? 0);
-    if ((w > 0 && w < 160) || (h > 0 && h < 120)) continue; // skip tiny icons/avatars
+    if ((w > 0 && w < 80) || (h > 0 && h < 60)) continue; // skip tiny 16-48px UI chrome
     const src =
       pickBestSrcset(getAttr(img, 'srcset'), baseUrl) ??
       resolveUrl(getAttr(img, 'src') ?? getAttr(img, 'data-src'), baseUrl);
@@ -959,14 +1027,17 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
     const id = (getAttr(img, 'id') ?? '').toLowerCase();
     const windowStart = Math.max(0, imgMatch.index - 220);
     const windowEnd = Math.min(cleanHtml.length, imgMatch.index + img.length + 220);
-    // Trim partial leading/trailing HTML tags before stripping so fragments never leak
     const rawWindow = cleanHtml.slice(windowStart, windowEnd).replace(/^[^<]*>/, '').replace(/<[^>]*$/, '');
     const surrounding = stripTags(rawWindow).slice(0, 140);
     const contextText = alt || surrounding;
     if (/logo|brand|wordmark/i.test(`${alt} ${cls} ${id}`)) {
-      addImage(src, alt || 'Brand logo', 'brand-asset');
+      if (logoCount === 0 && !/customer|client|partner|trusted/i.test(`${alt} ${cls} ${surrounding}`)) {
+        addImage(src, alt || 'Brand logo', 'brand-asset');
+      } else {
+        addImage(src, alt || 'Client logo', 'client.logo');
+      }
     } else {
-      addImage(src, contextText, classifyMediaRole(src, contextText, cls));
+      addImage(src, contextText, classifyMediaRole(src, contextText, cls, baseUrl));
     }
   }
 
@@ -983,6 +1054,7 @@ type PageContent = {
   offerings: string[];
   ctas: string[];
   audiences: string[];
+  testimonials: SiteTestimonial[];
 };
 
 const CTA_PATTERN =
@@ -1018,6 +1090,7 @@ function extractPageContent(html: string, pageUrl: string): PageContent {
   const offerings: string[] = [];
   const ctas: string[] = [];
   const audiences: string[] = [];
+  const testimonials: SiteTestimonial[] = [];
 
   const clean = stripBoilerplate(html);
   const mainBlocks = [
@@ -1042,11 +1115,14 @@ function extractPageContent(html: string, pageUrl: string): PageContent {
     }
   }
 
-  // Blockquotes, <q>, and <figcaption> (high-signal marketing proof & customer quotes)
+  // Blockquotes, <q>, and <figcaption> (high-signal marketing proof & client testimonials)
   const quoteRe = /<(?:blockquote|q|figcaption)\b[^>]*>([\s\S]*?)<\/(?:blockquote|q|figcaption)>/gi;
   while ((m = quoteRe.exec(contentScope)) !== null) {
     const text = stripTags(m[1]);
-    if (text.length >= 18 && text.length <= 320) copySamples.push(text);
+    if (text.length >= 18 && text.length <= 320) {
+      copySamples.push(text);
+      if (text.length >= 30) testimonials.push({ quote: text });
+    }
   }
 
   // Paragraphs in main/article
@@ -1069,12 +1145,13 @@ function extractPageContent(html: string, pageUrl: string): PageContent {
     }
   }
 
-  // Audiences (explicit "for X" patterns + known B2B/clinical ICP roles)
+  // Audiences: strictly people/buyer/team nouns (never abstract clauses like "a different era")
   const plainText = stripTags(contentScope);
+  const PEOPLE_NOUN_RE = /\b(teams?|leaders?|clinicians?|physicians?|nurses?|doctors?|owners?|directors?|managers?|founders?|executives?|operators?|agencies|organizations?|systems?|hospitals?|partners?|marketers?|developers?|engineers?|analysts?|buyers?|customers?|providers?|practices?|groups?|therapists?|administrators?|officers?|specialists?)\b/i;
   let am: RegExpExecArray | null;
   while ((am = AUDIENCE_PATTERN.exec(plainText)) !== null) {
     const segment = am[1].trim();
-    if (segment.length >= 4 && segment.length <= 48 && !/^(?:more|details|example|instance|your|the|this|that|all|every|now|today|free)$/i.test(segment)) {
+    if (segment.length >= 4 && segment.length <= 42 && PEOPLE_NOUN_RE.test(segment)) {
       audiences.push(segment);
     }
   }
@@ -1085,7 +1162,7 @@ function extractPageContent(html: string, pageUrl: string): PageContent {
     }
   }
 
-  return { copySamples, offerings, ctas, audiences };
+  return { copySamples, offerings, ctas, audiences, testimonials };
 }
 
 function dedupeCap(items: string[], cap: number): string[] {
@@ -1196,25 +1273,36 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
       : cssSignals.tokenInkColors.find((c) => c !== background) ??
         (relativeLuminance(background) < 0.35 ? DEFAULT_DARK_TEXT : DEFAULT_TEXT);
 
-  // Primary: prefer explicit --primary/--brand, else strong ink or chromatic brand token with good contrast on bg
+  // Primary: prefer explicit --primary/--brand, else strong ink or chromatic brand token with AA contrast (>= 4.5:1) on bg
   const primary = applyContrastGuard(
     cssSignals.primaryCandidates[0] ?? themeColor ?? cssSignals.tokenInkColors[0] ?? declaredChromatic[0] ?? null,
     background,
     [...cssSignals.primaryCandidates.slice(1), ...declaredChromatic, ...frequentColors],
   );
-  // Accent: prefer explicit --accent/--cta, else highest-priority declared chromatic token (e.g. #ffe148)
+  // Dark surface candidate (e.g. #012f33, #004146, #1b1b1b) for dark-mode templates
+  const darkBackground =
+    [...cssSignals.tokenInkColors, ...declaredChromatic, ...frequentColors].find(
+      (c) => relativeLuminance(c) < 0.12 && contrastRatio('#ffffff', c) >= 7.0,
+    ) ?? '#111827';
+
+  // Accent: prefer high-contrast brand accent that passes >= 4.5:1 on primary (for dark/primary cards) OR >= 4.5:1 on bg
+  const accentPool = dedupeCap(
+    [...cssSignals.accentCandidates, ...declaredChromatic, ...frequentColors],
+    12,
+  ).filter((c) => c !== primary && c !== background);
   const accent =
     cssSignals.accentCandidates.find((c) => c !== primary && c !== background) ??
-    declaredChromatic.find((c) => c !== primary && c !== background) ??
-    applyContrastGuard(null, background, [...frequentColors.filter((c) => c !== primary), DEFAULT_ACCENT]);
+    accentPool.find((c) => contrastRatio(c, primary) >= 4.5) ??
+    accentPool.find((c) => contrastRatio(c, background) >= 4.5) ??
+    accentPool[0] ??
+    applyContrastGuard(null, background, [DEFAULT_ACCENT]);
 
   const secondary =
-    declaredChromatic.find((c) => c !== primary && c !== accent && c !== background) ??
-    frequentColors.find((c) => c !== primary && c !== accent && c !== background && isChromatic(c)) ??
-    frequentColors.find((c) => c !== primary && c !== accent && c !== background) ??
+    accentPool.find((c) => c !== accent && isChromatic(c)) ??
+    accentPool.find((c) => c !== accent) ??
     '#1e293b';
 
-  // Exactly 10 brand colors (prioritize declared CSS custom property tokens over arbitrary hexes)
+  // Semantic ordered Brand Tokens (Primary → Accent → Secondary → Background → Dark Surface → Text → Tints)
   const PALETTE_FILLERS = ['#2563eb', '#1e293b', '#0f766e', '#ffffff', '#f8fafc', '#e2e8f0', '#64748b', '#0f172a', '#f59e0b', '#10b981'];
   const palette = dedupeCap(
     [
@@ -1222,6 +1310,7 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
       accent,
       secondary,
       background,
+      darkBackground,
       text,
       ...cssSignals.tokenChromaticColors,
       ...cssSignals.tokenSurfaceColors,
@@ -1238,7 +1327,9 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   }
   const googleFonts = extractGoogleFontsFromHtml(homeHtml);
   const fonts = dedupeCap([...cssSignals.fonts, ...googleFonts], 8);
-  const sansFont = fonts[0] ?? DEFAULT_FONT;
+  const headingFont = fonts[0] ?? DEFAULT_FONT;
+  const bodyFont = fonts[1] ?? headingFont;
+  const sansFont = bodyFont;
   if (!fonts.length) fonts.push(sansFont);
 
   // Sitemap-first discovery
@@ -1255,6 +1346,7 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const allOfferings: string[] = [...jsonLd.productNames];
   const allCtas: string[] = [];
   const allAudiences: string[] = [];
+  const allTestimonials: SiteTestimonial[] = [];
   const allImages: SiteImage[] = [];
   const seenImgUrls = new Set<string>();
 
@@ -1265,6 +1357,7 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     allOfferings.push(...pageContent.offerings);
     allCtas.push(...pageContent.ctas);
     allAudiences.push(...pageContent.audiences);
+    allTestimonials.push(...pageContent.testimonials);
 
     const pageOg = isHome ? opengraph : extractOpenGraph(html, pageUrl);
     const pageImgs = extractImages(html, pageUrl, pageOg, isHome ? jsonLd.orgLogo : null);
@@ -1314,10 +1407,10 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     }
   }
 
-  // 3. Balanced bucket selection (min 12, target 20 returned images)
+  // 3. Wide capture up to 50 balanced brand media assets (refinable in Step 3)
   const selectedImages: SiteImage[] = [];
   const selectedUrls = new Set<string>();
-  const pickRole = (role: SiteImage['role'], count: number): void => {
+  const pickRole = (role: SiteImageRole, count: number): void => {
     let taken = 0;
     for (const img of allImages) {
       if (taken >= count) break;
@@ -1328,17 +1421,22 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
       }
     }
   };
-  pickRole('brand-asset', 1);
-  pickRole('product', 7);
-  pickRole('lifestyle', 7);
-  pickRole('decoration', 4);
+  pickRole('brand-asset', 2);
+  pickRole('icon', 10);
+  pickRole('product', 14);
+  pickRole('client.logo', 8);
+  pickRole('client.avatar', 6);
+  pickRole('blog-tile', 6);
+  pickRole('lifestyle', 8);
+  pickRole('decoration', 6);
   for (const img of allImages) {
-    if (selectedImages.length >= 20) break;
+    if (selectedImages.length >= 50) break;
     if (!selectedUrls.has(img.url)) {
       selectedUrls.add(img.url);
       selectedImages.push(img);
     }
   }
+  selectedImages.splice(50);
 
   const brandAsset = selectedImages.find((img) => img.role === 'brand-asset');
   const logoUrl = brandAsset?.url ?? opengraph.image ?? null;
@@ -1346,13 +1444,30 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const productCount = selectedImages.filter((i) => i.role === 'product').length;
   const lifestyleCount = selectedImages.filter((i) => i.role === 'lifestyle').length;
   const decorationCount = selectedImages.filter((i) => i.role === 'decoration').length;
+  const iconCount = selectedImages.filter((i) => i.role === 'icon').length;
+  const clientLogoCount = selectedImages.filter((i) => i.role === 'client.logo').length;
+  const clientAvatarCount = selectedImages.filter((i) => i.role === 'client.avatar').length;
   const mediaQuotas: MediaQuotas = {
     product: { count: productCount, min: 3 },
     lifestyle: { count: lifestyleCount, min: 3 },
     decoration: { count: decorationCount, min: 1 },
-    total: { count: selectedImages.length, min: 12, target: 20 },
+    icons: { count: iconCount },
+    clientLogos: { count: clientLogoCount },
+    clientAvatars: { count: clientAvatarCount },
+    total: { count: selectedImages.length, min: 12, target: 50 },
     met: selectedImages.length >= 12 && productCount >= 3 && lifestyleCount >= 3 && decorationCount >= 1,
   };
+
+  const uniqueTestimonials: SiteTestimonial[] = [];
+  const seenQuotes = new Set<string>();
+  for (const t of allTestimonials) {
+    const key = t.quote.toLowerCase();
+    if (!seenQuotes.has(key)) {
+      seenQuotes.add(key);
+      uniqueTestimonials.push(t);
+      if (uniqueTestimonials.length >= 8) break;
+    }
+  }
 
   return {
     url: homeUrl,
@@ -1365,9 +1480,13 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
       secondary,
       accent,
       background,
+      darkBackground,
       text,
       palette,
+      gradients: cssSignals.gradients,
       sansFont,
+      headingFont,
+      bodyFont,
       fonts,
       logoUrl,
     },
@@ -1378,6 +1497,7 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
       offerings: dedupeCap(allOfferings, 12),
       ctas: dedupeCap(allCtas, 10),
       audiences: dedupeCap(allAudiences, 10),
+      testimonials: uniqueTestimonials,
       keyPages: crawledPages.map((p) => p.url),
     },
     copySamples: dedupeCap(allCopy, 15),

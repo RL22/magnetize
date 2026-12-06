@@ -19,17 +19,15 @@
       outline: 2px solid var(--aa-ink);
       outline-offset: 2px;
     }
-    /* High-contrast AA secondary button (fixes washed-out .btn-outline on CDN) */
     .btn-aa {
       display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
-      padding: 0.45rem 0.85rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600;
+      padding: 0.42rem 0.82rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600;
       background: var(--aa-surface); color: var(--aa-ink); border: 1px solid var(--aa-border);
       cursor: pointer; transition: background 140ms, border-color 140ms;
     }
     .btn-aa:hover:not(:disabled) { background: var(--aa-subtle); border-color: #a1a1aa; }
     .btn-aa:active:not(:disabled) { background: #e4e4e7; }
 
-    /* Stepper pills */
     .step-pill {
       padding: 0.25rem 0.7rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
       border: 1px solid var(--aa-border); background: var(--aa-surface); color: var(--aa-muted);
@@ -39,10 +37,9 @@
     .step-pill.done { background: var(--aa-subtle); color: var(--aa-ink); border-color: #a1a1aa; cursor: pointer; }
     .step-pill.done:hover { background: #e4e4e7; }
 
-    /* Multi-select ICP pills */
     .icp-pill {
-      display: inline-flex; align-items: center; gap: 0.35rem;
-      padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.8rem; font-weight: 500;
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.78rem; font-weight: 500;
       border: 1px solid var(--aa-border); background: var(--aa-surface); color: var(--aa-ink);
       cursor: pointer; transition: all 140ms;
     }
@@ -51,9 +48,20 @@
       background: var(--aa-ink); color: #ffffff; border-color: var(--aa-ink);
     }
 
-    /* Explicit interactive tabs for optional uploads (replaces hidden text accordions) */
+    .token-tile {
+      display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left;
+      padding: 0.55rem 0.7rem; border-radius: 0.55rem; border: 1px solid var(--aa-border);
+      background: var(--aa-surface); cursor: pointer; transition: all 140ms;
+    }
+    .token-tile:hover { background: var(--aa-subtle); border-color: #71717a; }
+    .token-tile.selected { border-color: var(--aa-ink); box-shadow: inset 0 0 0 1px var(--aa-ink); background: var(--aa-subtle); }
+
+    .media-card { cursor: pointer; transition: border-color 140ms, box-shadow 140ms; }
+    .media-card:hover { border-color: #71717a; }
+    .media-card.selected { border-color: var(--aa-ink); box-shadow: 0 0 0 1px var(--aa-ink); }
+
     .extra-tab {
-      flex: 1; text-align: left; padding: 0.75rem 0.9rem; border-radius: 0.6rem;
+      flex: 1; text-align: left; padding: 0.65rem 0.8rem; border-radius: 0.55rem;
       border: 1px solid var(--aa-border); background: var(--aa-surface); color: var(--aa-ink);
       cursor: pointer; transition: all 140ms;
     }
@@ -95,13 +103,13 @@
     <section id="step-1" class="card">
       <header>
         <h2>1. Start with your website</h2>
-        <p>Paste your URL (and optionally upload a brand guide PDF). We harvest external CSS tokens, fonts, 12–20 brand images, ICPs, and voice automatically.</p>
+        <p>Paste your URL (and optionally upload a brand guide PDF). We harvest CSS tokens, gradients, heading/body fonts, up to 50 media assets, icons, testimonials, and ICPs.</p>
       </header>
       <section class="space-y-4">
         <div class="space-y-1.5">
           <label for="site-url" class="label">Website URL</label>
-          <input id="site-url" type="url" class="input" placeholder="https://www.northstar.example" aria-describedby="site-url-helper site-url-error" autofocus />
-          <p id="site-url-helper" class="text-xs text-muted-foreground">Include https:// — we scan key sitemap pages and external stylesheets.</p>
+          <input id="site-url" type="url" class="input" placeholder="https://www.enzo.health/" aria-describedby="site-url-helper site-url-error" autofocus />
+          <p id="site-url-helper" class="text-xs text-muted-foreground">Include https:// — we scan key sitemap pages, /blog tiles, and external stylesheets.</p>
           <p id="site-url-error" role="alert" class="hidden text-xs text-destructive"></p>
         </div>
 
@@ -121,65 +129,71 @@
       </section>
     </section>
 
-    <!-- STEP 2: Visual Identity (Name, Fonts, 10-Color Palette, Live Contrast) -->
+    <!-- STEP 2: Visual Identity (Brand Name, Headings/Body Fonts, Semantic Brand Tokens + Light/Dark Mode) -->
     <section id="step-2" class="hidden card">
       <header>
         <div class="flex items-center justify-between gap-2">
-          <h2>2. Visual Identity &amp; Palette</h2>
+          <h2>2. Visual Identity &amp; Brand Tokens</h2>
           <span id="inferred-summary" class="text-xs text-muted-foreground"></span>
         </div>
-        <p>Confirm brand name, typography, and your 4 core color roles. Click any captured swatch below to copy its hex.</p>
+        <p>Click any semantic token tile below to replace its color from your extracted brand tokens or a custom picker. All pairings are checked against WCAG 2.2 AA.</p>
       </header>
       <section class="space-y-4">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="space-y-1.5">
-            <label for="brand-name" class="label">Brand Name</label>
-            <input id="brand-name" type="text" class="input" placeholder="e.g. Northstar" />
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="space-y-1">
+            <label for="brand-name" class="label text-xs">Brand Name</label>
+            <input id="brand-name" type="text" class="input text-sm" placeholder="e.g. Enzo Health" />
           </div>
-          <div class="space-y-1.5">
-            <label for="sans-font" class="label">Primary Font</label>
-            <input id="sans-font" type="text" class="input" value="Inter" />
-            <div id="detected-fonts" class="flex flex-wrap gap-1.5 pt-1"></div>
+          <div class="space-y-1">
+            <label for="heading-font" class="label text-xs">Headings Font</label>
+            <input id="heading-font" type="text" class="input text-sm" value="Inter" />
+          </div>
+          <div class="space-y-1">
+            <label for="body-font" class="label text-xs">Body Font</label>
+            <input id="body-font" type="text" class="input text-sm" value="Inter" />
+          </div>
+        </div>
+        <div id="detected-fonts-wrap" class="hidden flex flex-wrap items-center gap-1.5 text-xs">
+          <span class="text-muted-foreground font-medium">Detected fonts (click to assign):</span>
+          <div id="detected-fonts" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Semantic Brand Tokens (ordered by use case, click-to-edit — no raw hex inputs) -->
+        <div class="space-y-2.5 pt-1 border-t">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label id="brand-tokens-heading" class="label text-xs">Brand Tokens (10 colors) · Ordered by Semantic Use Case</label>
+            <div class="inline-flex items-center gap-1 rounded-md border p-0.5 bg-muted/30" role="group" aria-label="Surface theme preview">
+              <button id="mode-light-btn" type="button" class="icp-pill py-0.5 px-2.5 text-[11px]" aria-pressed="true">Light Mode</button>
+              <button id="mode-dark-btn" type="button" class="icp-pill py-0.5 px-2.5 text-[11px]" aria-pressed="false">Dark Mode</button>
+            </div>
+          </div>
+
+          <div id="semantic-token-grid" class="grid grid-cols-2 md:grid-cols-5 gap-2"></div>
+
+          <!-- Inline click-to-replace popover for active semantic role -->
+          <div id="token-editor-bar" class="hidden rounded-lg border p-3 bg-muted/20 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="token-editor-label" class="text-xs font-semibold">Replace color</span>
+              <div class="flex items-center gap-2">
+                <label class="text-[11px] text-muted-foreground">Custom:</label>
+                <input id="token-custom-picker" type="color" class="h-7 w-9 rounded border cursor-pointer" />
+                <button id="token-editor-close" type="button" class="btn-aa py-0.5 px-2 text-[11px]">Done</button>
+              </div>
+            </div>
+            <div id="palette-10-strip" class="grid grid-cols-5 md:grid-cols-10 gap-1.5"></div>
+          </div>
+
+          <!-- Extracted Gradients (when present) -->
+          <div id="gradients-wrap" class="hidden space-y-1.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Extracted Gradients</div>
+            <div id="gradients-strip" class="grid grid-cols-2 md:grid-cols-4 gap-2"></div>
           </div>
         </div>
 
-        <div class="space-y-2">
-          <label class="label">Captured CSS Token Palette (10 colors)</label>
-          <div id="palette-10-strip" class="grid grid-cols-5 md:grid-cols-10 gap-2"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div id="live-contrast-bar" class="flex flex-wrap items-center gap-1.5 text-xs"></div>
+          <button id="auto-fix-contrast-btn" type="button" class="hidden btn-aa py-1 px-2.5 text-xs">Auto-Fix WCAG Contrast</button>
         </div>
-
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div class="space-y-1">
-            <span class="text-xs font-medium text-muted-foreground">Primary</span>
-            <div class="flex items-center gap-1.5">
-              <input id="primary-swatch" type="color" value="#1b1b1b" class="h-9 w-10 rounded border cursor-pointer" />
-              <input id="primary-color" type="text" class="input flex-1 font-mono text-xs" value="#1b1b1b" />
-            </div>
-          </div>
-          <div class="space-y-1">
-            <span class="text-xs font-medium text-muted-foreground">Secondary</span>
-            <div class="flex items-center gap-1.5">
-              <input id="secondary-swatch" type="color" value="#4fb3ee" class="h-9 w-10 rounded border cursor-pointer" />
-              <input id="secondary-color" type="text" class="input flex-1 font-mono text-xs" value="#4fb3ee" />
-            </div>
-          </div>
-          <div class="space-y-1">
-            <span class="text-xs font-medium text-muted-foreground">Accent</span>
-            <div class="flex items-center gap-1.5">
-              <input id="accent-swatch" type="color" value="#ffe148" class="h-9 w-10 rounded border cursor-pointer" />
-              <input id="accent-color" type="text" class="input flex-1 font-mono text-xs" value="#ffe148" />
-            </div>
-          </div>
-          <div class="space-y-1">
-            <span class="text-xs font-medium text-muted-foreground">Background</span>
-            <div class="flex items-center gap-1.5">
-              <input id="bg-swatch" type="color" value="#ffffff" class="h-9 w-10 rounded border cursor-pointer" />
-              <input id="bg-color" type="text" class="input flex-1 font-mono text-xs" value="#ffffff" />
-            </div>
-          </div>
-        </div>
-
-        <div id="live-contrast-bar" class="flex flex-wrap items-center gap-2 text-xs pt-1"></div>
 
         <div class="flex items-center justify-between pt-2 border-t">
           <button type="button" class="btn-aa" data-nav="1">← Back</button>
@@ -188,17 +202,46 @@
       </section>
     </section>
 
-    <!-- STEP 3: Captured Site Media (12 min / 20 target, zero broken imgs) -->
+    <!-- STEP 3: Captured Site Media (Up to 50 files, role filters, click-to-edit) -->
     <section id="step-3" class="hidden card">
       <header>
         <div class="flex items-center justify-between gap-2">
-          <h2>3. Captured Site Media</h2>
-          <span id="media-quota-badge" class="badge-secondary text-xs">0 captured (12 min / 20 target)</span>
+          <h2>3. Brand Media Library (Click any asset to edit)</h2>
+          <span id="media-quota-badge" class="badge-secondary text-xs">0 assets (max 50)</span>
         </div>
-        <p>Verified product, lifestyle, and decorative visuals extracted from your site. Broken or unreachable assets are automatically filtered out.</p>
+        <p>Filter by role or click any card to relabel (`brand-asset`, `icon`, `product`, `client.logo`, `client.avatar`, `blog-tile`, `lifestyle`, `decoration`) or remove.</p>
       </header>
-      <section class="space-y-4">
-        <div id="captured-images-grid" class="grid grid-cols-3 md:grid-cols-5 gap-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
+      <section class="space-y-3">
+        <!-- Role filter bar -->
+        <div id="media-filter-bar" class="flex flex-wrap gap-1.5"></div>
+
+        <!-- Inline onclick asset editor -->
+        <div id="media-editor-bar" class="hidden rounded-lg border p-3 bg-muted/20 flex flex-wrap items-center gap-3">
+          <img id="media-edit-thumb" src="" alt="" class="w-14 h-12 object-contain bg-card border rounded p-1 shrink-0" />
+          <div class="flex-1 min-w-[160px] space-y-1">
+            <label for="media-edit-alt" class="text-[11px] font-medium text-muted-foreground">Label / Description</label>
+            <input id="media-edit-alt" type="text" class="input text-xs h-8" />
+          </div>
+          <div class="w-40 space-y-1">
+            <label for="media-edit-role" class="text-[11px] font-medium text-muted-foreground">Role</label>
+            <select id="media-edit-role" class="select text-xs h-8">
+              <option value="brand-asset">brand-asset</option>
+              <option value="icon">icon</option>
+              <option value="product">product</option>
+              <option value="client.logo">client.logo</option>
+              <option value="client.avatar">client.avatar</option>
+              <option value="blog-tile">blog-tile</option>
+              <option value="lifestyle">lifestyle</option>
+              <option value="decoration">decoration</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-1.5 self-end">
+            <button id="media-edit-remove" type="button" class="btn-aa text-xs text-destructive">Remove</button>
+            <button id="media-edit-close" type="button" class="btn-aa text-xs">Done</button>
+          </div>
+        </div>
+
+        <div id="captured-images-grid" class="grid grid-cols-3 md:grid-cols-5 gap-2.5 max-h-[340px] overflow-y-auto pr-1"></div>
         <div id="no-media-notice" class="hidden text-sm text-muted-foreground border rounded-lg p-4 text-center">
           No remote images captured yet. You can upload default brand photos in Step 5.
         </div>
@@ -233,44 +276,48 @@
       </section>
     </section>
 
-    <!-- STEP 5: Positioning, Multi-Select ICP Pills & Optional Uploads (Explicit Tabs) -->
+    <!-- STEP 5: Positioning (multi-line), Strict Noun ICP Pills & 4-Tab Optional Extras (incl. Client Testimonials) -->
     <section id="step-5" class="hidden card">
       <header>
-        <h2>5. Audience, Positioning &amp; Optional Uploads</h2>
-        <p>Select your target ICPs (inferred from your site) and optionally add voice examples, brand files, or agency templates.</p>
+        <h2>5. Audience, Positioning &amp; Optional Extras</h2>
+        <p>Confirm positioning, select your target ICPs, and optionally add voice examples, client testimonials, brand files, or agency templates.</p>
       </header>
       <section class="space-y-4">
-        <div class="space-y-1.5">
-          <label for="company-oneliner" class="label">Company One-Liner / Positioning</label>
-          <input id="company-oneliner" type="text" class="input" placeholder="e.g. AI-native clinical intelligence restoring presence at the heart of care" />
-          <div id="inferred-meta" class="flex flex-wrap gap-1.5 pt-1"></div>
+        <div class="space-y-2">
+          <label for="company-oneliner" class="label">Company Positioning / Value Proposition</label>
+          <textarea id="company-oneliner" rows="3" class="textarea text-sm" placeholder="e.g. AI-native home health EHR that automates intake, scheduling, OASIS, QA, and billing."></textarea>
+          <div id="inferred-meta" class="space-y-1.5 text-xs"></div>
         </div>
 
-        <!-- Multi-Select ICP Pills -->
+        <!-- Multi-Select ICP Pills (strictly people/roles) -->
         <div class="space-y-2">
-          <label class="label">Target Audiences / ICPs (click pills to select)</label>
+          <label class="label">Target Audiences / ICPs (click people &amp; roles to select)</label>
           <div id="icp-pills-wrap" class="flex flex-wrap gap-2"></div>
           <div class="flex items-center gap-2 max-w-md pt-1">
-            <input id="custom-icp-input" type="text" class="input flex-1 text-sm" placeholder="Add custom ICP (e.g. Home Health Directors)…" />
+            <input id="custom-icp-input" type="text" class="input flex-1 text-sm" placeholder="Add custom ICP role (e.g. Home Health Directors)…" />
             <button id="add-icp-btn" type="button" class="btn-aa">+ Add ICP</button>
           </div>
         </div>
 
-        <!-- Explicit Tabbed Optional Uploads (replaces hidden text-only accordions) -->
-        <div class="space-y-3 pt-2 border-t">
+        <!-- 4 Explicit Tabbed Optional Extras -->
+        <div class="space-y-2.5 pt-2 border-t">
           <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Optional Extras</div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5" role="tablist" aria-label="Optional brand uploads">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2" role="tablist" aria-label="Optional brand extras">
             <button type="button" role="tab" class="extra-tab" data-tab="samples" aria-selected="true">
               <div class="text-xs font-semibold">Voice Examples</div>
-              <div class="text-[11px] text-muted-foreground">Paste 3–5 gold-standard posts</div>
+              <div class="text-[11px] text-muted-foreground">Gold-standard posts</div>
+            </button>
+            <button type="button" role="tab" class="extra-tab" data-tab="testimonials" aria-selected="false">
+              <div class="text-xs font-semibold">Client Testimonials</div>
+              <div id="testimonials-tab-sub" class="text-[11px] text-muted-foreground">Customer quotes</div>
             </button>
             <button type="button" role="tab" class="extra-tab" data-tab="assets" aria-selected="false">
               <div class="text-xs font-semibold">Brand Files</div>
-              <div class="text-[11px] text-muted-foreground">Upload fonts, logos, or photos</div>
+              <div class="text-[11px] text-muted-foreground">Fonts, logos, photos</div>
             </button>
             <button type="button" role="tab" class="extra-tab" data-tab="templates" aria-selected="false">
               <div class="text-xs font-semibold">Agency Templates</div>
-              <div class="text-[11px] text-muted-foreground">Queue PNG/PDF/SVG/HTML</div>
+              <div class="text-[11px] text-muted-foreground">PNG/PDF/SVG/HTML</div>
             </button>
           </div>
 
@@ -281,6 +328,14 @@
             <div class="flex items-center gap-2">
               <button id="add-sample-btn" type="button" class="btn-aa">+ Add Example</button>
               <button id="redraft-voice-btn" type="button" class="btn-aa">Re-Draft Voice</button>
+            </div>
+          </div>
+
+          <div id="panel-testimonials" class="hidden rounded-lg border p-3 bg-muted/20 space-y-2">
+            <div id="testimonials-list" class="space-y-2 max-h-40 overflow-y-auto"></div>
+            <div class="flex items-center gap-2">
+              <input id="new-testimonial-input" type="text" class="input flex-1 text-xs" placeholder="Add a verified customer quote + attribution…" />
+              <button id="add-testimonial-btn" type="button" class="btn-aa">+ Add Testimonial</button>
             </div>
           </div>
 
@@ -326,13 +381,12 @@
           <div id="contrast-checker-panel" class="rounded-lg border p-4 bg-muted/20 space-y-2"></div>
         </div>
 
-        <!-- 8-Item Completeness Gate with Inline Fix Actions (never a dead end) -->
         <div id="completeness-checklist" class="space-y-2"></div>
         <div id="inline-icp-fix" class="hidden rounded-lg border border-destructive/40 bg-destructive/5 p-3 space-y-2">
           <div class="text-xs font-semibold">Quick Fix: Confirm at least 1 Target Audience / ICP</div>
           <div id="inline-icp-pills" class="flex flex-wrap gap-1.5"></div>
           <div class="flex items-center gap-2 max-w-md">
-            <input id="inline-icp-input" type="text" class="input flex-1 text-xs" placeholder="Or type a custom audience (e.g. Health System CIOs)…" />
+            <input id="inline-icp-input" type="text" class="input flex-1 text-xs" placeholder="Or type a custom audience role…" />
             <button id="inline-icp-save-btn" type="button" class="btn btn-sm">Confirm &amp; Re-Check</button>
           </div>
         </div>
@@ -366,9 +420,26 @@
     let savedKit = null;
     let guideText = '';
     let detectedFonts = [];
+    let activeFontTarget = 'heading';
+    let capturedPalette = ['#007074', '#dcff9f', '#004146', '#ffffff', '#012f33', '#111827'];
+    let capturedGradients = [];
+    let tokenState = {
+      primary: '#007074',
+      accent: '#dcff9f',
+      secondary: '#004146',
+      background: '#ffffff',
+      darkBackground: '#012f33',
+    };
+    let previewTheme = 'light';
+    let editingTokenRole = null;
+
     let capturedImages = [];
+    let activeMediaFilter = 'all';
+    let editingMediaIdx = null;
+
     let crawledCopySamples = [];
-    let inferredBusiness = { ctas: [], offerings: [], audiences: [] };
+    let inferredBusiness = { ctas: [], offerings: [], audiences: [], testimonials: [] };
+    let testimonials = [];
     let icpCandidates = [];
     let selectedIcps = new Set();
     let triagedFiles = [];
@@ -379,6 +450,14 @@
       'Operations Leaders',
       'Marketing Teams',
       'Product & Engineering Leaders',
+    ];
+
+    const SEMANTIC_ROLES = [
+      { key: 'primary', label: 'Primary', hint: 'Main brand anchor' },
+      { key: 'accent', label: 'Accent', hint: 'CTA / highlight' },
+      { key: 'secondary', label: 'Secondary', hint: 'Supporting tone' },
+      { key: 'background', label: 'Light Surface', hint: 'Light canvas' },
+      { key: 'darkBackground', label: 'Dark Surface', hint: 'Dark hero / cards' },
     ];
 
     const toSlug = (name) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-brand';
@@ -405,24 +484,139 @@
       return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
     }
 
+    function renderSemanticTokens() {
+      $('brand-tokens-heading').textContent = `Brand Tokens (${capturedPalette.length} colors) · Ordered by Semantic Use Case`;
+      $('semantic-token-grid').innerHTML = SEMANTIC_ROLES.map((r) => {
+        const hex = tokenState[r.key];
+        const isSel = editingTokenRole === r.key;
+        return `
+          <button type="button" class="token-tile ${isSel ? 'selected' : ''}" data-role="${r.key}" title="Click to replace ${r.label}">
+            <span class="w-8 h-8 rounded-md border shrink-0" style="background:${esc(hex)}"></span>
+            <span class="min-w-0">
+              <div class="text-xs font-semibold truncate">${r.label}</div>
+              <div class="text-[10px] font-mono text-muted-foreground">${esc(hex)}</div>
+              <div class="text-[10px] text-muted-foreground truncate">${r.hint}</div>
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      $('semantic-token-grid').querySelectorAll('.token-tile').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const role = btn.dataset.role;
+          editingTokenRole = editingTokenRole === role ? null : role;
+          renderSemanticTokens();
+          renderTokenEditor();
+        });
+      });
+
+      updateLiveContrastBar();
+      validateIdentity();
+    }
+
+    function renderTokenEditor() {
+      if (!editingTokenRole) {
+        $('token-editor-bar').classList.add('hidden');
+        return;
+      }
+      const meta = SEMANTIC_ROLES.find((r) => r.key === editingTokenRole);
+      $('token-editor-bar').classList.remove('hidden');
+      $('token-editor-label').textContent = `Replace ${meta?.label || editingTokenRole} (${tokenState[editingTokenRole]}) — click a brand token:`;
+      $('token-custom-picker').value = tokenState[editingTokenRole];
+      $('palette-10-strip').innerHTML = capturedPalette.slice(0, 10).map((hex) => `
+        <button type="button" class="space-y-1 text-center cursor-pointer bg-transparent border-0 p-0 swatch-pick" data-hex="${esc(hex)}" title="Use ${esc(hex)}">
+          <div class="h-8 rounded border ${hex.toLowerCase() === tokenState[editingTokenRole].toLowerCase() ? 'ring-2 ring-foreground' : ''}" style="background:${esc(hex)}"></div>
+          <div class="text-[10px] font-mono text-muted-foreground">${esc(hex)}</div>
+        </button>
+      `).join('');
+      $('palette-10-strip').querySelectorAll('.swatch-pick').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          tokenState[editingTokenRole] = btn.dataset.hex;
+          renderSemanticTokens();
+          renderTokenEditor();
+        });
+      });
+    }
+
+    $('token-custom-picker').addEventListener('input', (e) => {
+      if (!editingTokenRole) return;
+      tokenState[editingTokenRole] = e.target.value;
+      renderSemanticTokens();
+    });
+    $('token-editor-close').addEventListener('click', () => {
+      editingTokenRole = null;
+      renderSemanticTokens();
+      renderTokenEditor();
+    });
+
+    $('mode-light-btn').addEventListener('click', () => {
+      previewTheme = 'light';
+      $('mode-light-btn').setAttribute('aria-pressed', 'true');
+      $('mode-dark-btn').setAttribute('aria-pressed', 'false');
+      updateLiveContrastBar();
+    });
+    $('mode-dark-btn').addEventListener('click', () => {
+      previewTheme = 'dark';
+      $('mode-light-btn').setAttribute('aria-pressed', 'false');
+      $('mode-dark-btn').setAttribute('aria-pressed', 'true');
+      updateLiveContrastBar();
+    });
+
     function updateLiveContrastBar() {
-      const p = $('primary-color').value.trim();
-      const a = $('accent-color').value.trim();
-      const bg = $('bg-color').value.trim();
-      if (![p, a, bg].every((h) => /^#[0-9a-f]{6}$/i.test(h))) return;
-      const rPrimaryBg = wcagRatio(p, bg);
-      const rAccentBg = wcagRatio(a, bg);
-      const rAccentPrimary = wcagRatio(a, p);
+      const surface = previewTheme === 'dark' ? tokenState.darkBackground : tokenState.background;
+      const rPrimary = wcagRatio(tokenState.primary, surface);
+      const rAccentOnPrimary = wcagRatio(tokenState.accent, tokenState.primary);
+      const rAccentOnDark = wcagRatio(tokenState.accent, tokenState.darkBackground);
       const badge = (label, r) => {
         const cls = r >= 4.5 ? 'badge-secondary' : r >= 3.0 ? 'badge-outline' : 'badge-destructive';
         const tag = r >= 4.5 ? 'AA Pass' : r >= 3.0 ? 'Large Only' : 'Fail';
         return `<span class="${cls} text-[11px]">${label}: ${r.toFixed(1)}:1 (${tag})</span>`;
       };
+      const modeLabel = previewTheme === 'dark' ? 'Dark Mode WCAG:' : 'Light Mode WCAG:';
+      const checks = previewTheme === 'dark'
+        ? [
+            { label: 'White/Dark Bg', r: wcagRatio('#ffffff', tokenState.darkBackground) },
+            { label: 'Accent/Dark Bg', r: rAccentOnDark },
+            { label: 'Accent/Primary', r: rAccentOnPrimary },
+          ]
+        : [
+            { label: 'Primary/Light Bg', r: rPrimary },
+            { label: 'Accent/Primary', r: rAccentOnPrimary },
+            { label: 'White/Dark Bg', r: wcagRatio('#ffffff', tokenState.darkBackground) },
+          ];
       $('live-contrast-bar').innerHTML =
-        `<span class="font-medium text-muted-foreground">WCAG 2.2 AA:</span>` +
-        badge('Primary/Bg', rPrimaryBg) +
-        badge('Accent/Bg', rAccentBg) +
-        badge('Accent/Primary', rAccentPrimary);
+        `<span class="font-medium text-muted-foreground">${modeLabel}</span>` +
+        checks.map((c) => badge(c.label, c.r)).join('');
+      const hasFail = checks.some((c) => c.r < 3.0);
+      $('auto-fix-contrast-btn').classList.toggle('hidden', !hasFail);
+    }
+
+    $('auto-fix-contrast-btn').addEventListener('click', () => {
+      // Pick best WCAG-passing accent on primary/dark from captured palette
+      const bestAccent = [...capturedPalette, '#ffe148', '#ffffff'].find(
+        (c) => c !== tokenState.primary && wcagRatio(c, tokenState.primary) >= 4.5,
+      );
+      if (bestAccent) tokenState.accent = bestAccent;
+      const bestPrimary = [...capturedPalette, '#111827'].find(
+        (c) => wcagRatio(c, tokenState.background) >= 4.5,
+      );
+      if (bestPrimary) tokenState.primary = bestPrimary;
+      renderSemanticTokens();
+      renderTokenEditor();
+    });
+
+    function renderGradients() {
+      if (!capturedGradients.length) {
+        $('gradients-wrap').classList.add('hidden');
+        return;
+      }
+      $('gradients-wrap').classList.remove('hidden');
+      $('gradients-strip').innerHTML = capturedGradients.slice(0, 4).map((g) => `
+        <div class="border rounded-md p-1.5 bg-card space-y-1">
+          <div class="h-7 rounded border" style="background:${esc(g.css)}"></div>
+          <div class="text-[10px] font-medium truncate">${esc(g.useCase)}</div>
+        </div>
+      `).join('');
     }
 
     // --- Navigation ---
@@ -467,38 +661,15 @@
     $('site-url').addEventListener('input', validateStep1);
     $('site-url').addEventListener('blur', validateStep1);
 
-    // --- Step 2 Validation & Color Binding ---
     function validateIdentity() {
       const hasName = $('brand-name').value.trim().length > 0;
-      const hexOk = ['primary-color', 'secondary-color', 'accent-color', 'bg-color'].every((id) =>
-        /^#[0-9a-f]{6}$/i.test($(id).value.trim()),
-      );
-      $('next-to-3-btn').disabled = !(hasName && hexOk);
-      $('save-kit-btn').disabled = !(hasName && hexOk);
-      updateLiveContrastBar();
+      $('next-to-3-btn').disabled = !hasName;
+      $('save-kit-btn').disabled = !hasName;
     }
     $('brand-name').addEventListener('input', validateIdentity);
+    $('heading-font').addEventListener('focus', () => { activeFontTarget = 'heading'; });
+    $('body-font').addEventListener('focus', () => { activeFontTarget = 'body'; });
     $('next-to-3-btn').addEventListener('click', () => goStep(3));
-
-    function bindColor(swatchId, inputId) {
-      $(swatchId).addEventListener('input', (e) => { $(inputId).value = e.target.value; $(inputId).removeAttribute('aria-invalid'); validateIdentity(); });
-      $(inputId).addEventListener('input', (e) => {
-        const ok = /^#[0-9a-f]{6}$/i.test(e.target.value.trim());
-        if (ok) { $(swatchId).value = e.target.value.trim(); $(inputId).removeAttribute('aria-invalid'); }
-        else $(inputId).setAttribute('aria-invalid', 'true');
-        validateIdentity();
-      });
-    }
-    bindColor('primary-swatch', 'primary-color');
-    bindColor('secondary-swatch', 'secondary-color');
-    bindColor('accent-swatch', 'accent-color');
-    bindColor('bg-swatch', 'bg-color');
-
-    function setColor(swatchId, inputId, hex) {
-      if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return;
-      $(swatchId).value = hex;
-      $(inputId).value = hex;
-    }
 
     // --- ICP Multi-Select Pills ---
     function renderIcpPills(containerId = 'icp-pills-wrap') {
@@ -521,9 +692,7 @@
     function addCustomIcp(raw) {
       const val = raw.trim();
       if (!val) return;
-      if (!icpCandidates.some((c) => c.toLowerCase() === val.toLowerCase())) {
-        icpCandidates.push(val);
-      }
+      if (!icpCandidates.some((c) => c.toLowerCase() === val.toLowerCase())) icpCandidates.push(val);
       selectedIcps.add(val);
       renderIcpPills('icp-pills-wrap');
       if (!$('inline-icp-fix').classList.contains('hidden')) renderIcpPills('inline-icp-pills');
@@ -537,12 +706,40 @@
       if (e.key === 'Enter') { e.preventDefault(); $('add-icp-btn').click(); }
     });
 
+    // --- Client Testimonials ---
+    function renderTestimonials() {
+      $('testimonials-tab-sub').textContent = testimonials.length ? `${testimonials.length} captured` : 'Customer quotes';
+      if (!testimonials.length) {
+        $('testimonials-list').innerHTML = `<div class="text-xs text-muted-foreground">No testimonials extracted yet. Paste a verified quote below.</div>`;
+        return;
+      }
+      $('testimonials-list').innerHTML = testimonials.map((t, i) => `
+        <div class="flex items-start justify-between gap-2 text-xs border rounded p-2 bg-card">
+          <span>"${esc(t.quote)}"${t.author ? ` — <strong>${esc(t.author)}</strong>` : ''}</span>
+          <button type="button" class="btn-aa py-0 px-1.5 text-[10px] rm-test-btn" data-idx="${i}">×</button>
+        </div>
+      `).join('');
+      $('testimonials-list').querySelectorAll('.rm-test-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          testimonials.splice(Number(btn.dataset.idx), 1);
+          renderTestimonials();
+        });
+      });
+    }
+    $('add-testimonial-btn').addEventListener('click', () => {
+      const val = $('new-testimonial-input').value.trim();
+      if (!val) return;
+      testimonials.push({ quote: val });
+      $('new-testimonial-input').value = '';
+      renderTestimonials();
+    });
+
     // --- Optional Extras Tabs ---
     document.querySelectorAll('.extra-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         const target = tab.dataset.tab;
         document.querySelectorAll('.extra-tab').forEach((t) => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
-        ['samples', 'assets', 'templates'].forEach((p) => {
+        ['samples', 'testimonials', 'assets', 'templates'].forEach((p) => {
           $(`panel-${p}`).classList.toggle('hidden', p !== target);
         });
       });
@@ -570,55 +767,114 @@
     }
 
     function renderFontChips(fonts) {
-      const clean = fonts.filter((f) => f && !/^var\(|^\d+$|^inherit$|^initial$|^ui-/i.test(f.trim()));
+      const clean = fonts.filter((f) => f && !/^var\(|^\d+$|^inherit$|^initial$|^ui-|\s+fallback$/i.test(f.trim()));
       detectedFonts = clean;
+      $('detected-fonts-wrap').classList.toggle('hidden', !clean.length);
       $('detected-fonts').innerHTML = clean.map((f) =>
-        `<button type="button" class="icp-pill text-xs py-1 px-2.5 font-chip" data-font="${esc(f)}">${esc(f)}</button>`
+        `<button type="button" class="icp-pill text-xs py-0.5 px-2.5 font-chip" data-font="${esc(f)}">${esc(f)}</button>`
       ).join('');
       $('detected-fonts').querySelectorAll('.font-chip').forEach((btn) => {
-        btn.addEventListener('click', () => { $('sans-font').value = btn.dataset.font; });
+        btn.addEventListener('click', () => {
+          if (activeFontTarget === 'body') $('body-font').value = btn.dataset.font;
+          else $('heading-font').value = btn.dataset.font;
+        });
       });
     }
 
-    // --- Captured Media Rendering (uses local proxy + auto-removes broken images) ---
+    // --- Step 3 Media Library (Up to 50 files, role filter pills, click-to-edit) ---
+    function mediaSrcFor(img) {
+      return img.url.startsWith('data:image/')
+        ? img.url
+        : `/api/onboarding/media-proxy?url=${encodeURIComponent(img.url)}`;
+    }
+
+    function renderMediaEditor() {
+      if (editingMediaIdx === null || !capturedImages[editingMediaIdx]) {
+        $('media-editor-bar').classList.add('hidden');
+        return;
+      }
+      const img = capturedImages[editingMediaIdx];
+      $('media-editor-bar').classList.remove('hidden');
+      $('media-edit-thumb').src = mediaSrcFor(img);
+      $('media-edit-alt').value = img.alt || '';
+      $('media-edit-role').value = img.role || 'lifestyle';
+    }
+
+    $('media-edit-alt').addEventListener('input', () => {
+      if (editingMediaIdx === null || !capturedImages[editingMediaIdx]) return;
+      capturedImages[editingMediaIdx].alt = $('media-edit-alt').value;
+    });
+    $('media-edit-role').addEventListener('change', () => {
+      if (editingMediaIdx === null || !capturedImages[editingMediaIdx]) return;
+      capturedImages[editingMediaIdx].role = $('media-edit-role').value;
+      renderCapturedMedia();
+    });
+    $('media-edit-remove').addEventListener('click', () => {
+      if (editingMediaIdx === null) return;
+      capturedImages.splice(editingMediaIdx, 1);
+      editingMediaIdx = null;
+      renderMediaEditor();
+      renderCapturedMedia();
+    });
+    $('media-edit-close').addEventListener('click', () => {
+      editingMediaIdx = null;
+      renderMediaEditor();
+      renderCapturedMedia();
+    });
+
     function renderCapturedMedia() {
       const grid = $('captured-images-grid');
-      if (!capturedImages.length) {
+      const roles = ['all', 'brand-asset', 'icon', 'product', 'client.logo', 'client.avatar', 'blog-tile', 'lifestyle', 'decoration'];
+      const counts = { all: capturedImages.length };
+      for (const img of capturedImages) counts[img.role] = (counts[img.role] || 0) + 1;
+
+      $('media-filter-bar').innerHTML = roles
+        .filter((r) => r === 'all' || (counts[r] || 0) > 0)
+        .map((r) => `
+          <button type="button" class="icp-pill text-[11px] py-0.5 px-2.5 filter-pill" data-filter="${r}" aria-pressed="${activeMediaFilter === r ? 'true' : 'false'}">
+            ${r} (${counts[r] || 0})
+          </button>
+        `).join('');
+      $('media-filter-bar').querySelectorAll('.filter-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeMediaFilter = btn.dataset.filter;
+          renderCapturedMedia();
+        });
+      });
+
+      $('media-quota-badge').textContent = `${capturedImages.length} assets (max 50)`;
+
+      const visible = capturedImages
+        .map((img, idx) => ({ img, idx }))
+        .filter(({ img }) => activeMediaFilter === 'all' || img.role === activeMediaFilter);
+
+      if (!visible.length) {
         grid.innerHTML = '';
         $('no-media-notice').classList.remove('hidden');
-        $('media-quota-badge').textContent = '0 captured (12 min / 20 target)';
         return;
       }
       $('no-media-notice').classList.add('hidden');
-      let loadedCount = capturedImages.length;
-      const updateBadge = () => {
-        $('media-quota-badge').textContent = `${loadedCount} verified (12 min / 20 target)`;
-      };
-      updateBadge();
 
-      grid.innerHTML = capturedImages.slice(0, 20).map((img, idx) => {
-        const src = img.url.startsWith('data:image/')
-          ? img.url
-          : `/api/onboarding/media-proxy?url=${encodeURIComponent(img.url)}`;
-        return `
-          <div class="media-card border rounded-md p-1.5 space-y-1 bg-card" data-idx="${idx}">
-            <img src="${esc(src)}" alt="${esc(img.alt || 'Brand media')}" loading="lazy" class="w-full h-24 object-cover bg-muted/40 rounded" />
-            <div class="flex items-center justify-between gap-1 text-[10px]">
-              <span class="badge-secondary text-[10px]">${esc(img.role)}</span>
-              <span class="text-muted-foreground uppercase">${esc(img.format === 'unknown' ? 'img' : img.format)}</span>
-            </div>
+      grid.innerHTML = visible.map(({ img, idx }) => `
+        <div class="media-card border rounded-md p-1.5 space-y-1 bg-card ${editingMediaIdx === idx ? 'selected' : ''}" data-idx="${idx}">
+          <img src="${esc(mediaSrcFor(img))}" alt="${esc(img.alt || 'Brand media')}" loading="lazy" class="w-full h-20 object-contain bg-muted/40 rounded" />
+          <div class="flex items-center justify-between gap-1 text-[10px]">
+            <span class="badge-secondary text-[10px] truncate">${esc(img.role)}</span>
+            <span class="text-muted-foreground uppercase">${esc(img.format === 'unknown' ? 'img' : img.format)}</span>
           </div>
-        `;
-      }).join('');
+        </div>
+      `).join('');
 
-      grid.querySelectorAll('.media-card img').forEach((imgEl) => {
+      grid.querySelectorAll('.media-card').forEach((card) => {
+        const idx = Number(card.dataset.idx);
+        card.addEventListener('click', () => {
+          editingMediaIdx = idx;
+          renderMediaEditor();
+          renderCapturedMedia();
+        });
+        const imgEl = card.querySelector('img');
         imgEl.addEventListener('error', () => {
-          const card = imgEl.closest('.media-card');
-          if (card) {
-            card.remove();
-            loadedCount = Math.max(0, loadedCount - 1);
-            updateBadge();
-          }
+          card.remove();
         });
       });
     }
@@ -628,7 +884,7 @@
       if (!validateStep1()) return;
       const url = $('site-url').value.trim();
       $('scan-btn').disabled = true;
-      $('step1-status').textContent = 'Scanning stylesheets, tokens, fonts, 12–20 images, and ICPs…';
+      $('step1-status').textContent = 'Scanning stylesheets, gradients, fonts, up to 50 media assets, icons & ICPs…';
       let succeeded = false;
       try {
         const res = await fetch('/api/onboarding/scan-url', {
@@ -639,52 +895,55 @@
         succeeded = true;
 
         $('brand-name').value = data.brandName || '';
-        setColor('primary-swatch', 'primary-color', data.tokens.primary);
-        setColor('secondary-swatch', 'secondary-color', data.tokens.secondary);
-        setColor('accent-swatch', 'accent-color', data.tokens.accent);
-        setColor('bg-swatch', 'bg-color', data.tokens.background);
+        capturedPalette = (data.tokens.palette || []).slice(0, 10);
+        capturedGradients = Array.isArray(data.tokens.gradients) ? data.tokens.gradients : [];
+        tokenState = {
+          primary: data.tokens.primary || '#111827',
+          accent: data.tokens.accent || '#ffe148',
+          secondary: data.tokens.secondary || '#4fb3ee',
+          background: data.tokens.background || '#ffffff',
+          darkBackground: data.tokens.darkBackground || '#111827',
+        };
+        editingTokenRole = null;
+        renderSemanticTokens();
+        renderTokenEditor();
+        renderGradients();
 
-        const pal10 = (data.tokens.palette || []).slice(0, 10);
-        $('palette-10-strip').innerHTML = pal10.map((hex) => `
-          <button type="button" class="space-y-1 text-center cursor-pointer bg-transparent border-0 p-0 swatch-pick" data-hex="${esc(hex)}" title="Click to set as Accent (${esc(hex)})">
-            <div class="h-8 rounded border" style="background:${esc(hex)}"></div>
-            <div class="text-[10px] font-mono text-muted-foreground">${esc(hex)}</div>
-          </button>
-        `).join('');
-        $('palette-10-strip').querySelectorAll('.swatch-pick').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            setColor('accent-swatch', 'accent-color', btn.dataset.hex);
-            validateIdentity();
-          });
-        });
-
-        if (data.tokens.sansFont) $('sans-font').value = data.tokens.sansFont;
-        renderFontChips(data.tokens.fonts || (data.tokens.sansFont ? [data.tokens.sansFont] : []));
+        $('heading-font').value = data.tokens.headingFont || data.tokens.sansFont || 'Inter';
+        $('body-font').value = data.tokens.bodyFont || data.tokens.sansFont || 'Inter';
+        renderFontChips(data.tokens.fonts || []);
         applyVoiceDraft(data.voice);
-        validateIdentity();
 
-        capturedImages = Array.isArray(data.images) ? data.images : [];
-        crawledCopySamples = Array.isArray(data.tokens?.homepageCopy) ? data.tokens.homepageCopy : [];
+        capturedImages = Array.isArray(data.images) ? data.images.slice(0, 50) : [];
+        editingMediaIdx = null;
+        activeMediaFilter = 'all';
+        renderMediaEditor();
         renderCapturedMedia();
 
-        // Business context & pre-populated multi-select ICP pills
-        inferredBusiness = data.business || { ctas: [], offerings: [], audiences: [] };
+        crawledCopySamples = Array.isArray(data.tokens?.homepageCopy) ? data.tokens.homepageCopy : [];
+        inferredBusiness = data.business || { ctas: [], offerings: [], audiences: [], testimonials: [] };
+        testimonials = Array.isArray(inferredBusiness.testimonials) ? [...inferredBusiness.testimonials] : [];
+        renderTestimonials();
+
         $('company-oneliner').value = data.opengraph?.description || inferredBusiness.offerings?.[0] || '';
         const inferred = Array.isArray(inferredBusiness.audiences) ? inferredBusiness.audiences.filter(Boolean) : [];
         icpCandidates = inferred.length ? [...inferred] : [...DEFAULT_FALLBACK_ICPS];
         selectedIcps = new Set(inferred.slice(0, 4));
         renderIcpPills('icp-pills-wrap');
 
-        const metaBadges = [
-          ...(inferredBusiness.ctas || []).slice(0, 4).map((c) => `<span class="badge-outline text-xs">CTA: ${esc(c)}</span>`),
-          ...(inferredBusiness.offerings || []).slice(0, 4).map((o) => `<span class="badge-secondary text-xs">${esc(o)}</span>`),
-        ];
-        $('inferred-meta').innerHTML = metaBadges.join('');
+        const ctaRow = (inferredBusiness.ctas || []).length
+          ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-muted-foreground font-medium">Detected CTAs:</span>${inferredBusiness.ctas.slice(0, 4).map((c) => `<span class="badge-outline text-[11px]">${esc(c)}</span>`).join('')}</div>`
+          : '';
+        const offRow = (inferredBusiness.offerings || []).length
+          ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-muted-foreground font-medium">Core Offerings:</span>${inferredBusiness.offerings.slice(0, 5).map((o) => `<span class="badge-secondary text-[11px]">${esc(o)}</span>`).join('')}</div>`
+          : '';
+        $('inferred-meta').innerHTML = ctaRow + offRow;
 
         const pageNote = data.pagesCrawled ? `${data.pagesCrawled} page(s)` : 'homepage';
-        const imgNote = capturedImages.length ? `, ${capturedImages.length} image(s)` : '';
-        $('inferred-summary').textContent = `Scanned ${pageNote}${imgNote} from ${url}`;
+        $('inferred-summary').textContent = `Scanned ${pageNote}, ${capturedImages.length} asset(s) from ${url}`;
         goStep(2);
+      } catch (err) {
+        $('step1-status').textContent = `Scan failed: ${err?.message || 'Local server unreachable'}`;
       } finally {
         $('scan-btn').disabled = false;
         if (succeeded) $('step1-status').textContent = '';
@@ -695,7 +954,8 @@
       icpCandidates = [...DEFAULT_FALLBACK_ICPS];
       selectedIcps = new Set();
       renderIcpPills('icp-pills-wrap');
-      validateIdentity();
+      renderSemanticTokens();
+      renderTestimonials();
       goStep(2);
     });
 
@@ -768,32 +1028,30 @@
         : '';
     });
 
-    // --- Render Step 6 Showcase, Contrast Checker & Actionable Completeness ---
-    function renderIdentitySpecimen(brandName, colors, font, fontsList) {
+    // --- Step 6 Showcase & Contrast Checker ---
+    function renderIdentitySpecimen(brandName, colors, headingFont, bodyFont) {
       const swatches = [
         { label: 'Primary', hex: colors.primary },
-        { label: 'Secondary', hex: colors.secondary },
         { label: 'Accent', hex: colors.accent },
-        { label: 'Bg', hex: colors.background },
+        { label: 'Secondary', hex: colors.secondary },
+        { label: 'Light', hex: colors.background },
+        { label: 'Dark', hex: colors.darkBackground },
       ];
       $('identity-specimen').innerHTML = `
         <div class="space-y-3">
           <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Brand Identity Specimen</div>
-          <div style="font-family:${esc(font)}, system-ui, sans-serif">
-            <div class="text-xl font-bold tracking-tight">${esc(brandName)}</div>
-            <div class="text-xs text-muted-foreground">Aa Bb Cc 123 — ${esc(font)}</div>
+          <div>
+            <div class="text-xl font-bold tracking-tight" style="font-family:${esc(headingFont)}, system-ui, sans-serif">${esc(brandName)}</div>
+            <div class="text-xs text-muted-foreground" style="font-family:${esc(bodyFont)}, system-ui, sans-serif">Headings: ${esc(headingFont)} · Body: ${esc(bodyFont)}</div>
           </div>
-          <div class="grid grid-cols-4 gap-2">
+          <div class="grid grid-cols-5 gap-1.5">
             ${swatches.map((s) => `
               <div class="space-y-1">
-                <div class="h-9 rounded border" style="background:${esc(s.hex)}"></div>
+                <div class="h-8 rounded border" style="background:${esc(s.hex)}"></div>
                 <div class="text-[10px] font-medium">${s.label}</div>
-                <div class="text-[10px] font-mono text-muted-foreground">${esc(s.hex)}</div>
+                <div class="text-[9px] font-mono text-muted-foreground">${esc(s.hex)}</div>
               </div>
             `).join('')}
-          </div>
-          <div class="flex flex-wrap gap-1">
-            ${(fontsList.length ? fontsList : [font]).map((f) => `<span class="badge-outline text-[10px]">${esc(f)}</span>`).join('')}
           </div>
         </div>
       `;
@@ -832,95 +1090,102 @@
       const brandName = $('brand-name').value.trim();
       if (!brandName) { $('step5-status').textContent = 'Enter your brand name in Step 2 first.'; return; }
       const slug = toSlug(brandName);
-      $('step5-status').textContent = 'Saving brand kit & generating studio previews…';
-      const colors = {
-        primary: $('primary-color').value.trim() || '#1b1b1b',
-        secondary: $('secondary-color').value.trim() || '#4fb3ee',
-        accent: $('accent-color').value.trim() || '#ffe148',
-        background: $('bg-color').value.trim() || '#ffffff',
-      };
-      const sansFont = $('sans-font').value.trim() || 'Inter';
-      const bannedLines = $('banned-words').value.split('\n').map((s) => s.trim()).filter(Boolean);
-      const audiences = [...selectedIcps];
-      const pastedSamples = [...document.querySelectorAll('.sample-item')].map((el) => el.value.trim()).filter(Boolean);
+      const saveBtn = $('save-kit-btn');
+      saveBtn.disabled = true;
+      $('step5-status').textContent = 'Saving brand kit & downloading assets in parallel…';
+      try {
+        const headingFont = $('heading-font').value.trim() || 'Inter';
+        const bodyFont = $('body-font').value.trim() || headingFont;
+        const bannedLines = $('banned-words').value.split('\n').map((s) => s.trim()).filter(Boolean);
+        const audiences = [...selectedIcps];
+        const pastedSamples = [...document.querySelectorAll('.sample-item')].map((el) => el.value.trim()).filter(Boolean);
 
-      const res = await fetch('/api/onboarding/save-kit', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          slug,
-          brandName,
-          site: $('site-url').value.trim() || undefined,
-          ...colors,
-          sansFont,
-          fonts: detectedFonts.length ? detectedFonts : [sansFont],
-          voiceMarkdown: $('voice-md').value,
-          voiceSamples: [...pastedSamples, ...crawledCopySamples],
-          bannedPatterns: bannedLines,
-          oneLiner: $('company-oneliner').value.trim(),
-          offerings: inferredBusiness.offerings || [],
-          ctas: inferredBusiness.ctas || [],
-          audiences,
-          capturedImages,
-          triagedFiles,
-          templateInboxFiles,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) { $('step5-status').textContent = data.error || 'Save failed'; return; }
-      savedKit = data;
-      $('step5-status').textContent = '';
-
-      renderIdentitySpecimen(brandName, colors, sansFont, detectedFonts);
-      renderContrastReport(data.contrastReport);
-
-      const comp = data.completeness;
-      if (comp) {
-        $('completeness-pill').textContent = `${comp.score}/${comp.total} ready`;
-        const missingAudience = comp.items.some((it) => it.id === 'audience' && it.status !== 'pass');
-        $('inline-icp-fix').classList.toggle('hidden', !missingAudience);
-        if (missingAudience) renderIcpPills('inline-icp-pills');
-
-        $('completeness-checklist').innerHTML = `
-          <details ${comp.ready ? '' : 'open'} class="rounded-lg border px-4 py-3 bg-card">
-            <summary class="cursor-pointer flex items-center justify-between text-sm font-medium list-none">
-              <span>Brand Kit Completeness (${comp.score}/${comp.total})</span>
-              <span class="${comp.ready ? 'badge' : 'badge-destructive'} text-xs">${comp.ready ? 'All 8 requirements met' : 'Resolve missing items below'}</span>
-            </summary>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-3">
-              ${comp.items.map((it) => `
-                <div class="flex items-center justify-between gap-2 text-xs border rounded px-3 py-2">
-                  <span><strong>${esc(it.label)}</strong> <span class="text-muted-foreground">— ${esc(it.reason)}</span></span>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    ${it.status !== 'pass' ? `<button type="button" class="btn-aa py-0.5 px-2 text-[10px] fix-jump-btn" data-jump="${ITEM_STEP_MAP[it.id] || 2}">Fix →</button>` : ''}
-                    <span class="${it.status === 'pass' ? 'badge-secondary' : 'badge-destructive'} text-[10px]">${it.status === 'pass' ? 'PASS' : 'MISSING'}</span>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </details>
-        `;
-        $('completeness-checklist').querySelectorAll('.fix-jump-btn').forEach((btn) => {
-          btn.addEventListener('click', () => goStep(Number(btn.dataset.jump)));
+        const res = await fetch('/api/onboarding/save-kit', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            slug,
+            brandName,
+            site: $('site-url').value.trim() || undefined,
+            ...tokenState,
+            gradients: capturedGradients,
+            sansFont: bodyFont,
+            headingFont,
+            bodyFont,
+            fonts: detectedFonts.length ? detectedFonts : [headingFont, bodyFont],
+            voiceMarkdown: $('voice-md').value,
+            voiceSamples: [...pastedSamples, ...crawledCopySamples],
+            bannedPatterns: bannedLines,
+            oneLiner: $('company-oneliner').value.trim(),
+            offerings: inferredBusiness.offerings || [],
+            ctas: inferredBusiness.ctas || [],
+            audiences,
+            testimonials,
+            capturedImages,
+            triagedFiles,
+            templateInboxFiles,
+          }),
         });
-        $('approve-kit-btn').disabled = !comp.ready;
+        const data = await res.json();
+        if (!res.ok) { $('step5-status').textContent = data.error || 'Save failed'; return; }
+        savedKit = data;
+        $('step5-status').textContent = '';
+
+        renderIdentitySpecimen(brandName, tokenState, headingFont, bodyFont);
+        renderContrastReport(data.contrastReport);
+
+        const comp = data.completeness;
+        if (comp) {
+          $('completeness-pill').textContent = `${comp.score}/${comp.total} ready`;
+          const missingAudience = comp.items.some((it) => it.id === 'audience' && it.status !== 'pass');
+          $('inline-icp-fix').classList.toggle('hidden', !missingAudience);
+          if (missingAudience) renderIcpPills('inline-icp-pills');
+
+          $('completeness-checklist').innerHTML = `
+            <details ${comp.ready ? '' : 'open'} class="rounded-lg border px-4 py-3 bg-card">
+              <summary class="cursor-pointer flex items-center justify-between text-sm font-medium list-none">
+                <span>Brand Kit Completeness (${comp.score}/${comp.total})</span>
+                <span class="${comp.ready ? 'badge' : 'badge-destructive'} text-xs">${comp.ready ? 'All 8 requirements met' : 'Resolve missing items below'}</span>
+              </summary>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-3">
+                ${comp.items.map((it) => `
+                  <div class="flex items-center justify-between gap-2 text-xs border rounded px-3 py-2">
+                    <span><strong>${esc(it.label)}</strong> <span class="text-muted-foreground">— ${esc(it.reason)}</span></span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      ${it.status !== 'pass' ? `<button type="button" class="btn-aa py-0.5 px-2 text-[10px] fix-jump-btn" data-jump="${ITEM_STEP_MAP[it.id] || 2}">Fix →</button>` : ''}
+                      <span class="${it.status === 'pass' ? 'badge-secondary' : 'badge-destructive'} text-[10px]">${it.status === 'pass' ? 'PASS' : 'MISSING'}</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </details>
+          `;
+          $('completeness-checklist').querySelectorAll('.fix-jump-btn').forEach((btn) => {
+            btn.addEventListener('click', () => goStep(Number(btn.dataset.jump)));
+          });
+          $('approve-kit-btn').disabled = !comp.ready;
+        }
+
+        if (data.problems && data.problems.length) {
+          $('kit-problems').classList.remove('hidden');
+          $('kit-problems').textContent = 'Items to review: ' + data.problems.join(' · ');
+        } else {
+          $('kit-problems').classList.add('hidden');
+        }
+
+        const fams = (data.families || ['og-card', 'post-card', 'banner', 'carousel']).slice(0, 4);
+        $('smoke-gallery').innerHTML = fams.map((fam) => `
+          <div class="border rounded-lg overflow-hidden bg-card shadow-xs">
+            <iframe src="/api/onboarding/smoke-preview/${encodeURIComponent(data.slug)}/${fam}?t=${Date.now()}" title="${fam} studio preview" class="w-full h-52 border-0"></iframe>
+          </div>
+        `).join('');
+
+        goStep(6);
+      } catch (err) {
+        $('step5-status').textContent = `Save failed: ${err?.message || 'Local server stopped — restart bridge and retry.'}`;
+      } finally {
+        saveBtn.disabled = false;
       }
-
-      if (data.problems && data.problems.length) {
-        $('kit-problems').classList.remove('hidden');
-        $('kit-problems').textContent = 'Items to review: ' + data.problems.join(' · ');
-      } else {
-        $('kit-problems').classList.add('hidden');
-      }
-
-      const fams = (data.families || ['og-card', 'post-card', 'banner', 'carousel']).slice(0, 4);
-      $('smoke-gallery').innerHTML = fams.map((fam) => `
-        <div class="border rounded-lg overflow-hidden bg-card shadow-xs">
-          <iframe src="/api/onboarding/smoke-preview/${encodeURIComponent(data.slug)}/${fam}?t=${Date.now()}" title="${fam} studio preview" class="w-full h-52 border-0"></iframe>
-        </div>
-      `).join('');
-
-      goStep(6);
     }
 
     $('save-kit-btn').addEventListener('click', saveAndCheckKit);
