@@ -1,32 +1,28 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+// Synchronizes a brand kit's styles/post.css, theme.css, and wordmark SVGs from kit.json + tokens.json.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { KitConfig, Tokens } from './kit';
 
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
+function escXml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
 
-function replaceCssVar(css: string, name: string, value: string): string {
-  const re = new RegExp(`(--${name}:\\s*)([^;]+)(;)`, 'g');
-  return css.replace(re, `$1${value}$3`);
+function isDarkHex(hex: string): boolean {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) < 128;
 }
 
-function buildWordmarkSvg(brandName: string, fontFamily: string, fill: string, accent: string): string {
-  const safeName = escapeXml(brandName);
-  const safeFont = escapeXml(fontFamily);
-  const width = Math.max(168, Math.round(brandName.length * 14 + 36));
-  return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 40" width="${width}" height="40">`,
-    `<title>${safeName}</title>`,
-    `<rect x="0" y="8" width="6" height="24" rx="3" fill="${escapeXml(accent)}"/>`,
-    `<text x="16" y="28" font-family="'${safeFont}', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.5" fill="${escapeXml(fill)}">${safeName}</text>`,
-    `</svg>\n`,
-  ].join('');
+function buildWordmarkSvg(brandName: string, font: string, fg: string, accent: string): string {
+  const safeName = escXml(brandName);
+  const safeFont = escXml(font);
+  const width = Math.max(120, Math.min(360, brandName.length * 14 + 40));
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="36" viewBox="0 0 ${width} 36" role="img" aria-label="${safeName}">
+  <rect x="0" y="6" width="6" height="24" rx="3" fill="${escXml(accent)}" />
+  <text x="16" y="25" font-family="${safeFont}, Inter, system-ui, -apple-system, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.02em" fill="${escXml(fg)}">${safeName}</text>
+</svg>\n`;
 }
 
 export function syncKitTheme(kitDir: string): void {
@@ -34,47 +30,71 @@ export function syncKitTheme(kitDir: string): void {
   const tokensPath = join(kitDir, 'tokens.json');
   if (!existsSync(kitPath) || !existsSync(tokensPath)) return;
 
-  const config = JSON.parse(readFileSync(kitPath, 'utf8')) as KitConfig;
-  const tokens = JSON.parse(readFileSync(tokensPath, 'utf8')) as Tokens;
+  const kit = JSON.parse(readFileSync(kitPath, 'utf8')) as { name?: string; brandName?: string };
+  const tokens = JSON.parse(readFileSync(tokensPath, 'utf8')) as {
+    colors?: Record<string, string>;
+    fonts?: { sans?: string };
+  };
+
+  const brandName = (kit.brandName || kit.name || 'Brand').trim();
   const colors = tokens.colors ?? {};
+  const primary = colors.primary || colors['color-primary'] || colors.accent || '#2563eb';
+  const secondary = colors.secondary || colors['color-secondary'] || '#1e293b';
+  const accent = colors.accent || colors['color-accent'] || primary;
+  const bg = colors.background || colors.surface || colors['color-base-100'] || '#ffffff';
+  const darkCanvas = isDarkHex(bg);
+  const ink = colors.text || (darkCanvas ? '#f7f8f8' : '#111827');
+  const muted = darkCanvas ? '#9ca3af' : '#4b5563';
+  const sansFont = tokens.fonts?.sans?.trim() || 'Inter';
 
-  const primary = colors.primary || colors['color-primary'];
-  const secondary = colors.secondary || colors['color-secondary'];
-  const accent = colors.accent || colors['color-accent'];
-  const background = colors.background || colors['color-base-100'];
-  const text = colors.text || colors['color-base-content'];
-  const sansFont = tokens.fonts?.sans?.trim() || 'Plus Jakarta Sans';
+  // 1. Rewrite styles/post.css (the actual CSS vars consumed by post-card, og-card, carousel, banner)
+  const stylesDir = join(kitDir, 'styles');
+  mkdirSync(stylesDir, { recursive: true });
+  const postCss = `/* Generated from tokens.json by Magnetize syncKitTheme */
+:root {
+  --c-bg: ${bg};
+  --c-ink: ${ink};
+  --c-accent: ${accent};
+  --c-muted: ${muted};
+  --c-num: ${ink};
+  --c-shape-1: ${primary};
+  --c-shape-2: ${secondary};
+  --font-sans: "${sansFont}", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+body, .card, .slide, .banner, .og {
+  background-color: var(--c-bg) !important;
+  color: var(--c-ink) !important;
+  font-family: var(--font-sans) !important;
+}
+`;
+  writeFileSync(join(stylesDir, 'post.css'), postCss);
 
+  // 2. Sync theme.css variables as well
   const themePath = join(kitDir, 'theme.css');
   if (existsSync(themePath)) {
     let css = readFileSync(themePath, 'utf8');
-    if (primary) {
-      css = replaceCssVar(css, 'color-primary', primary);
-      css = replaceCssVar(css, 'sample-purple-strong', primary);
-    }
-    if (secondary) css = replaceCssVar(css, 'color-secondary', secondary);
-    if (accent) css = replaceCssVar(css, 'color-accent', accent);
-    if (background) css = replaceCssVar(css, 'color-base-100', background);
-    if (text) css = replaceCssVar(css, 'color-base-content', text);
-
-    const fontStack = sansFont === 'Plus Jakarta Sans'
-      ? '"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif'
-      : `"${sansFont}", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif`;
-    css = css.replace(
-      /font-family:\s*"[^"]+",(?:\s*"Plus Jakarta Sans",)?\s*ui-sans-serif,\s*system-ui,\s*sans-serif;/g,
-      `font-family: ${fontStack};`,
-    );
+    css = css
+      .replace(/--color-primary:\s*[^;]+;/g, `--color-primary: ${primary};`)
+      .replace(/--sample-purple-strong:\s*[^;]+;/g, `--sample-purple-strong: ${primary};`)
+      .replace(/--color-secondary:\s*[^;]+;/g, `--color-secondary: ${secondary};`)
+      .replace(/--color-accent:\s*[^;]+;/g, `--color-accent: ${accent};`)
+      .replace(/--color-base-100:\s*[^;]+;/g, `--color-base-100: ${bg};`)
+      .replace(/--color-base-content:\s*[^;]+;/g, `--color-base-content: ${ink};`)
+      .replace(/font-family:\s*"Plus Jakarta Sans"[^;]*;/g, `font-family: "${sansFont}", ui-sans-serif, system-ui, sans-serif;`);
     writeFileSync(themePath, css);
   }
 
-  const brandName = config.brandName?.trim() || config.name || 'Brand';
-  const logoPath = join(kitDir, 'assets', 'logo.svg');
-  if (existsSync(logoPath) && /dialed/i.test(readFileSync(logoPath, 'utf8'))) {
-    writeFileSync(logoPath, buildWordmarkSvg(brandName, sansFont, primary || '#10131f', primary || '#3b3bd0'));
-  }
+  // 3. Replace sample dialed logos with clean brand wordmark SVGs
+  const assetsDir = join(kitDir, 'assets');
+  mkdirSync(assetsDir, { recursive: true });
+  const logoLightPath = join(assetsDir, 'logo.svg');
+  const logoDarkPath = join(assetsDir, 'logo-on-dark.svg');
+  const isSampleOrMissing = (p: string): boolean => !existsSync(p) || /dialed|role="img"/i.test(readFileSync(p, 'utf8'));
 
-  const logoDarkPath = join(kitDir, 'assets', 'logo-on-dark.svg');
-  if (existsSync(logoDarkPath) && /dialed/i.test(readFileSync(logoDarkPath, 'utf8'))) {
-    writeFileSync(logoDarkPath, buildWordmarkSvg(brandName, sansFont, '#ffffff', accent || secondary || '#a3a3f5'));
+  if (isSampleOrMissing(logoLightPath)) {
+    writeFileSync(logoLightPath, buildWordmarkSvg(brandName, sansFont, ink, accent));
+  }
+  if (isSampleOrMissing(logoDarkPath)) {
+    writeFileSync(logoDarkPath, buildWordmarkSvg(brandName, sansFont, '#ffffff', accent));
   }
 }
