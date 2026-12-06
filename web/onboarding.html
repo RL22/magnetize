@@ -10,148 +10,181 @@
     button:disabled { opacity: 0.55; cursor: not-allowed; }
     .dropzone { border: 2px dashed var(--border, #d1d5db); border-radius: 0.5rem; padding: 1.25rem; text-align: center; transition: border-color 150ms; }
     .dropzone.dragover { border-color: var(--primary, #2563eb); background: rgba(37,99,235,0.04); }
+    .step-pill { padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 500; border: 1px solid var(--border, #e5e7eb); }
+    .step-pill.active { background: var(--primary, #18181b); color: var(--primary-foreground, #fff); border-color: transparent; }
+    .step-pill.done { background: var(--secondary, #f4f4f5); color: var(--foreground, #18181b); }
   </style>
 </head>
 <body class="bg-background text-foreground min-h-screen antialiased">
   <header class="border-b bg-card">
-    <div class="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
       <div class="flex items-center gap-3">
         <span class="font-semibold tracking-tight text-lg">Magnetize</span>
-        <span class="badge-secondary">Step 1 · Brand Setup</span>
+        <span class="badge-secondary">Brand Setup</span>
       </div>
       <a href="/review" class="btn-outline btn-sm">Go to Review →</a>
     </div>
   </header>
 
-  <main class="max-w-5xl mx-auto px-6 py-8 space-y-8">
-    <!-- Step 1: Brand Basics, URL, Guide & Samples -->
-    <section class="card">
+  <main class="max-w-4xl mx-auto px-6 py-8 space-y-6">
+    <!-- Stepper -->
+    <nav class="flex items-center gap-2" aria-label="Onboarding progress">
+      <span id="pill-1" class="step-pill active">1. Scan Website</span>
+      <span class="text-muted-foreground text-xs">→</span>
+      <span id="pill-2" class="step-pill">2. Confirm &amp; Fill Gaps</span>
+      <span class="text-muted-foreground text-xs">→</span>
+      <span id="pill-3" class="step-pill">3. Visual Proof &amp; Approve</span>
+    </nav>
+
+    <!-- STEP 1: URL + Optional Brand Guidelines -->
+    <section id="step-1" class="card">
       <header>
-        <h2>1. Your Brand, Website &amp; Best Examples</h2>
-        <p>Enter your brand name and website to pull colors and fonts automatically. Add your brand guide (optional) and 3–5 past posts or emails you love.</p>
+        <h2>Start with your website</h2>
+        <p>Paste your website URL (and optionally drop your brand guidelines PDF). We'll scan colors, fonts, logo, and draft your brand voice automatically.</p>
       </header>
       <section class="space-y-5">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="space-y-1.5">
-            <label for="brand-name" class="label">Brand Name</label>
-            <input id="brand-name" type="text" class="input" placeholder="e.g. Northstar Health" />
-          </div>
-          <div class="space-y-1.5">
-            <label for="site-url" class="label">Website URL</label>
-            <div class="flex gap-2">
-              <input id="site-url" type="url" class="input flex-1" placeholder="https://example.com" />
-              <button id="extract-url-btn" type="button" class="btn-outline whitespace-nowrap">Pull Colors &amp; Font</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="space-y-1.5">
-            <label for="primary-color" class="label">Primary Color</label>
-            <div class="flex items-center gap-2">
-              <input id="primary-swatch" type="color" value="#2563eb" class="h-9 w-11 rounded border cursor-pointer" />
-              <input id="primary-color" type="text" class="input flex-1 font-mono text-xs" value="#2563eb" />
-            </div>
-          </div>
-          <div class="space-y-1.5">
-            <label for="bg-color" class="label">Background Color</label>
-            <div class="flex items-center gap-2">
-              <input id="bg-swatch" type="color" value="#ffffff" class="h-9 w-11 rounded border cursor-pointer" />
-              <input id="bg-color" type="text" class="input flex-1 font-mono text-xs" value="#ffffff" />
-            </div>
-          </div>
-          <div class="space-y-1.5">
-            <label for="sans-font" class="label">Primary Font</label>
-            <input id="sans-font" type="text" class="input" value="Plus Jakarta Sans" />
-          </div>
+        <div class="space-y-1.5">
+          <label for="site-url" class="label">Website URL</label>
+          <input id="site-url" type="url" class="input" placeholder="https://yourcompany.com" autofocus />
         </div>
 
         <div class="space-y-1.5">
-          <label for="guide-file" class="label">Brand Guide PDF or Text (optional)</label>
+          <label for="guide-file" class="label">Brand Guidelines PDF or Text (optional)</label>
           <div class="flex items-center gap-3">
             <input id="guide-file" type="file" accept=".pdf,.md,.txt" class="input flex-1" />
             <span id="guide-status" class="text-xs text-muted-foreground"></span>
           </div>
         </div>
 
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <label class="label">3–5 Gold-Standard Posts or Emails</label>
-            <button id="add-sample-btn" type="button" class="btn-outline btn-sm">+ Add Example</button>
-          </div>
-          <div id="samples-list" class="space-y-2">
-            <textarea class="textarea sample-item min-h-20" placeholder="Example 1: Paste a favorite LinkedIn post, email, or landing blurb…"></textarea>
-            <textarea class="textarea sample-item min-h-20" placeholder="Example 2: Paste another strong example of your brand voice…"></textarea>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-3">
-          <button id="draft-voice-btn" type="button" class="btn">Draft Brand Voice &amp; Off-Limits Words</button>
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <button id="scan-btn" type="button" class="btn">Scan Website &amp; Continue →</button>
+          <button id="skip-scan-btn" type="button" class="btn-ghost btn-sm">No website yet — enter manually</button>
           <span id="step1-status" class="text-sm text-muted-foreground"></span>
         </div>
       </section>
     </section>
 
-    <!-- Step 2: Plain-English Voice & Off-Limits Words -->
-    <section class="card">
-      <header>
-        <h2>2. Brand Voice &amp; Off-Limits Words</h2>
-        <p>Review and tweak your plain-English voice summary and any words or phrases your brand never uses.</p>
-      </header>
-      <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="space-y-1.5">
-          <label for="voice-md" class="label">Voice &amp; Tone Summary</label>
-          <textarea id="voice-md" class="textarea min-h-48 text-sm" placeholder="Click 'Draft Brand Voice' above or write your tone guidelines here…"></textarea>
-        </div>
-        <div class="space-y-1.5">
-          <label for="banned-words" class="label">Off-Limits Words (one per line)</label>
-          <textarea id="banned-words" class="textarea min-h-48 text-sm" placeholder="game-changer&#10;revolutionize&#10;synergy&#10;delve&#10;seamless"></textarea>
-        </div>
-      </section>
+    <!-- STEP 2: Confirm Inferred Findings + Progressive Gap Capture -->
+    <section id="step-2" class="hidden space-y-6">
+      <div class="card">
+        <header>
+          <h2>Confirm what we found</h2>
+          <p id="inferred-summary">Review the colors, font, and voice we inferred from your site. Edit anything that looks off.</p>
+        </header>
+        <section class="space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-1.5">
+              <label for="brand-name" class="label">Brand Name</label>
+              <input id="brand-name" type="text" class="input" placeholder="e.g. Northstar Health" />
+            </div>
+            <div class="space-y-1.5">
+              <label for="sans-font" class="label">Primary Font</label>
+              <input id="sans-font" type="text" class="input" value="Plus Jakarta Sans" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-1.5">
+              <label for="primary-color" class="label">Primary Color</label>
+              <div class="flex items-center gap-2">
+                <input id="primary-swatch" type="color" value="#2563eb" class="h-9 w-11 rounded border cursor-pointer" />
+                <input id="primary-color" type="text" class="input flex-1 font-mono text-xs" value="#2563eb" />
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <label for="bg-color" class="label">Background Color</label>
+              <div class="flex items-center gap-2">
+                <input id="bg-swatch" type="color" value="#ffffff" class="h-9 w-11 rounded border cursor-pointer" />
+                <input id="bg-color" type="text" class="input flex-1 font-mono text-xs" value="#ffffff" />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-1.5">
+              <label for="voice-md" class="label">Drafted Brand Voice</label>
+              <textarea id="voice-md" class="textarea min-h-40 text-sm"></textarea>
+            </div>
+            <div class="space-y-1.5">
+              <label for="banned-words" class="label">Off-Limits Words (one per line)</label>
+              <textarea id="banned-words" class="textarea min-h-40 text-sm" placeholder="game-changer&#10;revolutionize&#10;synergy"></textarea>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Progressive Capture: Only what's missing or optional -->
+      <div class="card">
+        <header>
+          <h2>Fill any gaps (optional)</h2>
+          <p id="gaps-hint">Upload logos/photos, paste extra example posts to sharpen voice, or drop exported branded templates.</p>
+        </header>
+        <section class="space-y-5">
+          <details id="gap-samples">
+            <summary class="cursor-pointer font-medium text-sm">Add 3–5 gold-standard posts or emails to sharpen voice</summary>
+            <div class="pt-3 space-y-2">
+              <div id="samples-list" class="space-y-2">
+                <textarea class="textarea sample-item min-h-20" placeholder="Example 1: Paste a favorite LinkedIn post or email…"></textarea>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="add-sample-btn" type="button" class="btn-outline btn-sm">+ Add Example</button>
+                <button id="redraft-voice-btn" type="button" class="btn-outline btn-sm">Re-Draft Voice</button>
+              </div>
+            </div>
+          </details>
+
+          <details id="gap-assets">
+            <summary class="cursor-pointer font-medium text-sm">Upload logos, fonts, or default photos</summary>
+            <div class="pt-3 space-y-3">
+              <div id="asset-dropzone" class="dropzone">
+                <p class="text-sm font-medium mb-2">Drag &amp; drop logos, fonts, or photos</p>
+                <input id="asset-files" type="file" multiple class="input max-w-md mx-auto" />
+              </div>
+              <div id="triage-wrap" class="hidden overflow-x-auto">
+                <table class="table">
+                  <thead><tr><th>File</th><th>Role</th><th>Short Description</th></tr></thead>
+                  <tbody id="triage-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+
+          <details id="gap-templates">
+            <summary class="cursor-pointer font-medium text-sm">Upload existing branded template files (PNG, PDF, SVG, HTML)</summary>
+            <div class="pt-3 space-y-2">
+              <p class="text-xs text-muted-foreground">Drop exported designs from your agency or designer. We'll queue them in your template inbox for slotted conversion while you launch immediately on the 5 themed base formats.</p>
+              <input id="template-files" type="file" multiple accept=".png,.pdf,.svg,.html,.jpg,.jpeg,.webp" class="input" />
+              <div id="template-list" class="text-xs text-muted-foreground"></div>
+            </div>
+          </details>
+
+          <div class="flex items-center justify-between pt-2">
+            <button id="back-to-1-btn" type="button" class="btn-ghost btn-sm">← Back</button>
+            <div class="flex items-center gap-3">
+              <span id="step2-status" class="text-sm text-muted-foreground"></span>
+              <button id="save-kit-btn" type="button" class="btn">Save &amp; Preview All 5 Formats →</button>
+            </div>
+          </div>
+        </section>
+      </div>
     </section>
 
-    <!-- Step 3: One-Screen Batch Asset Triage -->
-    <section class="card">
+    <!-- STEP 3: Visual 5-Family Smoke Proof & Approve -->
+    <section id="step-3" class="hidden card">
       <header>
-        <h2>3. Brand Assets (Logos, Fonts &amp; Photos)</h2>
-        <p>Drop a folder or select files. Confirm or flip each file's role in one click.</p>
+        <h2>Visual Brand Check</h2>
+        <p>Inspect all 5 asset formats rendered with your confirmed colors and font. Approve when they look right.</p>
       </header>
-      <section class="space-y-4">
-        <div id="asset-dropzone" class="dropzone">
-          <p class="text-sm font-medium mb-2">Drag &amp; drop logos, fonts, or photos here</p>
-          <input id="asset-files" type="file" multiple class="input max-w-md mx-auto" />
-        </div>
-        <div class="overflow-x-auto">
-          <table class="table">
-            <thead>
-              <tr>
-                <th>File</th>
-                <th>Role</th>
-                <th>Short Description (helps pick the right photo)</th>
-              </tr>
-            </thead>
-            <tbody id="triage-body">
-              <tr><td colspan="3" class="text-muted-foreground text-sm">No files added yet — starter defaults will be used until you upload your own.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </section>
-
-    <!-- Step 4: Save & 5-Family Visual Smoke Proof -->
-    <section class="card">
-      <header>
-        <h2>4. Visual Brand Check &amp; Approval</h2>
-        <p>Save your brand kit to preview all 5 asset formats with your colors and font before approving.</p>
-      </header>
-      <section class="space-y-4">
-        <div class="flex flex-wrap items-center gap-3">
-          <button id="save-kit-btn" type="button" class="btn">Save &amp; Preview All 5 Formats</button>
-          <button id="approve-kit-btn" type="button" class="btn-outline" disabled>Approve Brand Kit &amp; Continue</button>
-          <span id="save-status" class="text-sm text-muted-foreground"></span>
-        </div>
+      <section class="space-y-5">
         <div id="kit-problems" class="hidden alert-destructive"></div>
-        <div id="smoke-gallery" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2"></div>
+        <div id="smoke-gallery" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        <div class="flex items-center justify-between pt-2">
+          <button id="back-to-2-btn" type="button" class="btn-ghost btn-sm">← Edit Details</button>
+          <div class="flex items-center gap-3">
+            <span id="step3-status" class="text-sm text-muted-foreground"></span>
+            <button id="approve-kit-btn" type="button" class="btn">Approve Brand Kit &amp; Continue</button>
+          </div>
+        </div>
       </section>
     </section>
   </main>
@@ -162,9 +195,9 @@
     let savedKit = null;
     let guideText = '';
     let triagedFiles = [];
+    let templateInboxFiles = [];
 
     const toSlug = (name) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-brand';
-
     const readBase64 = (file) => new Promise((resolve, reject) => {
       const r = new FileReader();
       r.onload = () => resolve(String(r.result).split(',')[1] || '');
@@ -172,11 +205,76 @@
       r.readAsDataURL(file);
     });
 
-    // Sync color swatches with text inputs
+    function goStep(n) {
+      [1, 2, 3].forEach((i) => {
+        $(`step-${i}`).classList.toggle('hidden', i !== n);
+        const pill = $(`pill-${i}`);
+        pill.classList.remove('active', 'done');
+        if (i === n) pill.classList.add('active');
+        else if (i < n) pill.classList.add('done');
+      });
+    }
+
+    // Color swatch sync
     $('primary-swatch').addEventListener('input', (e) => { $('primary-color').value = e.target.value; });
     $('primary-color').addEventListener('input', (e) => { if (/^#[0-9a-f]{6}$/i.test(e.target.value)) $('primary-swatch').value = e.target.value; });
     $('bg-swatch').addEventListener('input', (e) => { $('bg-color').value = e.target.value; });
     $('bg-color').addEventListener('input', (e) => { if (/^#[0-9a-f]{6}$/i.test(e.target.value)) $('bg-swatch').value = e.target.value; });
+
+    $('guide-file').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      $('guide-status').textContent = 'Reading guide…';
+      const contentBase64 = await readBase64(file);
+      const res = await fetch('/api/onboarding/parse-guide', {
+        method: 'POST', headers, body: JSON.stringify({ filename: file.name, contentBase64 }),
+      });
+      const data = await res.json();
+      if (!res.ok) { $('guide-status').textContent = data.error || 'Could not read guide'; return; }
+      guideText = data.text || '';
+      $('guide-status').textContent = `Loaded ${file.name}`;
+    });
+
+    function applyVoiceDraft(voice) {
+      $('voice-md').value = voice.voiceMarkdown;
+      const plainWords = voice.bannedRules.patterns.map((p) => p.pattern.replace(/\\b/g, '').replace(/\([^)]*\)/g, '').replace(/[- ]?\?/g, ' '));
+      $('banned-words').value = plainWords.join('\n');
+    }
+
+    $('scan-btn').addEventListener('click', async () => {
+      const url = $('site-url').value.trim();
+      if (!url) { $('step1-status').textContent = 'Enter a website URL or click Skip.'; return; }
+      $('scan-btn').disabled = true;
+      $('step1-status').textContent = 'Scanning website for colors, font, logo, and voice…';
+      try {
+        const res = await fetch('/api/onboarding/scan-url', {
+          method: 'POST', headers, body: JSON.stringify({ url, guideNotes: guideText }),
+        });
+        const data = await res.json();
+        if (!res.ok) { $('step1-status').textContent = data.error || 'Could not scan website'; return; }
+        $('brand-name').value = data.brandName || '';
+        if (data.tokens.primary) { $('primary-color').value = data.tokens.primary; $('primary-swatch').value = data.tokens.primary; }
+        if (data.tokens.background) { $('bg-color').value = data.tokens.background; $('bg-swatch').value = data.tokens.background; }
+        if (data.tokens.sansFont) $('sans-font').value = data.tokens.sansFont;
+        applyVoiceDraft(data.voice);
+        // Progressively open only missing-item drawers
+        if (data.missing?.includes('copy-samples')) $('gap-samples').open = true;
+        if (data.missing?.includes('logo')) $('gap-assets').open = true;
+        $('inferred-summary').textContent = `Scanned ${url} (${data.tokens.homepageCopy?.length || 0} copy snippets found). Confirm or edit below.`;
+        goStep(2);
+      } finally {
+        $('scan-btn').disabled = false;
+        $('step1-status').textContent = '';
+      }
+    });
+
+    $('skip-scan-btn').addEventListener('click', () => {
+      $('gap-samples').open = true;
+      $('gap-assets').open = true;
+      goStep(2);
+    });
+    $('back-to-1-btn').addEventListener('click', () => goStep(1));
+    $('back-to-2-btn').addEventListener('click', () => goStep(2));
 
     $('add-sample-btn').addEventListener('click', () => {
       const count = document.querySelectorAll('.sample-item').length + 1;
@@ -186,18 +284,13 @@
       $('samples-list').appendChild(ta);
     });
 
-    $('guide-file').addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      $('guide-status').textContent = 'Reading brand guide…';
-      const contentBase64 = await readBase64(file);
-      const res = await fetch('/api/onboarding/parse-guide', {
-        method: 'POST', headers, body: JSON.stringify({ filename: file.name, contentBase64 }),
+    $('redraft-voice-btn').addEventListener('click', async () => {
+      const brandName = $('brand-name').value.trim() || 'Brand';
+      const samples = [...document.querySelectorAll('.sample-item')].map((el) => el.value.trim()).filter(Boolean);
+      const res = await fetch('/api/onboarding/draft-voice', {
+        method: 'POST', headers, body: JSON.stringify({ brandName, samples, guideNotes: guideText }),
       });
-      const data = await res.json();
-      if (!res.ok) { $('guide-status').textContent = data.error || 'Could not read guide'; return; }
-      guideText = data.text || '';
-      $('guide-status').textContent = `Loaded ${file.name} (${guideText.length} chars)`;
+      if (res.ok) applyVoiceDraft(await res.json());
     });
 
     function classifyFile(name) {
@@ -211,31 +304,28 @@
     async function handleFiles(fileList) {
       const files = [...fileList];
       triagedFiles = await Promise.all(files.map(async (f) => ({
-        name: f.name,
-        role: classifyFile(f.name),
-        description: '',
-        contentBase64: await readBase64(f),
+        name: f.name, role: classifyFile(f.name), description: '', contentBase64: await readBase64(f),
       })));
-      const tbody = $('triage-body');
       if (!triagedFiles.length) return;
-      tbody.innerHTML = triagedFiles.map((f, i) => `
+      $('triage-wrap').classList.remove('hidden');
+      $('triage-body').innerHTML = triagedFiles.map((f, i) => `
         <tr>
           <td class="font-mono text-xs">${f.name}</td>
           <td>
             <select data-idx="${i}" class="select role-select">
               <option value="brand-asset" ${f.role === 'brand-asset' ? 'selected' : ''}>Logo / Brand Mark</option>
-              <option value="default-image" ${f.role === 'default-image' ? 'selected' : ''}>Default Photo / Graphic</option>
+              <option value="default-image" ${f.role === 'default-image' ? 'selected' : ''}>Default Photo</option>
               <option value="font" ${f.role === 'font' ? 'selected' : ''}>Brand Font</option>
               <option value="skip" ${f.role === 'skip' ? 'selected' : ''}>Skip</option>
             </select>
           </td>
-          <td><input type="text" data-idx="${i}" class="input desc-input" placeholder="e.g. Product dashboard hero" /></td>
+          <td><input type="text" data-idx="${i}" class="input desc-input" placeholder="e.g. Product hero" /></td>
         </tr>
       `).join('');
-      tbody.querySelectorAll('.role-select').forEach((el) => {
+      $('triage-body').querySelectorAll('.role-select').forEach((el) => {
         el.addEventListener('change', () => { triagedFiles[Number(el.dataset.idx)].role = el.value; });
       });
-      tbody.querySelectorAll('.desc-input').forEach((el) => {
+      $('triage-body').querySelectorAll('.desc-input').forEach((el) => {
         el.addEventListener('input', () => { triagedFiles[Number(el.dataset.idx)].description = el.value; });
       });
     }
@@ -246,40 +336,19 @@
     dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
     dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('dragover'); handleFiles(e.dataTransfer.files || []); });
 
-    $('extract-url-btn').addEventListener('click', async () => {
-      const url = $('site-url').value.trim();
-      if (!url) return;
-      $('step1-status').textContent = 'Pulling colors & font…';
-      const res = await fetch('/api/onboarding/extract-url', { method: 'POST', headers, body: JSON.stringify({ url }) });
-      const data = await res.json();
-      if (!res.ok) { $('step1-status').textContent = data.error || 'Could not reach website'; return; }
-      if (data.primary) { $('primary-color').value = data.primary; $('primary-swatch').value = data.primary; }
-      if (data.background) { $('bg-color').value = data.background; $('bg-swatch').value = data.background; }
-      if (data.sansFont) $('sans-font').value = data.sansFont;
-      if (data.title && !$('brand-name').value) $('brand-name').value = data.title;
-      $('step1-status').textContent = 'Brand colors & font loaded.';
-    });
-
-    $('draft-voice-btn').addEventListener('click', async () => {
-      const brandName = $('brand-name').value.trim() || 'Brand';
-      const samples = [...document.querySelectorAll('.sample-item')].map((el) => el.value.trim()).filter(Boolean);
-      const res = await fetch('/api/onboarding/draft-voice', {
-        method: 'POST', headers, body: JSON.stringify({ brandName, samples, guideNotes: guideText }),
-      });
-      const data = await res.json();
-      if (!res.ok) { $('step1-status').textContent = data.error || 'Draft failed'; return; }
-      $('voice-md').value = data.voiceMarkdown;
-      // Display plain-English words instead of raw regex
-      const plainWords = data.bannedRules.patterns.map((p) => p.pattern.replace(/\\b/g, '').replace(/\([^)]*\)/g, '').replace(/[- ]?\?/g, ' '));
-      $('banned-words').value = plainWords.join('\n');
-      $('step1-status').textContent = `Drafted voice from ${data.stats.sampleCount} example(s).`;
+    $('template-files').addEventListener('change', async (e) => {
+      const files = [...(e.target.files || [])];
+      templateInboxFiles = await Promise.all(files.map(async (f) => ({ name: f.name, contentBase64: await readBase64(f) })));
+      $('template-list').textContent = templateInboxFiles.length
+        ? `Queued ${templateInboxFiles.length} template reference(s): ${templateInboxFiles.map((f) => f.name).join(', ')}`
+        : '';
     });
 
     $('save-kit-btn').addEventListener('click', async () => {
       const brandName = $('brand-name').value.trim();
-      if (!brandName) { $('save-status').textContent = 'Enter your brand name first.'; return; }
+      if (!brandName) { $('step2-status').textContent = 'Enter your brand name first.'; return; }
       const slug = toSlug(brandName);
-      $('save-status').textContent = 'Saving brand kit & rendering 5 previews…';
+      $('step2-status').textContent = 'Saving brand kit…';
       const bannedLines = $('banned-words').value.split('\n').map((s) => s.trim()).filter(Boolean);
       const res = await fetch('/api/onboarding/save-kit', {
         method: 'POST',
@@ -294,30 +363,28 @@
           voiceMarkdown: $('voice-md').value,
           bannedPatterns: bannedLines,
           triagedFiles,
+          templateInboxFiles,
         }),
       });
       const data = await res.json();
-      if (!res.ok) { $('save-status').textContent = data.error || 'Save failed'; return; }
+      if (!res.ok) { $('step2-status').textContent = data.error || 'Save failed'; return; }
       savedKit = data;
+      $('step2-status').textContent = '';
 
       if (data.problems && data.problems.length) {
         $('kit-problems').classList.remove('hidden');
-        $('kit-problems').textContent = 'Items to fix: ' + data.problems.join(' · ');
+        $('kit-problems').textContent = 'Items to review: ' + data.problems.join(' · ');
       } else {
         $('kit-problems').classList.add('hidden');
       }
 
-      // Render 5-family visual smoke proof in isolated iframes
-      const gallery = $('smoke-gallery');
-      gallery.classList.remove('hidden');
-      gallery.innerHTML = (data.families || ['og-card', 'post-card', 'carousel', 'banner', 'text']).map((fam) => `
+      $('smoke-gallery').innerHTML = (data.families || ['og-card', 'post-card', 'carousel', 'banner', 'text']).map((fam) => `
         <div class="border rounded-lg overflow-hidden bg-card">
           <iframe src="/api/onboarding/smoke-preview/${encodeURIComponent(data.slug)}/${fam}" title="${fam} preview" class="w-full h-44 border-0"></iframe>
         </div>
       `).join('');
 
-      $('approve-kit-btn').disabled = false;
-      $('save-status').textContent = `Saved "${brandName}" — inspect the 5 previews below, then approve.`;
+      goStep(3);
     });
 
     $('approve-kit-btn').addEventListener('click', async () => {
@@ -334,7 +401,7 @@
           sampleCount: samples.length,
         }),
       });
-      if (res.ok) $('save-status').textContent = 'Brand kit approved! Sent back to your assistant — ready for Phase 2.';
+      if (res.ok) $('step3-status').textContent = 'Brand kit approved! Sent back to your assistant.';
     });
   </script>
 </body>
