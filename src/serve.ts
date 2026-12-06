@@ -291,6 +291,25 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
         primary: typeof body.primary === 'string' ? body.primary : undefined,
       }, kitsDir);
     }
+    // Persist full 4+ color palette & captured fonts into tokens.json
+    const tokensPath = join(dir, 'tokens.json');
+    if (existsSync(tokensPath)) {
+      const existingTokens = JSON.parse(readFileSync(tokensPath, 'utf8')) as Record<string, any>;
+      existingTokens.colors = {
+        ...(existingTokens.colors ?? {}),
+        ...(typeof body.primary === 'string' && body.primary ? { primary: body.primary } : {}),
+        ...(typeof body.secondary === 'string' && body.secondary ? { secondary: body.secondary } : {}),
+        ...(typeof body.accent === 'string' && body.accent ? { accent: body.accent } : {}),
+        ...(typeof body.background === 'string' && body.background ? { background: body.background } : {}),
+      };
+      if (typeof body.sansFont === 'string' && body.sansFont.trim()) {
+        existingTokens.fonts = { ...(existingTokens.fonts ?? {}), sans: body.sansFont.trim() };
+      }
+      if (Array.isArray(body.fonts) && body.fonts.length) {
+        existingTokens.fonts = { ...(existingTokens.fonts ?? {}), detected: body.fonts };
+      }
+      writeFileSync(tokensPath, JSON.stringify(existingTokens, null, 2) + '\n');
+    }
     if (typeof body.voiceMarkdown === 'string' && body.voiceMarkdown.trim()) {
       mkdirSync(join(dir, 'playbooks'), { recursive: true });
       writeFileSync(join(dir, 'playbooks', 'voice.md'), body.voiceMarkdown.trim() + '\n');
