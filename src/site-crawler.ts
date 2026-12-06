@@ -431,8 +431,12 @@ export function extractBrandName(
   title: string | null,
   hostname: string,
 ): string {
-  if (ogSiteName && ogSiteName.trim()) return ogSiteName.trim();
-  if (jsonLdOrgName && jsonLdOrgName.trim()) return jsonLdOrgName.trim();
+  const cleanPipe = (raw: string): string => {
+    const segs = raw.split(/\s*[|—–]\s*|\s+-\s+/).map((s) => s.trim()).filter(Boolean);
+    return segs[0] || raw.trim();
+  };
+  if (ogSiteName && ogSiteName.trim()) return cleanPipe(ogSiteName);
+  if (jsonLdOrgName && jsonLdOrgName.trim()) return cleanPipe(jsonLdOrgName);
 
   if (title && title.trim()) {
     const segments = title
@@ -477,6 +481,7 @@ function cleanFontName(raw: string): string | null {
     const cleaned = part.replace(/["']/g, '').trim();
     if (!cleaned || /^var\(/i.test(cleaned)) continue;
     if (GENERIC_FONTS.has(cleaned.toLowerCase())) continue;
+    if (/\s+fallback$/i.test(cleaned)) continue;
     if (/^\d/.test(cleaned) || cleaned.length > 60) continue;
     return cleaned;
   }
@@ -984,7 +989,7 @@ const CTA_PATTERN =
   /^(?:get started|start(?: free| now| building| trial)?|book(?: a)? demo|request(?: a)? demo|try(?: it| for)? free|sign up|contact(?: sales| us)?|schedule(?: a)? (?:call|demo)|learn more|explore|see pricing|watch demo|download|join)/i;
 
 const AUDIENCE_PATTERN =
-  /(?:built for|designed for|made for|trusted by|for)\s+([a-z0-9,&\-\s]{4,60}?)(?:[.!?;,\n]|$)/gi;
+  /(?:built for|designed for|made for|trusted by)\s+([a-z0-9,&\-\s]{4,48}?)(?:[.!?;,\n]|$)/gi;
 
 const KNOWN_ICP_ROLES: ReadonlyArray<{ pattern: RegExp; label: string }> = [
   { pattern: /\bclinicians?\b/i, label: 'Clinicians' },
