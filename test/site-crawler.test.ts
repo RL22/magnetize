@@ -1,0 +1,210 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  applyContrastGuard,
+  crawlSite,
+  extractBrandName,
+  isBlockedUrl,
+  rankUrls,
+  type FetchFn,
+} from '../src/site-crawler';
+
+function mockFetch(routes: Record<string, { status?: number; body: string; contentType?: string }>): FetchFn {
+  return async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const hit = routes[url];
+    if (!hit) {
+      return new Response('Not Found', { status: 404 });
+    }
+    return new Response(hit.body, {
+      status: hit.status ?? 200,
+      headers: { 'content-type': hit.contentType ?? 'text/html; charset=utf-8' },
+    });
+  };
+}
+
+describe('site-crawler', () => {
+  test('SSRF guard blocks private networks, localhost, and non-http protocols', () => {
+    expect(isBlockedUrl('http://localhost:3000')).toBe(true);
+    expect(isBlockedUrl('http://sub.localhost/test')).toBe(true);
+    expect(isBlockedUrl('http://127.0.0.1/')).toBe(true);
+    expect(isBlockedUrl('http://10.0.0.5/')).toBe(true);
+    expect(isBlockedUrl('http://192.168.1.10/')).toBe(true);
+    expect(isBlockedUrl('http://169.254.169.254/latest/meta-data')).toBe(true);
+    expect(isBlockedUrl('http://172.16.0.1/')).toBe(true);
+    expect(isBlockedUrl('file:///etc/passwd')).toBe(true);
+    expect(isBlockedUrl('ftp://example.com')).toBe(true);
+    expect(isBlockedUrl('https://acme.example.com')).toBe(false);
+  });
+
+  test('brand name priority: og:site_name -> JSON-LD -> shortest title segment -> hostname', () => {
+    expect(extractBrandName('Acme Cloud', 'Acme Corp', 'Home | Acme', 'acme-labs.com')).toBe('Acme Cloud');
+    expect(extractBrandName(null, 'Acme Corp', 'Home | Acme', 'acme-labs.com')).toBe('Acme Corp');
+    expect(extractBrandName(null, null, 'Enterprise Analytics Platform | Acme', 'acme-labs.com')).toBe('Acme');
+    expect(extractBrandName(null, null, 'Fast Workflows — Nova', 'nova.io')).toBe('Nova');
+    expect(extractBrandName(null, null, null, 'www.acme-labs.com')).toBe('Acme Labs');
+  });
+
+  test('contrast guard never returns primary === background or black-on-white collision', () => {
+    expect(applyContrastGuard('#ffffff', '#ffffff', ['#10b981'])).toBe('#10b981');
+    expect(applyContrastGuard('#000000', '#ffffff', ['#000000'])).toBe('#2563eb');
+    expect(applyContrastGuard('#ffffff', '#000000', [])).toBe('#2563eb');
+    expect(applyContrastGuard('#4f46e5', '#ffffff', [])).toBe('#4f46e5');
+  });
+
+  test('rankUrls prioritizes homepage and key business pages over legal/deep paths', () => {
+    const ranked = rankUrls(
+      [
+        'https://acme.com/privacy',
+        'https://acme.com/blog/2026/01/deep-post',
+        'https://acme.com/pricing',
+        'https://acme.com/product',
+        'https://acme.com/',
+        'https://acme.com/logo.png',
+      ],
+      'https://acme.com/',
+    );
+    expect(ranked[0]).toBe('https://acme.com/');
+    expect(ranked[1]).toBe('https://acme.com/product');
+    expect(ranked[2]).toBe('https://acme.com/pricing');
+    expect(ranked).not.toContain('https://acme.com/logo.png');
+    expect(ranked[ranked.length - 1]).toBe('https://acme.com/privacy');
+  });
+
+  test('sitemap-first crawl extracts tokens, opengraph, images, business context, and strips footer/script', async () => {
+    const fetchFn = mockFetch({
+      'https://acme.com/': {
+        body: `<!doctype html>
+<html>
+<head>
+  <title>Revenue Operations Platform | Acme</title>
+  <meta property="og:site_name" content="Acme" />
+  <meta property="og:title" content="Acme Revenue OS" />
+  <meta property="og:description" content="Automate pipeline visibility for B2B teams." />
+  <meta property="og:image" content="/assets/og-card.png" />
+  <link rel="icon" href="/favicon.svg" />
+  <link rel="stylesheet" href="/styles/app.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;700&display=swap" />
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"Organization","name":"Acme Inc","logo":"https://acme.com/brand-logo.svg"}
+  </script>
+</head>
+<body>
+  <header>
+    <img src="/header-logo.png" alt="Acme Logo" />
+    <a href="/demo">Book a Demo</a>
+  </header>
+  <main>
+    <h1>Revenue intelligence built for high-growth revenue teams.</h1>
+    <h2>Pipeline Forecasting</h2>
+    <p>Unify CRM signals and forecast quarterly revenue with zero spreadsheet wrangling.</p>
+    <img src="/assets/dashboard.webp" alt="Forecast dashboard" />
+    <button>Start Free Trial</button>
+  </main>
+  <script>const secret = "should never appear in copy";</script>
+  <footer><p>Copyright 2026 Acme Inc. All rights reserved and boilerplate footer text.</p></footer>
+</body>
+</html>`,
+      },
+      'https://acme.com/styles/app.css': {
+        contentType: 'text/css',
+        body: `:root { --primary: #4f46e5; --accent: #ec4899; --background: #ffffff; --text: #0f172a; }`,
+      },
+      'https://acme.com/robots.txt': {
+        contentType: 'text/plain',
+        body: `User-agent: *\nSitemap: https://acme.com/sitemap-index.xml\n`,
+      },
+      'https://acme.com/sitemap-index.xml': {
+        contentType: 'application/xml',
+        body: `<?xml version="1.0"?><sitemapindex><sitemap><loc>https://acme.com/sitemap-pages.xml</loc></sitemap></sitemapindex>`,
+      },
+      'https://acme.com/sitemap-pages.xml': {
+        contentType: 'application/xml',
+        body: `<?xml version="1.0"?><urlset>
+          <url><loc>https://acme.com/</loc></url>
+          <url><loc>https://acme.com/product</loc></url>
+          <url><loc>https://acme.com/pricing</loc></url>
+          <url><loc>https://acme.com/customers</loc></url>
+          <url><loc>https://acme.com/privacy</loc></url>
+          <url><loc>https://other-domain.com/evil</loc></url>
+        </urlset>`,
+      },
+      'https://acme.com/product': {
+        body: `<html><body><main>
+          <h1>Automated Deal Inspection</h1>
+          <h2>AI Call Summaries</h2>
+          <p>Spot at-risk deals early with automated call intelligence across every rep.</p>
+          <a href="/signup">Get Started</a>
+        </main></body></html>`,
+      },
+      'https://acme.com/pricing': {
+        body: `<html><body><main>
+          <h1>Simple Transparent Pricing</h1>
+          <h2>Enterprise Plan</h2>
+          <p>Scale across global sales organizations with dedicated security controls.</p>
+        </main></body></html>`,
+      },
+      'https://acme.com/customers': {
+        body: `<html><body><main>
+          <h1>Trusted by modern SaaS leaders.</h1>
+          <p>See how finance and revenue leaders cut forecast variance by forty percent.</p>
+        </main></body></html>`,
+      },
+    });
+
+    const result = await crawlSite('https://acme.com/', { maxPages: 4, fetchFn });
+
+    expect(result.brandName).toBe('Acme');
+    expect(result.pagesCrawled).toBe(4);
+    expect(result.sitemapUrl).toBe('https://acme.com/sitemap-index.xml');
+    expect(result.sitemapTotalUrls).toBe(5); // cross-origin URL filtered out
+
+    expect(result.tokens.primary).toBe('#4f46e5');
+    expect(result.tokens.accent).toBe('#ec4899');
+    expect(result.tokens.background).toBe('#ffffff');
+    expect(result.tokens.text).toBe('#0f172a');
+    expect(result.tokens.sansFont).toBe('Plus Jakarta Sans');
+    expect(result.tokens.logoUrl).toBe('https://acme.com/brand-logo.svg');
+
+    expect(result.opengraph.siteName).toBe('Acme');
+    expect(result.opengraph.image).toBe('https://acme.com/assets/og-card.png');
+
+    expect(result.images.some((i) => i.role === 'brand-asset' && i.format === 'svg')).toBe(true);
+    expect(result.images.some((i) => i.role === 'default-image' && i.format === 'webp')).toBe(true);
+
+    expect(result.business.offerings).toContain('Pipeline Forecasting');
+    expect(result.business.offerings).toContain('AI Call Summaries');
+    expect(result.business.ctas).toContain('Book a Demo');
+    expect(result.business.ctas).toContain('Start Free Trial');
+    expect(result.business.audiences.some((a) => /high-growth revenue teams/i.test(a))).toBe(true);
+    expect(result.business.keyPages).toHaveLength(4);
+
+    expect(result.copySamples.some((c) => /Unify CRM signals/.test(c))).toBe(true);
+    expect(result.copySamples.some((c) => /boilerplate footer/.test(c))).toBe(false);
+    expect(result.copySamples.some((c) => /should never appear/.test(c))).toBe(false);
+  });
+
+  test('falls back to same-origin nav links when no sitemap exists', async () => {
+    const fetchFn = mockFetch({
+      'https://fallback.example/': {
+        body: `<html><head><title>Home - Fallback Studio</title></head><body>
+          <nav><a href="/about">About</a><a href="https://external.example/x">External</a></nav>
+          <main><p>We design durable industrial hardware for independent makers worldwide.</p></main>
+        </body></html>`,
+      },
+      'https://fallback.example/about': {
+        body: `<html><body><main><p>Founded in Portland to craft repairable tools that last decades.</p></main></body></html>`,
+      },
+    });
+
+    const result = await crawlSite('https://fallback.example/', { maxPages: 4, fetchFn });
+    expect(result.sitemapUrl).toBeNull();
+    expect(result.sitemapTotalUrls).toBe(0);
+    expect(result.pagesCrawled).toBe(2);
+    expect(result.business.keyPages).toContain('https://fallback.example/about');
+    expect(result.copySamples.some((c) => /Founded in Portland/.test(c))).toBe(true);
+  });
+
+  test('rejects blocked SSRF URLs immediately', async () => {
+    await expect(crawlSite('http://127.0.0.1:8080/')).rejects.toThrow(/Blocked or invalid URL/);
+  });
+});

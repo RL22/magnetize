@@ -1,0 +1,1030 @@
+// Pure source-code website crawler & brand/business extractor (fetch-only, no Playwright).
+
+export type FetchFn = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
+export type CrawlSiteOptions = {
+  maxPages?: number;
+  timeoutMs?: number;
+  fetchFn?: FetchFn;
+};
+
+export type SiteTokens = {
+  primary: string;
+  accent: string;
+  background: string;
+  text: string;
+  sansFont: string;
+  logoUrl: string | null;
+};
+
+export type SiteOpenGraph = {
+  siteName: string | null;
+  title: string | null;
+  description: string | null;
+  image: string | null;
+};
+
+export type SiteImage = {
+  url: string;
+  alt: string;
+  format: string;
+  role: 'brand-asset' | 'default-image';
+};
+
+export type SiteBusinessContext = {
+  offerings: string[];
+  ctas: string[];
+  audiences: string[];
+  keyPages: string[];
+};
+
+export type SiteCrawlResult = {
+  url: string;
+  brandName: string;
+  pagesCrawled: number;
+  sitemapUrl: string | null;
+  sitemapTotalUrls: number;
+  tokens: SiteTokens;
+  opengraph: SiteOpenGraph;
+  images: SiteImage[];
+  business: SiteBusinessContext;
+  copySamples: string[];
+};
+
+const MAX_BODY_BYTES = 500 * 1024;
+const CRAWL_CONCURRENCY = 4;
+const DEFAULT_PRIMARY = '#2563eb';
+const DEFAULT_ACCENT = '#0ea5e9';
+const DEFAULT_BG = '#ffffff';
+const DEFAULT_TEXT = '#111827';
+const DEFAULT_DARK_TEXT = '#f9fafb';
+const DEFAULT_FONT = 'Inter';
+
+const KEY_PAGE_WEIGHTS: ReadonlyArray<{ pattern: RegExp; score: number }> = [
+  { pattern: /^\/?$/, score: 100 },
+  { pattern: /^\/product(?:s)?(?:\/|$)/i, score: 90 },
+  { pattern: /^\/solutions?(?:\/|$)/i, score: 88 },
+  { pattern: /^\/customers?(?:\/|$)/i, score: 85 },
+  { pattern: /^\/case-studies?(?:\/|$)/i, score: 84 },
+  { pattern: /^\/about(?:-us)?(?:\/|$)/i, score: 82 },
+  { pattern: /^\/pricing(?:\/|$)/i, score: 80 },
+  { pattern: /^\/blog(?:\/|$)/i, score: 75 },
+  { pattern: /^\/resources?(?:\/|$)/i, score: 72 },
+  { pattern: /^\/news(?:room)?(?:\/|$)/i, score: 70 },
+  { pattern: /^\/features?(?:\/|$)/i, score: 68 },
+  { pattern: /^\/platform(?:\/|$)/i, score: 66 },
+];
+
+const SKIP_PATH_PATTERN =
+  /\.(?:pdf|png|jpe?g|gif|svg|webp|ico|avif|css|js|mjs|json|xml|zip|gz|tar|mp4|webm|mp3|woff2?|ttf|eot)(?:$|\?)/i;
+const LOW_VALUE_PATH_PATTERN = /^\/(?:privacy|terms|legal|cookie|login|signin|sign-in|logout|cart|checkout|wp-admin|wp-json)/i;
+
+// --- SSRF Guard ---
+
+export function isBlockedUrl(rawUrl: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return true;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return true;
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return true;
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  if (host === '::1' || host === '0.0.0.0') return true;
+  if (host.startsWith('127.')) return true;
+  if (host.startsWith('10.')) return true;
+  if (host.startsWith('192.168.')) return true;
+  if (host.startsWith('169.254.')) return true;
+
+  // 172.16.0.0 - 172.31.255.255
+  const m172 = /^172\.(\d+)\./.exec(host);
+  if (m172) {
+    const second = Number(m172[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+
+  return false;
+}
+
+// --- Color Utilities & Contrast Guard ---
+
+export function normalizeColor(raw: string): string | null {
+  const value = raw.trim().toLowerCase();
+  const hex6 = /^#([0-9a-f]{6})$/.exec(value);
+  if (hex6) return `#${hex6[1]}`;
+
+  const hex3 = /^#([0-9a-f]{3})$/.exec(value);
+  if (hex3) {
+    const [r, g, b] = hex3[1].split('');
+    return `#${r}${r}${g}${g}${b}${b}`;
+  }
+
+  const rgb = /^rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})/.exec(value);
+  if (rgb) {
+    const hex = [rgb[1], rgb[2], rgb[3]]
+      .map((n) => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, '0'))
+      .join('');
+    return `#${hex}`;
+  }
+
+  return null;
+}
+
+function isBlackOrWhite(hex: string): boolean {
+  const norm = hex.toLowerCase();
+  return norm === '#ffffff' || norm === '#000000';
+}
+
+function relativeLuminance(hex: string): number {
+  const r = parseInt(hex.slice(1, 3), 16) / 255;
+  const g = parseInt(hex.slice(3, 5), 16) / 255;
+  const b = parseInt(hex.slice(5, 7), 16) / 255;
+  const toKeel = (c: number): number => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * toKeel(r) + 0.7152 * toKeel(g) + 0.0722 * toKeel(b);
+}
+
+function contrastRatio(hexA: string, hexB: string): number {
+  const l1 = relativeLuminance(hexA);
+  const l2 = relativeLuminance(hexB);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+export function applyContrastGuard(
+  primaryCandidate: string | null,
+  background: string,
+  fallbackCandidates: string[],
+): string {
+  const bg = normalizeColor(background) ?? DEFAULT_BG;
+  const candidates = [primaryCandidate, ...fallbackCandidates]
+    .map((c) => (c ? normalizeColor(c) : null))
+    .filter((c): c is string => c !== null);
+
+  for (const candidate of candidates) {
+    if (candidate === bg) continue;
+    if (isBlackOrWhite(candidate) && isBlackOrWhite(bg)) continue;
+    if (contrastRatio(candidate, bg) >= 1.8) {
+      return candidate;
+    }
+  }
+
+  return DEFAULT_PRIMARY;
+}
+
+// --- HTML & Text Helpers ---
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#(\d+);/g, (_, num: string) => String.fromCharCode(Number(num)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+function stripTags(html: string): string {
+  return decodeHtmlEntities(html.replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stripBoilerplate(html: string): string {
+  return html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, ' ')
+    .replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/gi, ' ');
+}
+
+function getAttr(tag: string, attrName: string): string | null {
+  const re = new RegExp(`\\b${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i');
+  const m = re.exec(tag);
+  if (!m) return null;
+  const val = m[1] ?? m[2] ?? m[3] ?? '';
+  return decodeHtmlEntities(val).trim() || null;
+}
+
+function resolveUrl(href: string | null, base: string): string | null {
+  if (!href) return null;
+  const trimmed = href.trim();
+  if (!trimmed || trimmed.startsWith('data:') || trimmed.startsWith('javascript:') || trimmed.startsWith('mailto:') || trimmed.startsWith('tel:') || trimmed.startsWith('#')) {
+    return null;
+  }
+  try {
+    return new URL(trimmed, base).toString();
+  } catch {
+    return null;
+  }
+}
+
+function inferImageFormat(url: string): string {
+  try {
+    const pathname = new URL(url).pathname.toLowerCase();
+    const m = /\.([a-z0-9]+)$/.exec(pathname);
+    if (m) {
+      const ext = m[1];
+      if (['svg', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'ico', 'avif'].includes(ext)) {
+        return ext === 'jpeg' ? 'jpg' : ext;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return 'unknown';
+}
+
+function titleCaseHostname(hostname: string): string {
+  const clean = hostname.toLowerCase().replace(/^www\./, '');
+  const parts = clean.split('.');
+  const core = parts.length >= 2 ? parts[0] : clean;
+  return core
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+// --- Metadata, JSON-LD, Brand Name ---
+
+type JsonLdSummary = {
+  orgName: string | null;
+  orgLogo: string | null;
+  productNames: string[];
+};
+
+function extractJsonLd(html: string, baseUrl: string): JsonLdSummary {
+  const summary: JsonLdSummary = { orgName: null, orgLogo: null, productNames: [] };
+  const scriptRe = /<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let match: RegExpExecArray | null;
+
+  const visit = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    const obj = node as Record<string, unknown>;
+    if (Array.isArray(obj['@graph'])) {
+      visit(obj['@graph']);
+    }
+    const rawType = obj['@type'];
+    const types = Array.isArray(rawType) ? rawType.map(String) : rawType ? [String(rawType)] : [];
+
+    if (types.some((t) => /organization|corporation|localbusiness/i.test(t))) {
+      if (!summary.orgName && typeof obj.name === 'string' && obj.name.trim()) {
+        summary.orgName = obj.name.trim();
+      }
+      if (!summary.orgLogo) {
+        if (typeof obj.logo === 'string') {
+          summary.orgLogo = resolveUrl(obj.logo, baseUrl);
+        } else if (obj.logo && typeof obj.logo === 'object') {
+          const logoObj = obj.logo as Record<string, unknown>;
+          if (typeof logoObj.url === 'string') {
+            summary.orgLogo = resolveUrl(logoObj.url, baseUrl);
+          }
+        }
+      }
+    }
+
+    if (types.some((t) => /product|softwareapplication|service/i.test(t))) {
+      if (typeof obj.name === 'string' && obj.name.trim()) {
+        summary.productNames.push(obj.name.trim());
+      }
+    }
+  };
+
+  while ((match = scriptRe.exec(html)) !== null) {
+    try {
+      const parsed: unknown = JSON.parse(match[1].trim());
+      visit(parsed);
+    } catch {
+      // ignore malformed JSON-LD
+    }
+  }
+
+  return summary;
+}
+
+function extractOpenGraph(html: string, baseUrl: string): SiteOpenGraph {
+  const og: SiteOpenGraph = {
+    siteName: null,
+    title: null,
+    description: null,
+    image: null,
+  };
+
+  const metaTags = html.match(/<meta\b[^>]*>/gi) ?? [];
+  let twitterTitle: string | null = null;
+  let twitterDesc: string | null = null;
+  let twitterImage: string | null = null;
+  let metaDesc: string | null = null;
+
+  for (const tag of metaTags) {
+    const prop = (getAttr(tag, 'property') ?? getAttr(tag, 'name') ?? '').toLowerCase();
+    const content = getAttr(tag, 'content');
+    if (!prop || !content) continue;
+
+    if (prop === 'og:site_name') og.siteName = content;
+    else if (prop === 'og:title') og.title = content;
+    else if (prop === 'og:description') og.description = content;
+    else if (prop === 'og:image') og.image = resolveUrl(content, baseUrl);
+    else if (prop === 'twitter:title') twitterTitle = content;
+    else if (prop === 'twitter:description') twitterDesc = content;
+    else if (prop === 'twitter:image') twitterImage = resolveUrl(content, baseUrl);
+    else if (prop === 'description') metaDesc = content;
+  }
+
+  if (!og.title && twitterTitle) og.title = twitterTitle;
+  if (!og.description) og.description = twitterDesc ?? metaDesc;
+  if (!og.image && twitterImage) og.image = twitterImage;
+
+  return og;
+}
+
+export function extractBrandName(
+  ogSiteName: string | null,
+  jsonLdOrgName: string | null,
+  title: string | null,
+  hostname: string,
+): string {
+  if (ogSiteName && ogSiteName.trim()) return ogSiteName.trim();
+  if (jsonLdOrgName && jsonLdOrgName.trim()) return jsonLdOrgName.trim();
+
+  if (title && title.trim()) {
+    const segments = title
+      .split(/\s*[|—–]\s*|\s+-\s+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+    if (segments.length > 0) {
+      const shortest = segments.reduce((a, b) => (b.length < a.length ? b : a));
+      if (shortest.length > 0) return shortest;
+    }
+  }
+
+  return titleCaseHostname(hostname);
+}
+
+// --- CSS & Design Token Extraction ---
+
+type CssTokenSignals = {
+  primaryCandidates: string[];
+  accentCandidates: string[];
+  background: string | null;
+  text: string | null;
+  fonts: string[];
+  allColors: string[];
+};
+
+function extractCssSignals(cssText: string): CssTokenSignals {
+  const signals: CssTokenSignals = {
+    primaryCandidates: [],
+    accentCandidates: [],
+    background: null,
+    text: null,
+    fonts: [],
+    allColors: [],
+  };
+
+  // CSS custom properties
+  const varRe = /--([a-z0-9_-]+)\s*:\s*([^;}{]+)/gi;
+  let m: RegExpExecArray | null;
+  while ((m = varRe.exec(cssText)) !== null) {
+    const name = m[1].toLowerCase();
+    const val = m[2].trim();
+    const color = normalizeColor(val);
+    if (color) {
+      if (/(?:^|[-_])(primary|brand|main|theme)(?:$|[-_])/.test(name)) {
+        signals.primaryCandidates.push(color);
+      } else if (/(?:^|[-_])(accent|secondary|highlight|cta)(?:$|[-_])/.test(name)) {
+        signals.accentCandidates.push(color);
+      } else if (/(?:^|[-_])(bg|background|surface|canvas)(?:$|[-_])/.test(name) && !signals.background) {
+        signals.background = color;
+      } else if (/(?:^|[-_])(text|foreground|fg|ink)(?:$|[-_])/.test(name) && !signals.text) {
+        signals.text = color;
+      }
+      signals.allColors.push(color);
+    } else if (/font[-_]?(?:sans|body|primary|display|heading)?/i.test(name)) {
+      const firstFont = val.split(',')[0]?.replace(/["']/g, '').trim();
+      if (firstFont && !/^(?:system-ui|sans-serif|serif|monospace|inherit|initial|-apple-system)$/i.test(firstFont)) {
+        signals.fonts.push(firstFont);
+      }
+    }
+  }
+
+  // @font-face font-family
+  const fontFaceRe = /@font-face\s*\{[^}]*font-family\s*:\s*["']?([^;"'}\n]+)["']?/gi;
+  while ((m = fontFaceRe.exec(cssText)) !== null) {
+    const family = m[1].trim();
+    if (family) signals.fonts.push(family);
+  }
+
+  // body background-color and color
+  const bodyBlockRe = /(?:^|[}\s])(?:body|html)\s*\{([^}]+)\}/gi;
+  while ((m = bodyBlockRe.exec(cssText)) !== null) {
+    const block = m[1];
+    if (!signals.background) {
+      const bgMatch = /background(?:-color)?\s*:\s*([^;]+)/i.exec(block);
+      if (bgMatch) {
+        const c = normalizeColor(bgMatch[1]);
+        if (c) signals.background = c;
+      }
+    }
+    if (!signals.text) {
+      const colorMatch = /(?:^|;)\s*color\s*:\s*([^;]+)/i.exec(block);
+      if (colorMatch) {
+        const c = normalizeColor(colorMatch[1]);
+        if (c) signals.text = c;
+      }
+    }
+    const fontMatch = /font-family\s*:\s*([^;]+)/i.exec(block);
+    if (fontMatch) {
+      const firstFont = fontMatch[1].split(',')[0]?.replace(/["']/g, '').trim();
+      if (firstFont && !/^(?:system-ui|sans-serif|serif|monospace|inherit|initial|-apple-system|var\()/i.test(firstFont)) {
+        signals.fonts.push(firstFont);
+      }
+    }
+  }
+
+  // Collect all hex colors for frequency fallback
+  const hexRe = /#([0-9a-fA-F]{6})\b/g;
+  while ((m = hexRe.exec(cssText)) !== null) {
+    signals.allColors.push(`#${m[1].toLowerCase()}`);
+  }
+
+  return signals;
+}
+
+function extractGoogleFontsFromHtml(html: string): string[] {
+  const fonts: string[] = [];
+  const gfRe = /fonts\.googleapis\.com\/css2?\?[^"'>\s]+/gi;
+  let m: RegExpExecArray | null;
+  while ((m = gfRe.exec(html)) !== null) {
+    const urlStr = decodeHtmlEntities(m[0]);
+    const familyRe = /family=([^&:]+)/gi;
+    let fm: RegExpExecArray | null;
+    while ((fm = familyRe.exec(urlStr)) !== null) {
+      const name = decodeURIComponent(fm[1]).replace(/\+/g, ' ').trim();
+      if (name) fonts.push(name);
+    }
+  }
+  return fonts;
+}
+
+function extractStylesheetUrls(html: string, baseUrl: string): string[] {
+  const origin = new URL(baseUrl).origin;
+  const urls: string[] = [];
+  const seen = new Set<string>();
+  const linkTags = html.match(/<link\b[^>]*>/gi) ?? [];
+
+  for (const tag of linkTags) {
+    const rel = (getAttr(tag, 'rel') ?? '').toLowerCase();
+    if (!rel.split(/\s+/).includes('stylesheet')) continue;
+    const href = resolveUrl(getAttr(tag, 'href'), baseUrl);
+    if (!href || seen.has(href) || isBlockedUrl(href)) continue;
+
+    try {
+      const parsed = new URL(href);
+      if (parsed.origin === origin || parsed.hostname === 'fonts.googleapis.com') {
+        seen.add(href);
+        urls.push(href);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return urls.slice(0, 8);
+}
+
+function extractInlineStyles(html: string): string {
+  const blocks: string[] = [];
+  const styleRe = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = styleRe.exec(html)) !== null) {
+    blocks.push(m[1]);
+  }
+  return blocks.join('\n');
+}
+
+// --- Bounded Fetch Helper ---
+
+async function fetchTextBounded(
+  url: string,
+  fetchFn: FetchFn,
+  timeoutMs: number,
+  maxBytes = MAX_BODY_BYTES,
+): Promise<string | null> {
+  if (isBlockedUrl(url)) return null;
+  try {
+    const res = await fetchFn(url, {
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: { 'User-Agent': 'MagnetizeSiteCrawler/1.0' },
+    });
+    if (!res.ok) return null;
+
+    if (!res.body) {
+      const text = await res.text();
+      return text.slice(0, maxBytes);
+    }
+
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      if (total + value.byteLength > maxBytes) {
+        chunks.push(value.subarray(0, maxBytes - total));
+        await reader.cancel();
+        break;
+      }
+      chunks.push(value);
+      total += value.byteLength;
+    }
+
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return new TextDecoder('utf-8', { fatal: false }).decode(merged);
+  } catch {
+    return null;
+  }
+}
+
+// --- Sitemap & URL Discovery ---
+
+function parseSitemapUrls(xml: string): { isIndex: boolean; locs: string[] } {
+  const isIndex = /<sitemapindex\b/i.test(xml);
+  const locs: string[] = [];
+  const locRe = /<loc>\s*([^<]+?)\s*<\/loc>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = locRe.exec(xml)) !== null) {
+    const loc = decodeHtmlEntities(m[1]).trim();
+    if (loc) locs.push(loc);
+  }
+  return { isIndex, locs };
+}
+
+async function discoverSitemapUrls(
+  origin: string,
+  fetchFn: FetchFn,
+  timeoutMs: number,
+): Promise<{ sitemapUrl: string | null; urls: string[] }> {
+  const candidateSitemaps: string[] = [];
+
+  const robots = await fetchTextBounded(`${origin}/robots.txt`, fetchFn, timeoutMs);
+  if (robots) {
+    const smRe = /^sitemap:\s*(\S+)/gim;
+    let m: RegExpExecArray | null;
+    while ((m = smRe.exec(robots)) !== null) {
+      const resolved = resolveUrl(m[1].trim(), origin);
+      if (resolved && !isBlockedUrl(resolved) && new URL(resolved).origin === origin) {
+        candidateSitemaps.push(resolved);
+      }
+    }
+  }
+
+  const defaultSitemap = `${origin}/sitemap.xml`;
+  if (!candidateSitemaps.includes(defaultSitemap)) {
+    candidateSitemaps.push(defaultSitemap);
+  }
+
+  let activeSitemapUrl: string | null = null;
+  const discovered = new Set<string>();
+
+  for (const smUrl of candidateSitemaps.slice(0, 3)) {
+    const xml = await fetchTextBounded(smUrl, fetchFn, timeoutMs);
+    if (!xml || !/<(?:urlset|sitemapindex)\b/i.test(xml)) continue;
+
+    if (!activeSitemapUrl) activeSitemapUrl = smUrl;
+    const { isIndex, locs } = parseSitemapUrls(xml);
+
+    if (isIndex) {
+      const childSitemaps = locs
+        .filter((u) => !isBlockedUrl(u) && new URL(u).origin === origin)
+        .slice(0, 5);
+      for (const child of childSitemaps) {
+        const childXml = await fetchTextBounded(child, fetchFn, timeoutMs);
+        if (!childXml) continue;
+        const childParsed = parseSitemapUrls(childXml);
+        for (const loc of childParsed.locs) {
+          if (!isBlockedUrl(loc) && new URL(loc).origin === origin) {
+            discovered.add(loc);
+          }
+        }
+      }
+    } else {
+      for (const loc of locs) {
+        if (!isBlockedUrl(loc) && new URL(loc).origin === origin) {
+          discovered.add(loc);
+        }
+      }
+    }
+
+    if (discovered.size > 0) break;
+  }
+
+  return { sitemapUrl: activeSitemapUrl, urls: [...discovered] };
+}
+
+function extractSameOriginLinks(html: string, baseUrl: string): string[] {
+  const origin = new URL(baseUrl).origin;
+  const links = new Set<string>();
+  const aRe = /<a\b[^>]*href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
+  let m: RegExpExecArray | null;
+
+  while ((m = aRe.exec(html)) !== null) {
+    const raw = m[1] ?? m[2] ?? m[3] ?? '';
+    const resolved = resolveUrl(raw, baseUrl);
+    if (!resolved || isBlockedUrl(resolved)) continue;
+    const parsed = new URL(resolved);
+    if (parsed.origin !== origin) continue;
+    parsed.hash = '';
+    if (SKIP_PATH_PATTERN.test(parsed.pathname)) continue;
+    links.add(parsed.toString());
+  }
+
+  return [...links];
+}
+
+export function rankUrls(urls: string[], homepageUrl: string): string[] {
+  const normalizedHome = new URL(homepageUrl);
+  normalizedHome.hash = '';
+  const homeStr = normalizedHome.toString();
+
+  const seen = new Set<string>();
+  const scored: Array<{ url: string; score: number }> = [];
+
+  for (const raw of urls) {
+    let parsed: URL;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      continue;
+    }
+    parsed.hash = '';
+    const clean = parsed.toString();
+    if (seen.has(clean)) continue;
+    if (SKIP_PATH_PATTERN.test(parsed.pathname)) continue;
+    seen.add(clean);
+
+    let score = 20;
+    if (clean === homeStr || parsed.pathname === '/' || parsed.pathname === '') {
+      score = 100;
+    } else if (LOW_VALUE_PATH_PATTERN.test(parsed.pathname)) {
+      score = 1;
+    } else {
+      for (const { pattern, score: weight } of KEY_PAGE_WEIGHTS) {
+        if (pattern.test(parsed.pathname)) {
+          score = Math.max(score, weight);
+          break;
+        }
+      }
+      // Prefer shallower paths slightly
+      const depth = parsed.pathname.split('/').filter(Boolean).length;
+      score = Math.max(2, score - Math.max(0, depth - 1) * 5);
+    }
+
+    scored.push({ url: clean, score });
+  }
+
+  return scored
+    .sort((a, b) => b.score - a.score || a.url.length - b.url.length)
+    .map((s) => s.url);
+}
+
+// --- Semantic Content & Image Extraction ---
+
+function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdLogo: string | null): SiteImage[] {
+  const images: SiteImage[] = [];
+  const seen = new Set<string>();
+
+  const addImage = (url: string | null, alt: string, role: 'brand-asset' | 'default-image'): void => {
+    if (!url || seen.has(url) || isBlockedUrl(url)) return;
+    seen.add(url);
+    images.push({
+      url,
+      alt: alt.trim(),
+      format: inferImageFormat(url),
+      role,
+    });
+  };
+
+  if (jsonLdLogo) {
+    addImage(jsonLdLogo, 'Brand logo', 'brand-asset');
+  }
+
+  // Icons & apple-touch-icon
+  const linkTags = html.match(/<link\b[^>]*>/gi) ?? [];
+  for (const tag of linkTags) {
+    const rel = (getAttr(tag, 'rel') ?? '').toLowerCase();
+    if (rel.includes('icon') || rel.includes('apple-touch-icon')) {
+      const href = resolveUrl(getAttr(tag, 'href'), baseUrl);
+      addImage(href, 'Site icon', 'brand-asset');
+    }
+  }
+
+  // Header logos
+  const headerMatch = /<header\b[^>]*>([\s\S]*?)<\/header>/i.exec(html);
+  if (headerMatch) {
+    const headerImgs = headerMatch[1].match(/<img\b[^>]*>/gi) ?? [];
+    for (const img of headerImgs) {
+      const src = resolveUrl(getAttr(img, 'src'), baseUrl);
+      const alt = getAttr(img, 'alt') ?? 'Header logo';
+      addImage(src, alt, 'brand-asset');
+    }
+  }
+
+  // OpenGraph image
+  if (og.image) {
+    addImage(og.image, og.title ?? 'OpenGraph image', 'default-image');
+  }
+
+  // Content images in <main>/<article> or full document
+  const cleanHtml = stripBoilerplate(html);
+  const imgTags = cleanHtml.match(/<img\b[^>]*>/gi) ?? [];
+  for (const img of imgTags) {
+    const src = resolveUrl(getAttr(img, 'src'), baseUrl);
+    if (!src) continue;
+    const alt = getAttr(img, 'alt') ?? '';
+    const cls = (getAttr(img, 'class') ?? '').toLowerCase();
+    const id = (getAttr(img, 'id') ?? '').toLowerCase();
+    const isBrand = /logo|brand|wordmark/i.test(`${alt} ${cls} ${id} ${src}`);
+    addImage(src, alt, isBrand ? 'brand-asset' : 'default-image');
+  }
+
+  return images;
+}
+
+type PageContent = {
+  copySamples: string[];
+  offerings: string[];
+  ctas: string[];
+  audiences: string[];
+};
+
+const CTA_PATTERN =
+  /^(?:get started|start(?: free| now| building| trial)?|book(?: a)? demo|request(?: a)? demo|try(?: it| for)? free|sign up|contact(?: sales| us)?|schedule(?: a)? (?:call|demo)|learn more|explore|see pricing|watch demo|download|join)/i;
+
+const AUDIENCE_PATTERN =
+  /(?:built for|designed for|made for|trusted by|for)\s+([a-z0-9,&\-\s]{4,60}?)(?:[.!?;,\n]|$)/gi;
+
+function extractPageContent(html: string, pageUrl: string): PageContent {
+  const copySamples: string[] = [];
+  const offerings: string[] = [];
+  const ctas: string[] = [];
+  const audiences: string[] = [];
+
+  const clean = stripBoilerplate(html);
+  const mainBlocks = [
+    ...(clean.match(/<main\b[^>]*>[\s\S]*?<\/main>/gi) ?? []),
+    ...(clean.match(/<article\b[^>]*>[\s\S]*?<\/article>/gi) ?? []),
+  ];
+  const contentScope = mainBlocks.length > 0 ? mainBlocks.join('\n') : clean;
+
+  // Headings h1-h3
+  const headingRe = /<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
+  let m: RegExpExecArray | null;
+  const pathname = new URL(pageUrl).pathname.toLowerCase();
+  const isOfferingPage = /^\/(?:$|product|solutions|features|platform|pricing)/i.test(pathname);
+
+  while ((m = headingRe.exec(contentScope)) !== null) {
+    const level = Number(m[1]);
+    const text = stripTags(m[2]);
+    if (text.length < 4 || text.length > 180) continue;
+    if (text.length >= 12) copySamples.push(text);
+    if (isOfferingPage && (level === 2 || level === 3) && text.length <= 80) {
+      offerings.push(text);
+    }
+  }
+
+  // Paragraphs in main/article
+  const pRe = /<p\b[^>]*>([\s\S]*?)<\/p>/gi;
+  while ((m = pRe.exec(contentScope)) !== null) {
+    const text = stripTags(m[1]);
+    if (text.length >= 25 && text.length <= 360) {
+      copySamples.push(text);
+    }
+  }
+
+  // CTAs from <header> and contentScope
+  const headerHtml = (clean.match(/<header\b[^>]*>[\s\S]*?<\/header>/gi) ?? []).join('\n');
+  const ctaScope = `${headerHtml}\n${contentScope}`;
+  const btnRe = /<(?:a|button)\b[^>]*>([\s\S]*?)<\/(?:a|button)>/gi;
+  while ((m = btnRe.exec(ctaScope)) !== null) {
+    const text = stripTags(m[1]);
+    if (text.length >= 3 && text.length <= 40 && CTA_PATTERN.test(text)) {
+      ctas.push(text);
+    }
+  }
+
+  // Audiences
+  const plainText = stripTags(contentScope);
+  let am: RegExpExecArray | null;
+  while ((am = AUDIENCE_PATTERN.exec(plainText)) !== null) {
+    const segment = am[1].trim();
+    if (segment.length >= 4 && segment.length <= 60) {
+      audiences.push(segment);
+    }
+  }
+
+  return { copySamples, offerings, ctas, audiences };
+}
+
+function dedupeCap(items: string[], cap: number): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of items) {
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(trimmed);
+    if (out.length >= cap) break;
+  }
+  return out;
+}
+
+// --- Parallel Pool Helper ---
+
+async function runWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let nextIndex = 0;
+
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (nextIndex < items.length) {
+      const current = nextIndex++;
+      results[current] = await worker(items[current]);
+    }
+  });
+
+  await Promise.all(runners);
+  return results;
+}
+
+// --- Main Entrypoint ---
+
+export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Promise<SiteCrawlResult> {
+  if (isBlockedUrl(url)) {
+    throw new Error(`Blocked or invalid URL: ${url}`);
+  }
+
+  const parsedHome = new URL(url);
+  parsedHome.hash = '';
+  const homeUrl = parsedHome.toString();
+  const origin = parsedHome.origin;
+
+  const envMax = Number(process.env.MAGNETIZE_CRAWL_MAX_PAGES || 10);
+  const maxPages = Math.max(1, options.maxPages ?? (Number.isFinite(envMax) && envMax > 0 ? envMax : 10));
+  const timeoutMs = options.timeoutMs ?? 10_000;
+  const fetchFn: FetchFn = options.fetchFn ?? globalThis.fetch;
+
+  const homeHtml = await fetchTextBounded(homeUrl, fetchFn, timeoutMs);
+  if (homeHtml === null) {
+    throw new Error(`Failed to fetch homepage: ${homeUrl}`);
+  }
+
+  // Extract metadata from homepage
+  const titleMatch = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(homeHtml);
+  const title = titleMatch ? stripTags(titleMatch[1]) : null;
+  const opengraph = extractOpenGraph(homeHtml, homeUrl);
+  const jsonLd = extractJsonLd(homeHtml, homeUrl);
+  const brandName = extractBrandName(opengraph.siteName, jsonLd.orgName, title, parsedHome.hostname);
+
+  // Fetch linked stylesheets + inline styles
+  const stylesheetUrls = extractStylesheetUrls(homeHtml, homeUrl);
+  const cssBodies = await runWithConcurrency(stylesheetUrls, CRAWL_CONCURRENCY, (cssUrl) =>
+    fetchTextBounded(cssUrl, fetchFn, timeoutMs),
+  );
+  const combinedCss = [extractInlineStyles(homeHtml), ...cssBodies.filter((c): c is string => c !== null)].join('\n');
+  const cssSignals = extractCssSignals(combinedCss);
+
+  // Meta theme-color
+  const themeColorTag = /<meta\b[^>]*name\s*=\s*["']theme-color["'][^>]*>/i.exec(homeHtml)?.[0] ?? null;
+  const themeColor = themeColorTag ? normalizeColor(getAttr(themeColorTag, 'content') ?? '') : null;
+
+  // Color frequency fallback
+  const colorCounts = new Map<string, number>();
+  for (const c of cssSignals.allColors) {
+    if (isBlackOrWhite(c)) continue;
+    colorCounts.set(c, (colorCounts.get(c) ?? 0) + 1);
+  }
+  const frequentColors = [...colorCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([hex]) => hex);
+
+  const background = cssSignals.background ?? DEFAULT_BG;
+  const primary = applyContrastGuard(
+    cssSignals.primaryCandidates[0] ?? themeColor ?? null,
+    background,
+    [...cssSignals.primaryCandidates.slice(1), ...cssSignals.accentCandidates, ...frequentColors],
+  );
+  const accent = applyContrastGuard(
+    cssSignals.accentCandidates[0] ?? null,
+    background,
+    [...frequentColors.filter((c) => c !== primary), DEFAULT_ACCENT],
+  );
+  const text =
+    cssSignals.text && cssSignals.text !== background
+      ? cssSignals.text
+      : relativeLuminance(background) < 0.35
+        ? DEFAULT_DARK_TEXT
+        : DEFAULT_TEXT;
+
+  const googleFonts = extractGoogleFontsFromHtml(homeHtml);
+  const sansFont = googleFonts[0] ?? cssSignals.fonts[0] ?? DEFAULT_FONT;
+
+  // Sitemap-first discovery
+  const { sitemapUrl, urls: sitemapUrls } = await discoverSitemapUrls(origin, fetchFn, timeoutMs);
+  const candidatePool =
+    sitemapUrls.length > 0 ? [homeUrl, ...sitemapUrls] : [homeUrl, ...extractSameOriginLinks(homeHtml, homeUrl)];
+  const ranked = rankUrls(candidatePool, homeUrl);
+  const targetUrls = ranked.slice(0, maxPages);
+  const subPageUrls = targetUrls.filter((u) => u !== homeUrl);
+
+  // Crawl sub-pages in parallel (concurrency 4)
+  const subPageResults = await runWithConcurrency(subPageUrls, CRAWL_CONCURRENCY, async (pageUrl) => {
+    const html = await fetchTextBounded(pageUrl, fetchFn, timeoutMs);
+    return { url: pageUrl, html };
+  });
+
+  const crawledPages: Array<{ url: string; html: string }> = [{ url: homeUrl, html: homeHtml }];
+  for (const res of subPageResults) {
+    if (res.html !== null) {
+      crawledPages.push({ url: res.url, html: res.html });
+    }
+  }
+
+  // Aggregate semantic content & images across crawled pages
+  const allCopy: string[] = [];
+  const allOfferings: string[] = [...jsonLd.productNames];
+  const allCtas: string[] = [];
+  const allAudiences: string[] = [];
+  const allImages: SiteImage[] = [];
+  const seenImgUrls = new Set<string>();
+
+  for (const page of crawledPages) {
+    const pageContent = extractPageContent(page.html, page.url);
+    allCopy.push(...pageContent.copySamples);
+    allOfferings.push(...pageContent.offerings);
+    allCtas.push(...pageContent.ctas);
+    allAudiences.push(...pageContent.audiences);
+
+    const pageOg = page.url === homeUrl ? opengraph : extractOpenGraph(page.html, page.url);
+    const pageImgs = extractImages(page.html, page.url, pageOg, page.url === homeUrl ? jsonLd.orgLogo : null);
+    for (const img of pageImgs) {
+      if (!seenImgUrls.has(img.url)) {
+        seenImgUrls.add(img.url);
+        allImages.push(img);
+      }
+    }
+  }
+
+  const brandAsset = allImages.find((img) => img.role === 'brand-asset');
+  const logoUrl = brandAsset?.url ?? opengraph.image ?? null;
+
+  return {
+    url: homeUrl,
+    brandName,
+    pagesCrawled: crawledPages.length,
+    sitemapUrl,
+    sitemapTotalUrls: sitemapUrls.length,
+    tokens: {
+      primary,
+      accent,
+      background,
+      text,
+      sansFont,
+      logoUrl,
+    },
+    opengraph,
+    images: allImages.slice(0, 12),
+    business: {
+      offerings: dedupeCap(allOfferings, 12),
+      ctas: dedupeCap(allCtas, 10),
+      audiences: dedupeCap(allAudiences, 10),
+      keyPages: crawledPages.map((p) => p.url),
+    },
+    copySamples: dedupeCap(allCopy, 15),
+  };
+}

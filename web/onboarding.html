@@ -110,6 +110,20 @@
               <textarea id="banned-words" class="textarea min-h-40 text-sm" placeholder="game-changer&#10;revolutionize&#10;synergy"></textarea>
             </div>
           </div>
+
+          <div class="rounded-lg border bg-muted/30 p-4 space-y-3">
+            <h3 class="text-sm font-semibold">Inferred Business Context</h3>
+            <div class="space-y-1.5">
+              <label for="inferred-audiences" class="label">Target Audiences / ICPs (comma-separated)</label>
+              <input id="inferred-audiences" type="text" class="input" placeholder="e.g. Clinical Ops Leaders, Founders, Growth Teams" />
+            </div>
+            <div class="space-y-1.5">
+              <span class="label">Inferred CTAs &amp; Offerings</span>
+              <div id="inferred-meta" class="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
+                <span>None detected yet.</span>
+              </div>
+            </div>
+          </div>
         </section>
       </div>
 
@@ -237,9 +251,11 @@
 
     function applyVoiceDraft(voice) {
       $('voice-md').value = voice.voiceMarkdown;
-      const plainWords = voice.bannedRules.patterns.map((p) => p.pattern.replace(/\\b/g, '').replace(/\([^)]*\)/g, '').replace(/[- ]?\?/g, ' '));
+      const plainWords = voice.bannedRules.patterns.map((p) => p.label || p.pattern);
       $('banned-words').value = plainWords.join('\n');
     }
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     $('scan-btn').addEventListener('click', async () => {
       const url = $('site-url').value.trim();
@@ -257,10 +273,23 @@
         if (data.tokens.background) { $('bg-color').value = data.tokens.background; $('bg-swatch').value = data.tokens.background; }
         if (data.tokens.sansFont) $('sans-font').value = data.tokens.sansFont;
         applyVoiceDraft(data.voice);
+        const crawl = data.crawl || {};
+        if (Array.isArray(crawl.audiences) && crawl.audiences.length) {
+          $('inferred-audiences').value = crawl.audiences.join(', ');
+        }
+        const metaBadges = [
+          ...(Array.isArray(crawl.ctas) ? crawl.ctas.map((c) => `<span class="badge-secondary">CTA: ${esc(c)}</span>`) : []),
+          ...(Array.isArray(crawl.offerings) ? crawl.offerings.map((o) => `<span class="badge-outline">${esc(o)}</span>`) : []),
+        ];
+        $('inferred-meta').innerHTML = metaBadges.length ? metaBadges.join('') : '<span>None detected yet.</span>';
         // Progressively open only missing-item drawers
         if (data.missing?.includes('copy-samples')) $('gap-samples').open = true;
         if (data.missing?.includes('logo')) $('gap-assets').open = true;
-        $('inferred-summary').textContent = `Scanned ${url} (${data.tokens.homepageCopy?.length || 0} copy snippets found). Confirm or edit below.`;
+        const pagesScanned = crawl.pagesScanned || crawl.pages?.length || 0;
+        const crawlMethod = crawl.source || crawl.method || 'sitemap';
+        $('inferred-summary').textContent = pagesScanned > 0
+          ? `Scanned ${pagesScanned} page${pagesScanned === 1 ? '' : 's'} via ${crawlMethod} — confirm or edit below.`
+          : `Scanned ${url} (${data.tokens.homepageCopy?.length || 0} copy snippets found). Confirm or edit below.`;
         goStep(2);
       } finally {
         $('scan-btn').disabled = false;
@@ -350,6 +379,7 @@
       const slug = toSlug(brandName);
       $('step2-status').textContent = 'Saving brand kit…';
       const bannedLines = $('banned-words').value.split('\n').map((s) => s.trim()).filter(Boolean);
+      const audiences = $('inferred-audiences').value.split(',').map((s) => s.trim()).filter(Boolean);
       const res = await fetch('/api/onboarding/save-kit', {
         method: 'POST',
         headers,
@@ -362,6 +392,7 @@
           sansFont: $('sans-font').value.trim() || undefined,
           voiceMarkdown: $('voice-md').value,
           bannedPatterns: bannedLines,
+          audiences,
           triagedFiles,
           templateInboxFiles,
         }),

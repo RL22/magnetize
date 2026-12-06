@@ -105,6 +105,11 @@
       if (!res.ok) return;
       const kit = await res.json();
       $('kit-badge').textContent = kit.brandName + (kit.isSample ? ' (sample)' : '');
+      if (Array.isArray(kit.audiences) && kit.audiences.length) {
+        $('audience-select').innerHTML = kit.audiences
+          .map((a) => `<option value="${esc(a)}">${esc(a)}</option>`)
+          .join('');
+      }
     }
 
     async function loadStories() {
