@@ -9,6 +9,7 @@ export type ExtractedBrandTokens = {
   text: string | null;
   sansFont: string | null;
   logoUrl: string | null;
+  homepageCopy: string[];
   method: 'playwright' | 'fetch';
 };
 
@@ -35,6 +36,10 @@ export function extractTokensFromHtml(url: string, html: string): ExtractedBrand
   const sansFont = fontMatch ? decodeURIComponent(fontMatch[1]).replace(/\+/g, ' ') : null;
   const ogImg = /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i.exec(html)?.[1] ?? null;
 
+  const descMatch = /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i.exec(html);
+  const h1Matches = [...html.matchAll(/<h1[^>]*>([^<]+)<\/h1>/gi)].map((m) => m[1].trim()).filter(Boolean);
+  const homepageCopy = [...h1Matches, ...(descMatch ? [descMatch[1].trim()] : [])].slice(0, 5);
+
   return {
     url,
     title: titleMatch ? titleMatch[1].trim() : null,
@@ -43,6 +48,7 @@ export function extractTokensFromHtml(url: string, html: string): ExtractedBrand
     text: '#111827',
     sansFont,
     logoUrl: ogImg ? new URL(ogImg, url).toString() : null,
+    homepageCopy,
     method: 'fetch',
   };
 }
@@ -68,6 +74,10 @@ export async function extractUrlTokens(url: string, timeoutMs = 12_000): Promise
         document.querySelector('link[rel~="icon"]')?.getAttribute('href') ??
         document.querySelector('meta[property="og:image"]')?.getAttribute('content') ??
         null;
+      const copyNodes = [...document.querySelectorAll('h1, h2, main p, header p')]
+        .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+        .filter((t) => t.length >= 20 && t.length <= 320)
+        .slice(0, 6);
       return {
         title: document.title || null,
         bg: bodyStyle.backgroundColor,
@@ -75,6 +85,7 @@ export async function extractUrlTokens(url: string, timeoutMs = 12_000): Promise
         font: h1Style.fontFamily || bodyStyle.fontFamily || null,
         accent: btnStyle?.backgroundColor || btnStyle?.color || null,
         icon,
+        copyNodes,
       };
     });
     const firstFont = data.font ? data.font.split(',')[0].replace(/["']/g, '').trim() : null;
@@ -86,6 +97,7 @@ export async function extractUrlTokens(url: string, timeoutMs = 12_000): Promise
       text: (data.text && rgbToHex(data.text)) || '#111827',
       sansFont: firstFont,
       logoUrl: data.icon ? new URL(data.icon, parsed).toString() : null,
+      homepageCopy: data.copyNodes || [],
       method: 'playwright',
     };
   } catch {

@@ -227,6 +227,19 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
   if (path === '/api/onboarding/extract-url') {
     return extractUrlTokens(need(body.url, 'website URL'));
   }
+  if (path === '/api/onboarding/scan-url') {
+    const url = need(body.url, 'website URL');
+    const guideNotes = typeof body.guideNotes === 'string' ? body.guideNotes : '';
+    const tokens = await extractUrlTokens(url);
+    const brandName = (tokens.title || new URL(url).hostname.replace(/^www\./, '').split('.')[0]).trim();
+    const voice = mineVoiceAndLexicon(brandName, tokens.homepageCopy, guideNotes);
+    const missing: string[] = [];
+    if (!tokens.primary) missing.push('primary-color');
+    if (!tokens.sansFont) missing.push('font');
+    if (!tokens.logoUrl) missing.push('logo');
+    if (tokens.homepageCopy.length < 2 && !guideNotes.trim()) missing.push('copy-samples');
+    return { brandName, tokens, voice, missing };
+  }
   if (path === '/api/onboarding/parse-guide') {
     const filename = need(body.filename, 'filename');
     const base64 = need(body.contentBase64, 'file content');
@@ -281,6 +294,15 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
           : join(dir, 'assets');
         mkdirSync(subDir, { recursive: true });
         writeFileSync(join(subDir, safeName), Buffer.from(f.contentBase64, 'base64'));
+      }
+    }
+    if (Array.isArray(body.templateInboxFiles)) {
+      const inboxDir = join(dir, 'templates', 'inbox');
+      mkdirSync(inboxDir, { recursive: true });
+      for (const t of body.templateInboxFiles) {
+        if (!t || typeof t.name !== 'string' || typeof t.contentBase64 !== 'string' || !t.contentBase64) continue;
+        const safeName = t.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        writeFileSync(join(inboxDir, safeName), Buffer.from(t.contentBase64, 'base64'));
       }
     }
     const problems = checkKit(dir);
