@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { initBrandKit } from '../src/onboarding';
-import { contrastRatio, evaluateKitCompleteness } from '../src/kit-completeness';
+import { contrastRatio, evaluateKitCompleteness, writeKitCheckMd } from '../src/kit-completeness';
 
 test('contrastRatio distinguishes AA-passing vs failing pairs', () => {
   expect(contrastRatio('#111827', '#ffffff')).toBeGreaterThan(10);
@@ -38,9 +38,11 @@ test('evaluateKitCompleteness blocks incomplete kit and passes when all 8 items 
       audiences: ['Clinical Ops Leaders'],
     }, null, 2));
 
-    const after = evaluateKitCompleteness(dir);
+    const after = writeKitCheckMd(dir);
     expect(after.score).toBe(8);
     expect(after.ready).toBe(true);
+    const checkMd = require('node:fs').readFileSync(join(dir, 'check.md'), 'utf8');
+    expect(checkMd.split('\n')[0]).toBe('pass');
   } finally {
     rmSync(kitsDir, { recursive: true, force: true });
   }
