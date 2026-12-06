@@ -784,13 +784,29 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
     }
   }
 
-  // 2. Decorative & hero background-image: url(...) in inline styles / HTML
+  // 2. Decorative & hero background-image: url(...) in inline styles / HTML + inline decorative <svg>
   for (const m of html.matchAll(/background(?:-image)?\s*:[^;{}]*url\(\s*['"]?([^'")\s]+)['"]?\s*\)/gi)) {
     const raw = m[1];
     if (!raw || raw.startsWith('data:')) continue;
     const resolved = resolveUrl(raw, baseUrl);
     if (resolved && /\.(png|jpe?g|webp|avif|svg)(\?|$)/i.test(resolved)) {
       addImage(resolved, 'Section background', 'decoration');
+    }
+  }
+  // Capture large decorative inline <svg> before stripBoilerplate deletes <svg>
+  for (const m of html.matchAll(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi)) {
+    const svg = m[0];
+    if (svg.length < 180 || svg.length > 40_000) continue;
+    const cls = (getAttr(svg, 'class') ?? '').toLowerCase();
+    const w = Number(getAttr(svg, 'width') ?? 0);
+    const h = Number(getAttr(svg, 'height') ?? 0);
+    if (/bg|wave|blob|pattern|decor|graphic|hero|mesh|shape/i.test(cls) || w >= 120 || h >= 120) {
+      const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+      if (!seen.has(dataUrl)) {
+        seen.add(dataUrl);
+        images.push({ url: dataUrl, alt: 'Decorative vector graphic', format: 'svg', role: 'decoration' });
+      }
+      break; // 1 inline decorative SVG per page is plenty
     }
   }
 
@@ -818,7 +834,9 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
     const id = (getAttr(img, 'id') ?? '').toLowerCase();
     const windowStart = Math.max(0, imgMatch.index - 220);
     const windowEnd = Math.min(cleanHtml.length, imgMatch.index + img.length + 220);
-    const surrounding = stripTags(cleanHtml.slice(windowStart, windowEnd)).slice(0, 140);
+    // Trim partial leading/trailing HTML tags before stripping so fragments never leak
+    const rawWindow = cleanHtml.slice(windowStart, windowEnd).replace(/^[^<]*>/, '').replace(/<[^>]*$/, '');
+    const surrounding = stripTags(rawWindow).slice(0, 140);
     const contextText = alt || surrounding;
     if (/logo|brand|wordmark/i.test(`${alt} ${cls} ${id}`)) {
       addImage(src, alt || 'Brand logo', 'brand-asset');
@@ -1052,20 +1070,8 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const targetUrls = ranked.slice(0, maxPages);
   const subPageUrls = targetUrls.filter((u) => u !== homeUrl);
 
-  // Crawl sub-pages in parallel (concurrency 4)
-  const subPageResults = await runWithConcurrency(subPageUrls, CRAWL_CONCURRENCY, async (pageUrl) => {
-    const html = await fetchTextBounded(pageUrl, fetchFn, timeoutMs);
-    return { url: pageUrl, html };
-  });
-
-  const crawledPages: Array<{ url: string; html: string }> = [{ url: homeUrl, html: homeHtml }];
-  for (const res of subPageResults) {
-    if (res.html !== null) {
-      crawledPages.push({ url: res.url, html: res.html });
-    }
-  }
-
-  // Aggregate semantic content & images across crawled pages
+  // Aggregate semantic content & images with true quota-driven early-stop loop
+  const crawledPages: Array<{ url: string; html: string }> = [];
   const allCopy: string[] = [];
   const allOfferings: string[] = [...jsonLd.productNames];
   const allCtas: string[] = [];
@@ -1073,29 +1079,94 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const allImages: SiteImage[] = [];
   const seenImgUrls = new Set<string>();
 
-  for (const page of crawledPages) {
-    const pageContent = extractPageContent(page.html, page.url);
+  const ingestPage = (pageUrl: string, html: string, isHome: boolean): void => {
+    crawledPages.push({ url: pageUrl, html });
+    const pageContent = extractPageContent(html, pageUrl);
     allCopy.push(...pageContent.copySamples);
     allOfferings.push(...pageContent.offerings);
     allCtas.push(...pageContent.ctas);
     allAudiences.push(...pageContent.audiences);
 
-    const pageOg = page.url === homeUrl ? opengraph : extractOpenGraph(page.html, page.url);
-    const pageImgs = extractImages(page.html, page.url, pageOg, page.url === homeUrl ? jsonLd.orgLogo : null);
+    const pageOg = isHome ? opengraph : extractOpenGraph(html, pageUrl);
+    const pageImgs = extractImages(html, pageUrl, pageOg, isHome ? jsonLd.orgLogo : null);
     for (const img of pageImgs) {
       if (!seenImgUrls.has(img.url)) {
         seenImgUrls.add(img.url);
         allImages.push(img);
       }
     }
+  };
+
+  // Extract external stylesheet background-image: url(...) resolved against each stylesheet URL
+  for (let i = 0; i < stylesheetUrls.length; i++) {
+    const css = cssBodies[i];
+    if (!css) continue;
+    const sheetUrl = stylesheetUrls[i];
+    for (const m of css.matchAll(/background(?:-image)?\s*:[^;{}]*url\(\s*['"]?([^'")\s]+)['"]?\s*\)/gi)) {
+      const raw = m[1];
+      if (!raw || raw.startsWith('data:')) continue;
+      const resolved = resolveUrl(raw, sheetUrl);
+      if (resolved && !seenImgUrls.has(resolved) && !isBlockedUrl(resolved) && /\.(png|jpe?g|webp|avif|svg)(\?|$)/i.test(resolved)) {
+        seenImgUrls.add(resolved);
+        allImages.push({ url: resolved, alt: 'Stylesheet background graphic', format: inferImageFormat(resolved), role: 'decoration' });
+      }
+    }
   }
 
-  const brandAsset = allImages.find((img) => img.role === 'brand-asset');
+  // 1. Ingest homepage first
+  ingestPage(homeUrl, homeHtml, true);
+
+  const quotasMet = (): boolean => {
+    const p = allImages.filter((i) => i.role === 'product').length;
+    const l = allImages.filter((i) => i.role === 'lifestyle').length;
+    const d = allImages.filter((i) => i.role === 'decoration').length;
+    return p >= 3 && l >= 3 && d >= 1 && dedupeCap(allCopy, 15).length >= 6;
+  };
+
+  // 2. Crawl sub-pages in bounded batches ONLY while quotas remain unmet
+  for (let offset = 0; offset < subPageUrls.length && !quotasMet(); offset += CRAWL_CONCURRENCY) {
+    const batch = subPageUrls.slice(offset, offset + CRAWL_CONCURRENCY);
+    const batchResults = await runWithConcurrency(batch, CRAWL_CONCURRENCY, async (pageUrl) => {
+      const html = await fetchTextBounded(pageUrl, fetchFn, timeoutMs);
+      return { url: pageUrl, html };
+    });
+    for (const res of batchResults) {
+      if (res.html !== null) ingestPage(res.url, res.html, false);
+    }
+  }
+
+  // 3. Balanced bucket selection (up to 12 returned images) so quotas match returned array
+  const selectedImages: SiteImage[] = [];
+  const selectedUrls = new Set<string>();
+  const pickRole = (role: SiteImage['role'], count: number): void => {
+    let taken = 0;
+    for (const img of allImages) {
+      if (taken >= count) break;
+      if (img.role === role && !selectedUrls.has(img.url)) {
+        selectedUrls.add(img.url);
+        selectedImages.push(img);
+        taken++;
+      }
+    }
+  };
+  pickRole('brand-asset', 1);
+  pickRole('product', 3);
+  pickRole('lifestyle', 3);
+  pickRole('decoration', 2);
+  for (const img of allImages) {
+    if (selectedImages.length >= 12) break;
+    if (!selectedUrls.has(img.url)) {
+      selectedUrls.add(img.url);
+      selectedImages.push(img);
+    }
+  }
+
+  const brandAsset = selectedImages.find((img) => img.role === 'brand-asset');
   const logoUrl = brandAsset?.url ?? opengraph.image ?? null;
 
-  const productCount = allImages.filter((i) => i.role === 'product').length;
-  const lifestyleCount = allImages.filter((i) => i.role === 'lifestyle').length;
-  const decorationCount = allImages.filter((i) => i.role === 'decoration').length;
+  const productCount = selectedImages.filter((i) => i.role === 'product').length;
+  const lifestyleCount = selectedImages.filter((i) => i.role === 'lifestyle').length;
+  const decorationCount = selectedImages.filter((i) => i.role === 'decoration').length;
   const mediaQuotas: MediaQuotas = {
     product: { count: productCount, min: 3 },
     lifestyle: { count: lifestyleCount, min: 3 },
@@ -1121,7 +1192,7 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
       logoUrl,
     },
     opengraph,
-    images: allImages.slice(0, 12),
+    images: selectedImages,
     mediaQuotas,
     business: {
       offerings: dedupeCap(allOfferings, 12),
