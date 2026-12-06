@@ -6,86 +6,106 @@
   <title>Magnetize — Brand Kit Onboarding</title>
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@0.3.2/dist/basecoat.cdn.min.css" />
+  <style>
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .dropzone { border: 2px dashed var(--border, #d1d5db); border-radius: 0.5rem; padding: 1.25rem; text-align: center; transition: border-color 150ms; }
+    .dropzone.dragover { border-color: var(--primary, #2563eb); background: rgba(37,99,235,0.04); }
+  </style>
 </head>
 <body class="bg-background text-foreground min-h-screen antialiased">
   <header class="border-b bg-card">
     <div class="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
       <div class="flex items-center gap-3">
         <span class="font-semibold tracking-tight text-lg">Magnetize</span>
-        <span class="badge-secondary">Phase 1 · Brand Kit Setup</span>
+        <span class="badge-secondary">Step 1 · Brand Setup</span>
       </div>
-      <a href="/review" class="btn-ghost btn-sm">Go to Review →</a>
+      <a href="/review" class="btn-outline btn-sm">Go to Review →</a>
     </div>
   </header>
 
   <main class="max-w-5xl mx-auto px-6 py-8 space-y-8">
-    <!-- Step 1: Brand Identity, URL & Gold-Standard Samples -->
+    <!-- Step 1: Brand Basics, URL, Guide & Samples -->
     <section class="card">
       <header>
-        <h2>1. Brand Identity, Website URL &amp; Copy Samples</h2>
-        <p>Drop your site URL and 3–5 gold-standard past posts or emails. Magnetize extracts visual tokens and drafts your voice playbook automatically.</p>
+        <h2>1. Your Brand, Website &amp; Best Examples</h2>
+        <p>Enter your brand name and website to pull colors and fonts automatically. Add your brand guide (optional) and 3–5 past posts or emails you love.</p>
       </header>
-      <section class="space-y-4">
+      <section class="space-y-5">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="space-y-1.5">
-            <label for="kit-slug" class="label">Kit Slug (folder name)</label>
-            <input id="kit-slug" class="input" placeholder="e.g. roger-health" />
+            <label for="brand-name" class="label">Brand Name</label>
+            <input id="brand-name" type="text" class="input" placeholder="e.g. Northstar Health" />
           </div>
           <div class="space-y-1.5">
-            <label for="brand-name" class="label">Brand Name</label>
-            <input id="brand-name" class="input" placeholder="e.g. Northstar Health" />
-          </div>
-        </div>
-
-        <div class="flex flex-col md:flex-row gap-3 items-end">
-          <div class="flex-1 space-y-1.5 w-full">
             <label for="site-url" class="label">Website URL</label>
-            <input id="site-url" class="input" type="url" placeholder="https://example.com" />
+            <div class="flex gap-2">
+              <input id="site-url" type="url" class="input flex-1" placeholder="https://example.com" />
+              <button id="extract-url-btn" type="button" class="btn-outline whitespace-nowrap">Pull Colors &amp; Font</button>
+            </div>
           </div>
-          <button id="extract-url-btn" type="button" class="btn-outline">Extract Visual Tokens</button>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div class="space-y-1.5">
             <label for="primary-color" class="label">Primary Color</label>
-            <input id="primary-color" class="input" value="#2563eb" />
+            <div class="flex items-center gap-2">
+              <input id="primary-swatch" type="color" value="#2563eb" class="h-9 w-11 rounded border cursor-pointer" />
+              <input id="primary-color" type="text" class="input flex-1 font-mono text-xs" value="#2563eb" />
+            </div>
           </div>
           <div class="space-y-1.5">
             <label for="bg-color" class="label">Background Color</label>
-            <input id="bg-color" class="input" value="#ffffff" />
+            <div class="flex items-center gap-2">
+              <input id="bg-swatch" type="color" value="#ffffff" class="h-9 w-11 rounded border cursor-pointer" />
+              <input id="bg-color" type="text" class="input flex-1 font-mono text-xs" value="#ffffff" />
+            </div>
           </div>
           <div class="space-y-1.5">
-            <label for="sans-font" class="label">Primary Sans Font</label>
-            <input id="sans-font" class="input" value="Plus Jakarta Sans" />
+            <label for="sans-font" class="label">Primary Font</label>
+            <input id="sans-font" type="text" class="input" value="Plus Jakarta Sans" />
           </div>
         </div>
 
         <div class="space-y-1.5">
-          <label for="copy-samples" class="label">3–5 Gold-Standard Copy Samples (separate with ---)</label>
-          <textarea id="copy-samples" class="textarea min-h-32" placeholder="Paste 3 to 5 of your best LinkedIn posts, emails, or landing blurbs separated by ---"></textarea>
+          <label for="guide-file" class="label">Brand Guide PDF or Text (optional)</label>
+          <div class="flex items-center gap-3">
+            <input id="guide-file" type="file" accept=".pdf,.md,.txt" class="input flex-1" />
+            <span id="guide-status" class="text-xs text-muted-foreground"></span>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="label">3–5 Gold-Standard Posts or Emails</label>
+            <button id="add-sample-btn" type="button" class="btn-outline btn-sm">+ Add Example</button>
+          </div>
+          <div id="samples-list" class="space-y-2">
+            <textarea class="textarea sample-item min-h-20" placeholder="Example 1: Paste a favorite LinkedIn post, email, or landing blurb…"></textarea>
+            <textarea class="textarea sample-item min-h-20" placeholder="Example 2: Paste another strong example of your brand voice…"></textarea>
+          </div>
         </div>
 
         <div class="flex items-center gap-3">
-          <button id="draft-voice-btn" type="button" class="btn">Auto-Draft Voice &amp; Banned Rules</button>
+          <button id="draft-voice-btn" type="button" class="btn">Draft Brand Voice &amp; Off-Limits Words</button>
           <span id="step1-status" class="text-sm text-muted-foreground"></span>
         </div>
       </section>
     </section>
 
-    <!-- Step 2: Plain-English Voice & Banned Words -->
+    <!-- Step 2: Plain-English Voice & Off-Limits Words -->
     <section class="card">
       <header>
-        <h2>2. Voice Playbook &amp; Banned Words</h2>
-        <p>Edit the plain-English summary before saving to <code>playbooks/voice.md</code> and <code>rules/banned.json</code>.</p>
+        <h2>2. Brand Voice &amp; Off-Limits Words</h2>
+        <p>Review and tweak your plain-English voice summary and any words or phrases your brand never uses.</p>
       </header>
       <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="space-y-1.5">
-          <label for="voice-md" class="label">Voice Playbook (Markdown)</label>
-          <textarea id="voice-md" class="textarea min-h-48 font-mono text-xs"></textarea>
+          <label for="voice-md" class="label">Voice &amp; Tone Summary</label>
+          <textarea id="voice-md" class="textarea min-h-48 text-sm" placeholder="Click 'Draft Brand Voice' above or write your tone guidelines here…"></textarea>
         </div>
         <div class="space-y-1.5">
-          <label for="banned-json" class="label">Banned Terms (one per line)</label>
-          <textarea id="banned-json" class="textarea min-h-48 font-mono text-xs" placeholder="game-changer&#10;synergy&#10;delve"></textarea>
+          <label for="banned-words" class="label">Off-Limits Words (one per line)</label>
+          <textarea id="banned-words" class="textarea min-h-48 text-sm" placeholder="game-changer&#10;revolutionize&#10;synergy&#10;delve&#10;seamless"></textarea>
         </div>
       </section>
     </section>
@@ -93,41 +113,45 @@
     <!-- Step 3: One-Screen Batch Asset Triage -->
     <section class="card">
       <header>
-        <h2>3. Batch Asset Triage</h2>
-        <p>Select logos, fonts, or default photos. Confirm or flip auto-classified roles in one click.</p>
+        <h2>3. Brand Assets (Logos, Fonts &amp; Photos)</h2>
+        <p>Drop a folder or select files. Confirm or flip each file's role in one click.</p>
       </header>
       <section class="space-y-4">
-        <input id="asset-files" type="file" multiple class="input" />
+        <div id="asset-dropzone" class="dropzone">
+          <p class="text-sm font-medium mb-2">Drag &amp; drop logos, fonts, or photos here</p>
+          <input id="asset-files" type="file" multiple class="input max-w-md mx-auto" />
+        </div>
         <div class="overflow-x-auto">
           <table class="table">
             <thead>
               <tr>
-                <th>Filename</th>
+                <th>File</th>
                 <th>Role</th>
-                <th>1-Line Description</th>
+                <th>Short Description (helps pick the right photo)</th>
               </tr>
             </thead>
             <tbody id="triage-body">
-              <tr><td colspan="3" class="text-muted-foreground text-sm">No files selected yet (sample kit defaults will be used).</td></tr>
+              <tr><td colspan="3" class="text-muted-foreground text-sm">No files added yet — starter defaults will be used until you upload your own.</td></tr>
             </tbody>
           </table>
         </div>
       </section>
     </section>
 
-    <!-- Step 4: Save, Kit Check & Approve -->
+    <!-- Step 4: Save & 5-Family Visual Smoke Proof -->
     <section class="card">
       <header>
-        <h2>4. Save Kit &amp; Visual Smoke Proof</h2>
-        <p>Saves to <code>brand-kit/&lt;slug&gt;/</code> on disk, runs deterministic <code>kit check</code>, and sends confirmation back to your active agent.</p>
+        <h2>4. Visual Brand Check &amp; Approval</h2>
+        <p>Save your brand kit to preview all 5 asset formats with your colors and font before approving.</p>
       </header>
       <section class="space-y-4">
         <div class="flex flex-wrap items-center gap-3">
-          <button id="save-kit-btn" type="button" class="btn">Save &amp; Run Kit Check</button>
+          <button id="save-kit-btn" type="button" class="btn">Save &amp; Preview All 5 Formats</button>
           <button id="approve-kit-btn" type="button" class="btn-outline" disabled>Approve Brand Kit &amp; Continue</button>
           <span id="save-status" class="text-sm text-muted-foreground"></span>
         </div>
         <div id="kit-problems" class="hidden alert-destructive"></div>
+        <div id="smoke-gallery" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2"></div>
       </section>
     </section>
   </main>
@@ -136,7 +160,45 @@
     const headers = { 'content-type': 'application/json', 'x-magnetize': 'page' };
     const $ = (id) => document.getElementById(id);
     let savedKit = null;
+    let guideText = '';
     let triagedFiles = [];
+
+    const toSlug = (name) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-brand';
+
+    const readBase64 = (file) => new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).split(',')[1] || '');
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
+
+    // Sync color swatches with text inputs
+    $('primary-swatch').addEventListener('input', (e) => { $('primary-color').value = e.target.value; });
+    $('primary-color').addEventListener('input', (e) => { if (/^#[0-9a-f]{6}$/i.test(e.target.value)) $('primary-swatch').value = e.target.value; });
+    $('bg-swatch').addEventListener('input', (e) => { $('bg-color').value = e.target.value; });
+    $('bg-color').addEventListener('input', (e) => { if (/^#[0-9a-f]{6}$/i.test(e.target.value)) $('bg-swatch').value = e.target.value; });
+
+    $('add-sample-btn').addEventListener('click', () => {
+      const count = document.querySelectorAll('.sample-item').length + 1;
+      const ta = document.createElement('textarea');
+      ta.className = 'textarea sample-item min-h-20';
+      ta.placeholder = `Example ${count}: Paste another strong post or email…`;
+      $('samples-list').appendChild(ta);
+    });
+
+    $('guide-file').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      $('guide-status').textContent = 'Reading brand guide…';
+      const contentBase64 = await readBase64(file);
+      const res = await fetch('/api/onboarding/parse-guide', {
+        method: 'POST', headers, body: JSON.stringify({ filename: file.name, contentBase64 }),
+      });
+      const data = await res.json();
+      if (!res.ok) { $('guide-status').textContent = data.error || 'Could not read guide'; return; }
+      guideText = data.text || '';
+      $('guide-status').textContent = `Loaded ${file.name} (${guideText.length} chars)`;
+    });
 
     function classifyFile(name) {
       const lower = name.toLowerCase();
@@ -146,9 +208,14 @@
       return 'skip';
     }
 
-    $('asset-files').addEventListener('change', (e) => {
-      const files = [...(e.target.files || [])];
-      triagedFiles = files.map((f) => ({ name: f.name, role: classifyFile(f.name), description: '' }));
+    async function handleFiles(fileList) {
+      const files = [...fileList];
+      triagedFiles = await Promise.all(files.map(async (f) => ({
+        name: f.name,
+        role: classifyFile(f.name),
+        description: '',
+        contentBase64: await readBase64(f),
+      })));
       const tbody = $('triage-body');
       if (!triagedFiles.length) return;
       tbody.innerHTML = triagedFiles.map((f, i) => `
@@ -156,13 +223,13 @@
           <td class="font-mono text-xs">${f.name}</td>
           <td>
             <select data-idx="${i}" class="select role-select">
-              <option value="brand-asset" ${f.role === 'brand-asset' ? 'selected' : ''}>brand-asset</option>
-              <option value="default-image" ${f.role === 'default-image' ? 'selected' : ''}>default-image</option>
-              <option value="font" ${f.role === 'font' ? 'selected' : ''}>font</option>
-              <option value="skip" ${f.role === 'skip' ? 'selected' : ''}>skip</option>
+              <option value="brand-asset" ${f.role === 'brand-asset' ? 'selected' : ''}>Logo / Brand Mark</option>
+              <option value="default-image" ${f.role === 'default-image' ? 'selected' : ''}>Default Photo / Graphic</option>
+              <option value="font" ${f.role === 'font' ? 'selected' : ''}>Brand Font</option>
+              <option value="skip" ${f.role === 'skip' ? 'selected' : ''}>Skip</option>
             </select>
           </td>
-          <td><input data-idx="${i}" class="input desc-input" placeholder="e.g. Clean product dashboard hero" /></td>
+          <td><input type="text" data-idx="${i}" class="input desc-input" placeholder="e.g. Product dashboard hero" /></td>
         </tr>
       `).join('');
       tbody.querySelectorAll('.role-select').forEach((el) => {
@@ -171,39 +238,49 @@
       tbody.querySelectorAll('.desc-input').forEach((el) => {
         el.addEventListener('input', () => { triagedFiles[Number(el.dataset.idx)].description = el.value; });
       });
-    });
+    }
+
+    $('asset-files').addEventListener('change', (e) => handleFiles(e.target.files || []));
+    const dz = $('asset-dropzone');
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('dragover'); handleFiles(e.dataTransfer.files || []); });
 
     $('extract-url-btn').addEventListener('click', async () => {
       const url = $('site-url').value.trim();
       if (!url) return;
-      $('step1-status').textContent = 'Extracting visual tokens…';
+      $('step1-status').textContent = 'Pulling colors & font…';
       const res = await fetch('/api/onboarding/extract-url', { method: 'POST', headers, body: JSON.stringify({ url }) });
       const data = await res.json();
-      if (!res.ok) { $('step1-status').textContent = data.error || 'Extraction failed'; return; }
-      if (data.primary) $('primary-color').value = data.primary;
-      if (data.background) $('bg-color').value = data.background;
+      if (!res.ok) { $('step1-status').textContent = data.error || 'Could not reach website'; return; }
+      if (data.primary) { $('primary-color').value = data.primary; $('primary-swatch').value = data.primary; }
+      if (data.background) { $('bg-color').value = data.background; $('bg-swatch').value = data.background; }
       if (data.sansFont) $('sans-font').value = data.sansFont;
       if (data.title && !$('brand-name').value) $('brand-name').value = data.title;
-      $('step1-status').textContent = `Extracted via ${data.method}.`;
+      $('step1-status').textContent = 'Brand colors & font loaded.';
     });
 
     $('draft-voice-btn').addEventListener('click', async () => {
       const brandName = $('brand-name').value.trim() || 'Brand';
-      const samples = $('copy-samples').value.split(/^---$/m).map((s) => s.trim()).filter(Boolean);
-      const res = await fetch('/api/onboarding/draft-voice', { method: 'POST', headers, body: JSON.stringify({ brandName, samples }) });
+      const samples = [...document.querySelectorAll('.sample-item')].map((el) => el.value.trim()).filter(Boolean);
+      const res = await fetch('/api/onboarding/draft-voice', {
+        method: 'POST', headers, body: JSON.stringify({ brandName, samples, guideNotes: guideText }),
+      });
       const data = await res.json();
       if (!res.ok) { $('step1-status').textContent = data.error || 'Draft failed'; return; }
       $('voice-md').value = data.voiceMarkdown;
-      $('banned-json').value = data.bannedRules.patterns.map((p) => p.pattern).join('\n');
-      $('step1-status').textContent = `Drafted from ${data.stats.sampleCount} sample(s).`;
+      // Display plain-English words instead of raw regex
+      const plainWords = data.bannedRules.patterns.map((p) => p.pattern.replace(/\\b/g, '').replace(/\([^)]*\)/g, '').replace(/[- ]?\?/g, ' '));
+      $('banned-words').value = plainWords.join('\n');
+      $('step1-status').textContent = `Drafted voice from ${data.stats.sampleCount} example(s).`;
     });
 
     $('save-kit-btn').addEventListener('click', async () => {
-      const slug = $('kit-slug').value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-');
       const brandName = $('brand-name').value.trim();
-      if (!slug || !brandName) { $('save-status').textContent = 'Enter kit slug and brand name first.'; return; }
-      $('save-status').textContent = 'Saving brand kit…';
-      const bannedLines = $('banned-json').value.split('\n').map((s) => s.trim()).filter(Boolean);
+      if (!brandName) { $('save-status').textContent = 'Enter your brand name first.'; return; }
+      const slug = toSlug(brandName);
+      $('save-status').textContent = 'Saving brand kit & rendering 5 previews…';
+      const bannedLines = $('banned-words').value.split('\n').map((s) => s.trim()).filter(Boolean);
       const res = await fetch('/api/onboarding/save-kit', {
         method: 'POST',
         headers,
@@ -216,24 +293,36 @@
           sansFont: $('sans-font').value.trim() || undefined,
           voiceMarkdown: $('voice-md').value,
           bannedPatterns: bannedLines,
+          triagedFiles,
         }),
       });
       const data = await res.json();
       if (!res.ok) { $('save-status').textContent = data.error || 'Save failed'; return; }
       savedKit = data;
+
       if (data.problems && data.problems.length) {
         $('kit-problems').classList.remove('hidden');
-        $('kit-problems').textContent = 'Kit check findings: ' + data.problems.join(' · ');
+        $('kit-problems').textContent = 'Items to fix: ' + data.problems.join(' · ');
       } else {
         $('kit-problems').classList.add('hidden');
       }
+
+      // Render 5-family visual smoke proof in isolated iframes
+      const gallery = $('smoke-gallery');
+      gallery.classList.remove('hidden');
+      gallery.innerHTML = (data.families || ['og-card', 'post-card', 'carousel', 'banner', 'text']).map((fam) => `
+        <div class="border rounded-lg overflow-hidden bg-card">
+          <iframe src="/api/onboarding/smoke-preview/${encodeURIComponent(data.slug)}/${fam}" title="${fam} preview" class="w-full h-44 border-0"></iframe>
+        </div>
+      `).join('');
+
       $('approve-kit-btn').disabled = false;
-      $('save-status').textContent = `Saved to ${data.kitDir}`;
+      $('save-status').textContent = `Saved "${brandName}" — inspect the 5 previews below, then approve.`;
     });
 
     $('approve-kit-btn').addEventListener('click', async () => {
       if (!savedKit) return;
-      const samples = $('copy-samples').value.split(/^---$/m).map((s) => s.trim()).filter(Boolean);
+      const samples = [...document.querySelectorAll('.sample-item')].map((el) => el.value.trim()).filter(Boolean);
       const res = await fetch('/api/bridge/submit', {
         method: 'POST',
         headers,
@@ -245,7 +334,7 @@
           sampleCount: samples.length,
         }),
       });
-      if (res.ok) $('save-status').textContent = 'Brand kit approved! Sent back to your agent — you can close this tab or open /review.';
+      if (res.ok) $('save-status').textContent = 'Brand kit approved! Sent back to your assistant — ready for Phase 2.';
     });
   </script>
 </body>
