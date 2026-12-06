@@ -16,8 +16,8 @@
       width: 1200px;
       height: 630px;
       overflow: hidden;
-      background: #10131f;
-      font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--c-bg, #10131f);
+      font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif);
       -webkit-font-smoothing: antialiased;
     }
 
@@ -38,48 +38,48 @@
     }
 
     .surface-alabaster {
-      --s-bg: #f5f6f7;
-      --s-ink: #1c2733;
-      --s-body: #444444;
-      --s-muted: #444444;
-      --s-accent: #2c2ca8;
-      --s-eyebrow: #1c2733;
-      --s-panel-bg: #ffffff;
-      --s-panel-border: #a9b8c2;
-      --s-hairline: #a9b8c2;
-      --s-badge-bg: #ffffff;
-      --s-badge-fg: #1c2733;
-      --s-badge-border: #a9b8c2;
+      --s-bg: var(--c-bg, #f5f6f7);
+      --s-ink: var(--c-ink, #1c2733);
+      --s-body: var(--c-muted, #444444);
+      --s-muted: var(--c-muted, #444444);
+      --s-accent: var(--c-accent, #2c2ca8);
+      --s-eyebrow: var(--c-ink, #1c2733);
+      --s-panel-bg: var(--c-surface, #ffffff);
+      --s-panel-border: var(--c-muted, #a9b8c2);
+      --s-hairline: var(--c-muted, #a9b8c2);
+      --s-badge-bg: var(--c-surface, #ffffff);
+      --s-badge-fg: var(--c-ink, #1c2733);
+      --s-badge-border: var(--c-muted, #a9b8c2);
     }
 
     .surface-cream {
-      --s-bg: #e8eaed;
-      --s-ink: #1c2733;
-      --s-body: #1c2733;
-      --s-muted: #1c2733;
-      --s-accent: #2c2ca8;
-      --s-eyebrow: #1c2733;
-      --s-panel-bg: #ffffff;
-      --s-panel-border: #a9b8c2;
-      --s-hairline: #a9b8c2;
-      --s-badge-bg: #ffffff;
-      --s-badge-fg: #1c2733;
-      --s-badge-border: #a9b8c2;
+      --s-bg: var(--c-bg, #e8eaed);
+      --s-ink: var(--c-ink, #1c2733);
+      --s-body: var(--c-ink, #1c2733);
+      --s-muted: var(--c-muted, #1c2733);
+      --s-accent: var(--c-accent, #2c2ca8);
+      --s-eyebrow: var(--c-ink, #1c2733);
+      --s-panel-bg: var(--c-surface, #ffffff);
+      --s-panel-border: var(--c-muted, #a9b8c2);
+      --s-hairline: var(--c-muted, #a9b8c2);
+      --s-badge-bg: var(--c-surface, #ffffff);
+      --s-badge-fg: var(--c-ink, #1c2733);
+      --s-badge-border: var(--c-muted, #a9b8c2);
     }
 
     .surface-white {
-      --s-bg: #ffffff;
-      --s-ink: #1c2733;
-      --s-body: #444444;
-      --s-muted: #444444;
-      --s-accent: #2c2ca8;
-      --s-eyebrow: #1c2733;
-      --s-panel-bg: #f5f6f7;
-      --s-panel-border: #a9b8c2;
-      --s-hairline: #a9b8c2;
-      --s-badge-bg: #f5f6f7;
-      --s-badge-fg: #1c2733;
-      --s-badge-border: #a9b8c2;
+      --s-bg: var(--c-bg, #ffffff);
+      --s-ink: var(--c-ink, #1c2733);
+      --s-body: var(--c-muted, #444444);
+      --s-muted: var(--c-muted, #444444);
+      --s-accent: var(--c-accent, #2c2ca8);
+      --s-eyebrow: var(--c-ink, #1c2733);
+      --s-panel-bg: var(--c-bg, #f5f6f7);
+      --s-panel-border: var(--c-muted, #a9b8c2);
+      --s-hairline: var(--c-muted, #a9b8c2);
+      --s-badge-bg: var(--c-bg, #f5f6f7);
+      --s-badge-fg: var(--c-ink, #1c2733);
+      --s-badge-border: var(--c-muted, #a9b8c2);
     }
 
     .card {
@@ -91,7 +91,8 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      background: var(--s-bg);
+      background-color: var(--s-bg);
+      background-image: var(--c-mesh, none);
       color: var(--s-ink);
     }
 
