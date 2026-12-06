@@ -33,7 +33,7 @@ export type SiteImage = {
   url: string;
   alt: string;
   format: string;
-  role: 'brand-asset' | 'default-image';
+  role: 'brand-asset' | 'default-image' | 'product' | 'lifestyle' | 'decoration';
 };
 
 export type SiteBusinessContext = {
@@ -715,62 +715,103 @@ export function rankUrls(urls: string[], homepageUrl: string): string[] {
 
 // --- Semantic Content & Image Extraction ---
 
+function pickBestSrcset(srcset: string | null, baseUrl: string): string | null {
+  if (!srcset) return null;
+  const parts = srcset
+    .split(',')
+    .map((p) => p.trim().split(/\s+/)[0])
+    .filter(Boolean);
+  const last = parts.at(-1) ?? null;
+  return resolveUrl(last, baseUrl);
+}
+
+function classifyMediaRole(url: string, alt: string, cls: string): 'product' | 'lifestyle' | 'decoration' {
+  const hay = `${url} ${alt} ${cls}`.toLowerCase();
+  if (/bg|background|pattern|wave|mesh|gradient|blur|blob|shape|grid|decor|texture|abstract/i.test(hay)) {
+    return 'decoration';
+  }
+  if (/product|dashboard|app|screen|ui|card|interface|workflow|chart|analytics|mobile|desktop|device|demo/i.test(hay)) {
+    return 'product';
+  }
+  return 'lifestyle';
+}
+
 function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdLogo: string | null): SiteImage[] {
   const images: SiteImage[] = [];
   const seen = new Set<string>();
+  let logoCount = 0;
 
-  const addImage = (url: string | null, alt: string, role: 'brand-asset' | 'default-image'): void => {
+  const addImage = (url: string | null, alt: string, role: SiteImage['role']): void => {
     if (!url || seen.has(url) || isBlockedUrl(url)) return;
+    if (/favicon|apple-touch-icon|manifest-icon|mstile|16x16|32x32/i.test(url)) return;
+    if (role === 'brand-asset') {
+      if (logoCount >= 1) return; // keep at most 1 brand logo, zero duplicate icons
+      logoCount++;
+    }
     seen.add(url);
     images.push({
       url,
-      alt: alt.trim(),
+      alt: alt.trim() || role,
       format: inferImageFormat(url),
       role,
     });
   };
 
+  // 1. Single primary brand logo (JSON-LD or first header <img>)
   if (jsonLdLogo) {
     addImage(jsonLdLogo, 'Brand logo', 'brand-asset');
   }
-
-  // Icons & apple-touch-icon
-  const linkTags = html.match(/<link\b[^>]*>/gi) ?? [];
-  for (const tag of linkTags) {
-    const rel = (getAttr(tag, 'rel') ?? '').toLowerCase();
-    if (rel.includes('icon') || rel.includes('apple-touch-icon')) {
-      const href = resolveUrl(getAttr(tag, 'href'), baseUrl);
-      addImage(href, 'Site icon', 'brand-asset');
+  if (logoCount === 0) {
+    const headerMatch = /<header\b[^>]*>([\s\S]*?)<\/header>/i.exec(html);
+    if (headerMatch) {
+      const headerImgs = headerMatch[1].match(/<img\b[^>]*>/gi) ?? [];
+      for (const img of headerImgs) {
+        const src = resolveUrl(getAttr(img, 'src') ?? pickBestSrcset(getAttr(img, 'srcset'), baseUrl), baseUrl);
+        if (src) {
+          addImage(src, getAttr(img, 'alt') ?? 'Brand logo', 'brand-asset');
+          break;
+        }
+      }
     }
   }
 
-  // Header logos
-  const headerMatch = /<header\b[^>]*>([\s\S]*?)<\/header>/i.exec(html);
-  if (headerMatch) {
-    const headerImgs = headerMatch[1].match(/<img\b[^>]*>/gi) ?? [];
-    for (const img of headerImgs) {
-      const src = resolveUrl(getAttr(img, 'src'), baseUrl);
-      const alt = getAttr(img, 'alt') ?? 'Header logo';
-      addImage(src, alt, 'brand-asset');
+  // 2. Decorative & hero background-image: url(...) in inline styles / HTML
+  for (const m of html.matchAll(/background(?:-image)?\s*:[^;{}]*url\(\s*['"]?([^'")\s]+)['"]?\s*\)/gi)) {
+    const raw = m[1];
+    if (!raw || raw.startsWith('data:')) continue;
+    const resolved = resolveUrl(raw, baseUrl);
+    if (resolved && /\.(png|jpe?g|webp|avif|svg)(\?|$)/i.test(resolved)) {
+      addImage(resolved, 'Section background', 'decoration');
     }
   }
 
-  // OpenGraph image
-  if (og.image) {
-    addImage(og.image, og.title ?? 'OpenGraph image', 'default-image');
-  }
-
-  // Content images in <main>/<article> or full document
+  // 3. <picture><source srcset="..."> high-res product/lifestyle photography
   const cleanHtml = stripBoilerplate(html);
+  for (const m of cleanHtml.matchAll(/<source\b[^>]*>/gi)) {
+    const src = pickBestSrcset(getAttr(m[0], 'srcset'), baseUrl);
+    if (src) addImage(src, 'Hero visual', classifyMediaRole(src, '', ''));
+  }
+
+  // 4. Content <img> tags (src, data-src, srcset)
   const imgTags = cleanHtml.match(/<img\b[^>]*>/gi) ?? [];
   for (const img of imgTags) {
-    const src = resolveUrl(getAttr(img, 'src'), baseUrl);
+    const src =
+      pickBestSrcset(getAttr(img, 'srcset'), baseUrl) ??
+      resolveUrl(getAttr(img, 'src') ?? getAttr(img, 'data-src'), baseUrl);
     if (!src) continue;
     const alt = getAttr(img, 'alt') ?? '';
     const cls = (getAttr(img, 'class') ?? '').toLowerCase();
     const id = (getAttr(img, 'id') ?? '').toLowerCase();
-    const isBrand = /logo|brand|wordmark/i.test(`${alt} ${cls} ${id} ${src}`);
-    addImage(src, alt, isBrand ? 'brand-asset' : 'default-image');
+    if (/logo|brand|wordmark/i.test(`${alt} ${cls} ${id}`)) {
+      addImage(src, alt || 'Brand logo', 'brand-asset');
+    } else {
+      addImage(src, alt, classifyMediaRole(src, alt, cls));
+    }
+  }
+
+  // 5. OpenGraph image fallback if we still have room
+  if (og.image) {
+    addImage(og.image, og.title ?? 'Social preview', 'product');
   }
 
   return images;
@@ -966,10 +1007,12 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const secondary =
     frequentColors.find((c) => c !== primary && c !== accent && c !== background) ??
     '#1e293b';
-  const palette = dedupeCap([primary, secondary, accent, background, ...frequentColors], 6);
-  while (palette.length < 4) {
-    const fallback = ['#2563eb', '#1e293b', '#0f766e', '#ffffff'].find((c) => !palette.includes(c)) ?? '#64748b';
-    palette.push(fallback);
+  // Exactly 10 brand colors (min 10, max 10)
+  const PALETTE_FILLERS = ['#2563eb', '#1e293b', '#0f766e', '#ffffff', '#f8fafc', '#e2e8f0', '#64748b', '#0f172a', '#f59e0b', '#10b981'];
+  const palette = dedupeCap([primary, secondary, accent, background, text, ...cssSignals.primaryCandidates, ...cssSignals.accentCandidates, ...frequentColors], 10);
+  for (const filler of PALETTE_FILLERS) {
+    if (palette.length >= 10) break;
+    if (!palette.includes(filler)) palette.push(filler);
   }
   const googleFonts = extractGoogleFontsFromHtml(homeHtml);
   const fonts = dedupeCap([...googleFonts, ...cssSignals.fonts], 8);

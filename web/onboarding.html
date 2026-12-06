@@ -89,10 +89,11 @@
             </div>
           </div>
 
-          <!-- Min 4 Brand Colors -->
-          <div class="space-y-2">
-            <label class="label">Brand Color Palette (4 core colors)</label>
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <!-- 10-Color Brand Palette + 4 Core Roles -->
+          <div class="space-y-3">
+            <label class="label">Brand Color Palette (10 captured colors)</label>
+            <div id="palette-10-strip" class="grid grid-cols-5 md:grid-cols-10 gap-2"></div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 pt-1">
               <div class="space-y-1">
                 <span class="text-xs text-muted-foreground">Primary</span>
                 <div class="flex items-center gap-1.5">
@@ -377,6 +378,13 @@
         setColor('secondary-swatch', 'secondary-color', data.tokens.secondary);
         setColor('accent-swatch', 'accent-color', data.tokens.accent);
         setColor('bg-swatch', 'bg-color', data.tokens.background);
+        const pal10 = (data.tokens.palette || []).slice(0, 10);
+        $('palette-10-strip').innerHTML = pal10.map((hex) => `
+          <div class="space-y-1 text-center">
+            <div class="h-8 rounded border" style="background:${esc(hex)}" title="${esc(hex)}"></div>
+            <div class="text-[10px] font-mono text-muted-foreground">${esc(hex)}</div>
+          </div>
+        `).join('');
         if (data.tokens.sansFont) $('sans-font').value = data.tokens.sansFont;
         renderFontChips(data.tokens.fonts || (data.tokens.sansFont ? [data.tokens.sansFont] : []));
         applyVoiceDraft(data.voice);
@@ -388,9 +396,9 @@
         const renderImages = (limit) => {
           $('captured-images-grid').innerHTML = capturedImages.slice(0, limit).map((img) => `
             <div class="border rounded p-2 space-y-1 bg-card">
-              <img src="${esc(img.url)}" alt="${esc(img.alt || 'Brand media')}" class="w-full h-20 object-contain bg-muted/40 rounded" />
-              <div class="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span class="truncate">${esc(img.alt || img.role)}</span>
+              <img src="${esc(img.url)}" alt="${esc(img.alt || 'Brand media')}" class="w-full h-24 object-cover bg-muted/40 rounded" />
+              <div class="flex items-center justify-between gap-1 text-[11px] text-muted-foreground">
+                <span class="badge-secondary text-[10px]">${esc(img.role)}</span>
                 <span class="badge-outline text-[10px]">${esc(img.format)}</span>
               </div>
             </div>
