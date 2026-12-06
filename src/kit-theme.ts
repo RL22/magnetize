@@ -61,10 +61,12 @@ export function syncKitTheme(kitDir: string): void {
   --c-shape-2: ${secondary};
   --font-sans: "${sansFont}", ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
+body, .card, .slide, .banner, .og, h1, h2, h3, p, .headline, .subhead, .stat, .quote, .caption, .body {
+  font-family: var(--font-sans) !important;
+}
 body, .card, .slide, .banner, .og {
   background-color: var(--c-bg) !important;
   color: var(--c-ink) !important;
-  font-family: var(--font-sans) !important;
 }
 `;
   writeFileSync(join(stylesDir, 'post.css'), postCss);
@@ -84,17 +86,25 @@ body, .card, .slide, .banner, .og {
     writeFileSync(themePath, css);
   }
 
-  // 3. Replace sample dialed logos with clean brand wordmark SVGs
+  // 3. Replace sample dialed logos with downloaded brand logo.png (embedded) or clean wordmark SVG
   const assetsDir = join(kitDir, 'assets');
   mkdirSync(assetsDir, { recursive: true });
   const logoLightPath = join(assetsDir, 'logo.svg');
   const logoDarkPath = join(assetsDir, 'logo-on-dark.svg');
+  const logoPngPath = join(assetsDir, 'logo.png');
   const isSampleOrMissing = (p: string): boolean => !existsSync(p) || /dialed|role="img"/i.test(readFileSync(p, 'utf8'));
 
-  if (isSampleOrMissing(logoLightPath)) {
-    writeFileSync(logoLightPath, buildWordmarkSvg(brandName, sansFont, ink, accent));
-  }
-  if (isSampleOrMissing(logoDarkPath)) {
-    writeFileSync(logoDarkPath, buildWordmarkSvg(brandName, sansFont, '#ffffff', accent));
+  if (existsSync(logoPngPath) && readFileSync(logoPngPath).byteLength > 200) {
+    const b64 = readFileSync(logoPngPath).toString('base64');
+    const embedded = `<svg xmlns="http://www.w3.org/2000/svg" width="140" height="36" viewBox="0 0 140 36" role="img" aria-label="${escXml(brandName)}"><image href="data:image/png;base64,${b64}" width="140" height="36" preserveAspectRatio="xMinYMid meet" /></svg>\n`;
+    if (isSampleOrMissing(logoLightPath)) writeFileSync(logoLightPath, embedded);
+    if (isSampleOrMissing(logoDarkPath)) writeFileSync(logoDarkPath, embedded);
+  } else {
+    if (isSampleOrMissing(logoLightPath)) {
+      writeFileSync(logoLightPath, buildWordmarkSvg(brandName, sansFont, ink, accent));
+    }
+    if (isSampleOrMissing(logoDarkPath)) {
+      writeFileSync(logoDarkPath, buildWordmarkSvg(brandName, sansFont, '#ffffff', accent));
+    }
   }
 }

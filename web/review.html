@@ -174,11 +174,14 @@
 
       grid.innerHTML = currentView.assets.map((a) => {
         const blocked = a.findings.some((f) => f.sev === 'BLOCK');
+        const hasWarn = a.findings.length > 0 && !blocked;
         const badge = a.approved
           ? '<span class="badge">Approved</span>'
           : blocked
             ? '<span class="badge-destructive">Needs Fix</span>'
-            : '<span class="badge-secondary">Ready</span>';
+            : hasWarn
+              ? '<span class="badge-outline">Needs Review</span>'
+              : '<span class="badge-secondary">Ready</span>';
         const preview = a.family === 'text' && a.text
           ? `<div class="p-4 bg-muted/50 rounded-md space-y-3 border">${renderFormattedText(a.text)}</div>`
           : a.hash
