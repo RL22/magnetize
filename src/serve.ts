@@ -20,6 +20,7 @@ import { mineVoiceAndLexicon } from './voice-miner';
 import { readGuide } from './kit-guide';
 import { renderSmokePreview, SMOKE_FAMILIES, type SmokeFamily } from './smoke-preview';
 import { writeKitCheckMd } from './kit-completeness';
+import { downloadCapturedMedia } from './media-download';
 import { parsePlan } from './plan';
 import { readBrandLogo } from './onboarding';
 import * as detect from './reviewer-detect';
@@ -351,8 +352,7 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
       writeFileSync(join(dir, 'sources', 'voice-corpus.json'), JSON.stringify({ samples }, null, 2) + '\n');
     }
     if (Array.isArray(body.capturedImages) && body.capturedImages.length) {
-      mkdirSync(join(dir, 'assets'), { recursive: true });
-      writeFileSync(join(dir, 'assets', 'captured-media.json'), JSON.stringify({ images: body.capturedImages }, null, 2) + '\n');
+      await downloadCapturedMedia(dir, body.capturedImages);
     }
     if (Array.isArray(body.templateInboxFiles)) {
       const inboxDir = join(dir, 'templates', 'inbox');
