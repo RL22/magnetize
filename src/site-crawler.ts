@@ -32,8 +32,16 @@ export type SiteOpenGraph = {
 export type SiteImage = {
   url: string;
   alt: string;
+  description?: string;
   format: string;
   role: 'brand-asset' | 'default-image' | 'product' | 'lifestyle' | 'decoration';
+};
+
+export type MediaQuotas = {
+  product: { count: number; min: number };
+  lifestyle: { count: number; min: number };
+  decoration: { count: number; min: number };
+  met: boolean;
 };
 
 export type SiteBusinessContext = {
@@ -52,6 +60,7 @@ export type SiteCrawlResult = {
   tokens: SiteTokens;
   opengraph: SiteOpenGraph;
   images: SiteImage[];
+  mediaQuotas: MediaQuotas;
   business: SiteBusinessContext;
   copySamples: string[];
 };
@@ -792,9 +801,14 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
     if (src) addImage(src, 'Hero visual', classifyMediaRole(src, '', ''));
   }
 
-  // 4. Content <img> tags (src, data-src, srcset)
-  const imgTags = cleanHtml.match(/<img\b[^>]*>/gi) ?? [];
-  for (const img of imgTags) {
+  // 4. Content <img> tags (src, data-src, srcset) with size filter & surrounding context
+  const imgRe = /<img\b[^>]*>/gi;
+  let imgMatch: RegExpExecArray | null;
+  while ((imgMatch = imgRe.exec(cleanHtml)) !== null) {
+    const img = imgMatch[0];
+    const w = Number(getAttr(img, 'width') ?? 0);
+    const h = Number(getAttr(img, 'height') ?? 0);
+    if ((w > 0 && w < 160) || (h > 0 && h < 120)) continue; // skip tiny icons/avatars
     const src =
       pickBestSrcset(getAttr(img, 'srcset'), baseUrl) ??
       resolveUrl(getAttr(img, 'src') ?? getAttr(img, 'data-src'), baseUrl);
@@ -802,10 +816,14 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
     const alt = getAttr(img, 'alt') ?? '';
     const cls = (getAttr(img, 'class') ?? '').toLowerCase();
     const id = (getAttr(img, 'id') ?? '').toLowerCase();
+    const windowStart = Math.max(0, imgMatch.index - 220);
+    const windowEnd = Math.min(cleanHtml.length, imgMatch.index + img.length + 220);
+    const surrounding = stripTags(cleanHtml.slice(windowStart, windowEnd)).slice(0, 140);
+    const contextText = alt || surrounding;
     if (/logo|brand|wordmark/i.test(`${alt} ${cls} ${id}`)) {
       addImage(src, alt || 'Brand logo', 'brand-asset');
     } else {
-      addImage(src, alt, classifyMediaRole(src, alt, cls));
+      addImage(src, contextText, classifyMediaRole(src, contextText, cls));
     }
   }
 
@@ -857,6 +875,13 @@ function extractPageContent(html: string, pageUrl: string): PageContent {
     if (isOfferingPage && (level === 2 || level === 3) && text.length <= 80) {
       offerings.push(text);
     }
+  }
+
+  // Blockquotes, <q>, and <figcaption> (high-signal marketing proof & customer quotes)
+  const quoteRe = /<(?:blockquote|q|figcaption)\b[^>]*>([\s\S]*?)<\/(?:blockquote|q|figcaption)>/gi;
+  while ((m = quoteRe.exec(contentScope)) !== null) {
+    const text = stripTags(m[1]);
+    if (text.length >= 18 && text.length <= 320) copySamples.push(text);
   }
 
   // Paragraphs in main/article
@@ -1068,6 +1093,16 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const brandAsset = allImages.find((img) => img.role === 'brand-asset');
   const logoUrl = brandAsset?.url ?? opengraph.image ?? null;
 
+  const productCount = allImages.filter((i) => i.role === 'product').length;
+  const lifestyleCount = allImages.filter((i) => i.role === 'lifestyle').length;
+  const decorationCount = allImages.filter((i) => i.role === 'decoration').length;
+  const mediaQuotas: MediaQuotas = {
+    product: { count: productCount, min: 3 },
+    lifestyle: { count: lifestyleCount, min: 3 },
+    decoration: { count: decorationCount, min: 1 },
+    met: productCount >= 3 && lifestyleCount >= 3 && decorationCount >= 1,
+  };
+
   return {
     url: homeUrl,
     brandName,
@@ -1087,6 +1122,7 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     },
     opengraph,
     images: allImages.slice(0, 12),
+    mediaQuotas,
     business: {
       offerings: dedupeCap(allOfferings, 12),
       ctas: dedupeCap(allCtas, 10),
