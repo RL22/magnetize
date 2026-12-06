@@ -1,27 +1,29 @@
-# Magnetize — Build Handoff
+# Magnetize — Build Handoff (Updated 2026-12-06)
 
-Read [PVD.md](PVD.md) first. It is the locked MVP source of truth for **Magnetize** *(formerly `dialed`)*.
+Read [PVD.md](PVD.md), [AGENTS.md](AGENTS.md), and [CONTEXT.md](CONTEXT.md) first.
 
-## Core Product & Architecture (Locked)
-- **Wedge:** Marketers ship on-brand copy variants without touching layout. The real product is copywriting + brand consistency at scale.
-- **Distribution:** `/impeccable`-style **`localhost` browser bridge** triggered from the user's desktop/agent app (Claude/ChatGPT/Codex). Zero terminal or CLI for the human user; runs on the user's existing subscription or API.
-- **Storage:** Filesystem-backed `brand-kit/<name>/` written by the local app server (never `localStorage`).
-- **MVP Scope (Path A Only):** 5 deterministic families (`og-card`, `post-card`, `carousel`, `banner`, `text`), copy-only agent boundary (`plan.md` + `copy.md`), linked sets (`set:<name>`), deterministic checks, browser `/review` approval, and ready-to-post PNG + copy `.txt`/`.md` + `manifest.json` export.
-- **Hard Exclusions:** **Zero `vendor/stencil-studio/` or `/editor/` code.** No PHI screening in MVP (user owns compliance). `vale.sh` prose linting and strict claim grounding (`MAGNETIZE_STRICT_CLAIMS=1`) are deferred to late MVP.
+## Current State (All Core MVP Steps Shipped & Merged on `main`)
+- **Tech Stack (Locked):** Bun (`bun test`), TypeScript (`strict: true`, `noEmit: true`), Basecoat UI (zero React/Vite), `playwright-core`, `unpdf`, `@anthropic-ai/sandbox-runtime`.
+- **Hard Boundaries:** Zero `/editor/` or `vendor/stencil-studio/` code. Copy-only agent boundary (`plan.md` + `copy.md`). Page-only approval. Filesystem-backed ICM `brand-kit/<company>/` (never `localStorage`).
+- **Git Workflow:** Global hooks installed in `~/.git-templates/hooks/` (`pre-commit`, `post-merge`, `post-checkout`, `pre-push`). Agent manages all branches, commits, merges, and auto-cleanup.
 
-## Planning & Reference Files Already in This Repo
-- [PVD.md](PVD.md) — Locked MVP scope, buyer persona, two-phase journey, upfront decisions.
-- [docs/brand-kit-flows.md](docs/brand-kit-flows.md) — Browser-Only Phase 1 onboarding & Phase 2 review flows.
-- [docs/layout-catalogue.md](docs/layout-catalogue.md) — 5 MVP deterministic families & default media keys.
-- [docs/agent-contracts.md](docs/agent-contracts.md) & [agents/brand-critic.md](agents/brand-critic.md) — Writer + cross-provider advisory critic contract.
-- [docs/linked-variants-design.md](docs/linked-variants-design.md) — `set:<name>` linked-variant inheritance.
-- [docs/adr/INDEX.md](docs/adr/INDEX.md) — 5 core ADRs carried forward.
-- `skills/magnetize/references/` — Writer rules (`rules.md`, `writer.md`) and format specs.
-- `brand-kit/sample/` — Reference filesystem brand-kit schema.
+## What's Built & Verified
+1. **Clean Path A MVP Engine (`src/`):** 5 deterministic families (`og-card`, `post-card`, `carousel`, `banner`, `text`), `source.ts`, `plan.ts` (photo-first defaults for crawled kits), `copy.ts`, `assemble.ts`, `check.ts`, `preview.ts`, `export.ts`, `reviewer*.ts`, `loadout.ts`, `serve.ts`.
+2. **Blocking `localhost` Browser Bridge (`src/bridge.ts`, [ADR-20261205](docs/adr/ADR-20261205-localhost-browser-bridge.md)):** `bun src/cli.ts bridge onboarding|review` opens `127.0.0.1:<port>` and round-trips browser submissions back to the active agent.
+3. **Smart Source-Code Site Crawler (`src/site-crawler.ts`, `src/html-fallback.ts`, `src/media-download.ts`):** Sitemap-first (max 10 pages prod / `MAGNETIZE_CRAWL_MAX_PAGES=4` in test), quota-driven early stop, SSRF guard, `chrome-agent` (`cpa`) → `cloakbrowser` → `playwright-core` fallback chain. Extracts 10-color palette, all site fonts, OpenGraph/JSON-LD, external CSS `background-image` + inline `<svg>` decorations, surrounding-copy-classified `product`/`lifestyle`/`decoration` media (auto-downloaded into `assets/defaults/`), `<h1>`–`<h3>`/`<blockquote>`/`<figcaption>` copy, CTAs, offerings, and ICPs.
+4. **ICM Brand Kit & 8-Item Completeness Gate (`brand-kit/CONTEXT.md`, `src/kit-completeness.ts`, `src/kit-theme.ts`):** `syncKitTheme()` rewrites `styles/post.css` (`--c-bg`, `--c-ink`, `--c-accent`, `--c-mesh`, `--font-sans`), `theme.css`, and embeds real downloaded `logo.png` into `logo.svg`. `writeKitCheckMd()` writes `check.md` (`pass` or `fail: ...`) on disk.
+5. **Basecoat UI (`web/onboarding.html`, `web/review.html`):**
+   - `/onboarding`: 3-step gated wizard (`1. Scan → 2. Review Brand → 3. Approve`) with inline validation, 10-color palette, captured media grid, Brand Guide PDF upload, template inbox upload, Brand Identity Specimen, 8/8 completeness gate, and 5-format smoke proof.
+   - `/review`: Collapsible intake (Source + dynamic kit ICP Audience + Goal), formatted copy cards, Quick Edit inline copy endpoint, advisory critic notes, `Needs Review` / `Ready` / `Approved` badges, page-only approval, and bundle export.
+6. **Agent Roster (`agents/`):** `brand-extractor.md`, `brand-designer.md`, `copywriter.md`, `brand-critic.md`.
+7. **Benchmark Library (`test-co-lib/`):** 4 ICM-compliant real brand kits (`harbor/`, `keel/`, `lumen/`, `northwind/`), `ads-teardown.md`, and 12 agency-grade rendered PNGs.
+8. **Product Architecture Diagram:** [docs/architecture-diagram.html](docs/architecture-diagram.html).
 
-## Next Engineering Steps (In Order)
-1. **Port clean MVP engine from `../dialed/src/`** (keep `families/`, `assemble.ts`, `plan.ts`, `copy.ts`, `story.ts`→`source.ts`, `check.ts`, `policy.ts`, `engine/`, `state.ts`, `store.ts`, `preview.ts`, `export.ts`, `run.ts`, `serve.ts`, `kit*.ts`, `agents.ts`, `codex-driver.ts`, `reviewer*.ts`, `loadout.ts`, minimal internal `cli.ts`; **exclude** `vendor/stencil-studio/`, `editor-brand.ts`, `create-request.ts`, `create-agent.ts`, `web/editor.html`, and all `/editor/` routes).
-2. **Build the `localhost` browser bridge:** Triggered from desktop/agent app, auto-opens `127.0.0.1:<port>`, round-trips Phase 1 + Phase 2 browser submissions back to the active agent.
-3. **Build Browser Phase 1 Onboarding UI:** Drop folder + URL + brand guide + 3–5 gold-standard copy samples → auto-draft `playbooks/voice.md` & `rules/banned.json` → one-screen batch asset triage → visual 5-family `kit check` smoke proof.
-4. **Update Phase 2 `/review` intake:** Paste source, **select audience**, **state goal** → generate → review/edit → approve → export.
-5. **Run 1 timed human pilot** with a non-technical marketer before adding `vale.sh` / strict claims.
+## Immediate Next Steps (See [todos.md](todos.md))
+1. **Run 1 timed human pilot:** Stop any old `dialed` server on port `4790`, run `bun src/cli.ts serve`, and time a full `/onboarding` → `/review` → export session with a real marketer.
+2. **Post-pilot backlog (`todos.md`):**
+   - Port agency-grade layouts from `test-co-lib/` across all 5 base families (`brand-kit/sample/templates/`).
+   - Add `carousel` and `text` examples to `test-co-lib/`.
+   - Consolidate `brand-kit/<company>/` schema (flatten `assets/defaults/` + `styles/post.css`).
+   - Add side-by-side Template Inbox promotion UI.
+   - Late-stage governance: `vale.sh` prose linting + opt-in `MAGNETIZE_STRICT_CLAIMS=1`.
