@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Magnetize — Product Architecture</title>
+  <style>
+    :root {
+      --paper: #f7f6f2;
+      --card: #ffffff;
+      --ink: #1e2433;
+      --muted: #5a6275;
+      --line: #d4d8e1;
+      --coral: #eb6c36;
+      --coral-soft: #fff3ed;
+      --slate-soft: #eef1f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 1400px;
+      height: 820px;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 44px 52px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      -webkit-font-smoothing: antialiased;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 18px;
+    }
+    .kicker {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--coral);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+    .legend {
+      display: flex;
+      gap: 20px;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      margin-right: 6px;
+      vertical-align: -1px;
+    }
+    svg { width: 100%; height: 620px; display: block; }
+    footer {
+      display: flex;
+      justify-content: space-between;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 11.5px;
+      color: var(--muted);
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="kicker">MAGNETIZE · PRODUCT ARCHITECTURE (PATH A MVP)</div>
+      <h1>Localhost Browser Bridge · ICM Brand Kit · Copy-Only Pipeline</h1>
+    </div>
+    <div class="legend">
+      <span><span class="dot" style="background:#1e2433"></span>System / Agent</span>
+      <span><span class="dot" style="background:#eb6c36"></span>Human Gate</span>
+      <span><span class="dot" style="background:#5a6275"></span>Filesystem Store</span>
+    </div>
+  </header>
+
+  <svg viewBox="0 0 1296 620" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#5a6275" />
+      </marker>
+      <marker id="arrow-coral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#eb6c36" />
+      </marker>
+    </defs>
+
+    <!-- Phase Bands (subtle editorial framing) -->
+    <rect x="0" y="18" width="1296" height="258" rx="14" fill="#ffffff" stroke="#d4d8e1" stroke-width="1" />
+    <text x="24" y="46" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#5a6275" letter-spacing="1">PHASE 1 · BRAND KIT SETUP (BROWSER-ONLY · ZERO TERMINAL)</text>
+
+    <rect x="0" y="302" width="1296" height="296" rx="14" fill="#ffffff" stroke="#d4d8e1" stroke-width="1" />
+    <text x="24" y="330" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#5a6275" letter-spacing="1">PHASE 2 · MARKETER REVIEW &amp; EXPORT (COPY-ONLY AGENT BOUNDARY)</text>
+
+    <!-- PHASE 1 NODES -->
+    <!-- Node 1: Desktop / Agent App -->
+    <rect x="28" y="76" width="230" height="162" rx="10" fill="#eef1f6" stroke="#1e2433" stroke-width="1.5" />
+    <text x="48" y="108" font-size="15" font-weight="700" fill="#1e2433">Desktop / Agent App</text>
+    <text x="48" y="130" font-size="12" fill="#5a6275">Claude · ChatGPT · Codex</text>
+    <text x="48" y="160" font-family="IBM Plex Mono, monospace" font-size="11" fill="#1e2433">src/bridge.ts</text>
+    <text x="48" y="180" font-size="11.5" fill="#5a6275">Starts 127.0.0.1:&lt;port&gt;</text>
+    <text x="48" y="198" font-size="11.5" fill="#5a6275">Blocks until browser submit</text>
+
+    <!-- Node 2: Capture & Design -->
+    <rect x="318" y="76" width="286" height="162" rx="10" fill="#ffffff" stroke="#1e2433" stroke-width="1.5" />
+    <text x="338" y="108" font-size="15" font-weight="700" fill="#1e2433">Capture &amp; Brand Design</text>
+    <text x="338" y="130" font-size="12" fill="#5a6275">/onboarding · 3-step Basecoat UI</text>
+    <text x="338" y="158" font-family="IBM Plex Mono, monospace" font-size="11" fill="#1e2433">site-crawler · designlang</text>
+    <text x="338" y="178" font-size="11.5" fill="#5a6275">• 10 colors, fonts, logos, 6+ media</text>
+    <text x="338" y="196" font-size="11.5" fill="#5a6275">• Voice corpus, offerings, ICPs</text>
+    <text x="338" y="214" font-size="11.5" fill="#5a6275">• cpa / cloakbrowser fallbacks</text>
+
+    <!-- Node 3 (Focal Gate 1): 8/8 Kit Completeness Gate -->
+    <rect x="664" y="76" width="268" height="162" rx="10" fill="#fff3ed" stroke="#eb6c36" stroke-width="2" />
+    <text x="684" y="106" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="700" fill="#eb6c36">HUMAN GATE 1</text>
+    <text x="684" y="128" font-size="15" font-weight="700" fill="#1e2433">8/8 Kit Gate &amp; Proof</text>
+    <text x="684" y="154" font-size="11.5" fill="#5a6275">5 Design + 3 Copy requirements</text>
+    <text x="684" y="174" font-size="11.5" fill="#5a6275">5-format isolated iframe proof</text>
+    <text x="684" y="200" font-family="IBM Plex Mono, monospace" font-size="11" fill="#eb6c36">check.md → pass</text>
+    <text x="684" y="218" font-size="11.5" fill="#5a6275">Approve unlocks Phase 2</text>
+
+    <!-- Node 4: ICM Brand Kit (Filesystem) -->
+    <rect x="992" y="76" width="276" height="162" rx="10" fill="#f7f6f2" stroke="#5a6275" stroke-width="1.5" stroke-dasharray="5 3" />
+    <text x="1012" y="108" font-size="15" font-weight="700" fill="#1e2433">ICM Brand Kit (Disk)</text>
+    <text x="1012" y="130" font-family="IBM Plex Mono, monospace" font-size="11" fill="#5a6275">brand-kit/&lt;company&gt;/</text>
+    <text x="1012" y="156" font-size="11.5" fill="#5a6275">• tokens.json → post.css / theme.css</text>
+    <text x="1012" y="174" font-size="11.5" fill="#5a6275">• assets/ (logo + product/lifestyle)</text>
+    <text x="1012" y="192" font-size="11.5" fill="#5a6275">• voice.md · banned.json · business.json</text>
+    <text x="1012" y="210" font-size="11.5" fill="#5a6275">• templates/ (5 locked families)</text>
+
+    <!-- Phase 1 Arrows -->
+    <line x1="258" y1="157" x2="314" y2="157" stroke="#5a6275" stroke-width="1.6" marker-end="url(#arrow)" />
+    <line x1="604" y1="157" x2="660" y2="157" stroke="#eb6c36" stroke-width="1.8" marker-end="url(#arrow-coral)" />
+    <line x1="932" y1="157" x2="988" y2="157" stroke="#5a6275" stroke-width="1.6" marker-end="url(#arrow)" />
+
+    <!-- Connector from ICM Brand Kit down to Phase 2 -->
+    <path d="M 1130 238 L 1130 288 L 143 288 L 143 356" fill="none" stroke="#5a6275" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#arrow)" />
+    <text x="530" y="282" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#5a6275">Loads tokens, ICP audiences, voice playbook &amp; locked templates</text>
+
+    <!-- PHASE 2 NODES -->
+    <!-- Node 5: Marketer Intake & Copywriter -->
+    <rect x="28" y="362" width="270" height="200" rx="10" fill="#ffffff" stroke="#1e2433" stroke-width="1.5" />
+    <text x="48" y="394" font-size="15" font-weight="700" fill="#1e2433">Intake &amp; Copywriter</text>
+    <text x="48" y="416" font-size="12" fill="#5a6275">/review · agents/copywriter.md</text>
+    <text x="48" y="446" font-size="11.5" fill="#5a6275">• Paste source + select ICP + goal</text>
+    <text x="48" y="466" font-size="11.5" fill="#5a6275">• Writes plan.md &amp; copy.md ONLY</text>
+    <text x="48" y="486" font-size="11.5" fill="#5a6275">• Linked sets (set:&lt;name&gt;)</text>
+    <text x="48" y="506" font-size="11.5" fill="#5a6275">• Never edits HTML or CSS</text>
+    <text x="48" y="536" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#1e2433">brief.json + plan.md + copy.md</text>
+
+    <!-- Node 6: Deterministic Engine & Advisory Critic -->
+    <rect x="358" y="362" width="294" height="200" rx="10" fill="#eef1f6" stroke="#1e2433" stroke-width="1.5" />
+    <text x="378" y="394" font-size="15" font-weight="700" fill="#1e2433">Deterministic Pipeline</text>
+    <text x="378" y="416" font-family="IBM Plex Mono, monospace" font-size="11" fill="#5a6275">check.ts · assemble.ts · preview.ts</text>
+    <text x="378" y="446" font-size="11.5" fill="#5a6275">• Blocks empty slots, overflow, banned</text>
+    <text x="378" y="466" font-size="11.5" fill="#5a6275">• Renders 5 families via Playwright</text>
+    <text x="378" y="486" font-size="11.5" fill="#5a6275">• Cross-provider brand-critic (advisory)</text>
+    <text x="378" y="506" font-size="11.5" fill="#5a6275">• Content-addressed version hashes</text>
+    <text x="378" y="536" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#1e2433">og-card · post-card · carousel · banner · text</text>
+
+    <!-- Node 7 (Focal Gate 2): Human Page-Only Approval -->
+    <rect x="712" y="362" width="266" height="200" rx="10" fill="#fff3ed" stroke="#eb6c36" stroke-width="2" />
+    <text x="732" y="392" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="700" fill="#eb6c36">HUMAN GATE 2</text>
+    <text x="732" y="414" font-size="15" font-weight="700" fill="#1e2433">Page-Only Approval</text>
+    <text x="732" y="444" font-size="11.5" fill="#5a6275">• Inspect rendered PNGs &amp; copy</text>
+    <text x="732" y="464" font-size="11.5" fill="#5a6275">• Dual-mode: Quick Edit (instant)</text>
+    <text x="732" y="484" font-size="11.5" fill="#5a6275">  or Ask Assistant to Revise (bridge)</text>
+    <text x="732" y="504" font-size="11.5" fill="#5a6275">• Approves exact hashed version</text>
+    <text x="732" y="536" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#eb6c36">No CLI or agent can approve</text>
+
+    <!-- Node 8: Ready-to-Post Export Bundle -->
+    <rect x="1038" y="362" width="230" height="200" rx="10" fill="#f7f6f2" stroke="#5a6275" stroke-width="1.5" stroke-dasharray="5 3" />
+    <text x="1058" y="394" font-size="15" font-weight="700" fill="#1e2433">Export Bundle</text>
+    <text x="1058" y="416" font-family="IBM Plex Mono, monospace" font-size="11" fill="#5a6275">~/Downloads/&lt;id&gt;/</text>
+    <text x="1058" y="448" font-size="11.5" fill="#5a6275">• Ready-to-post PNGs</text>
+    <text x="1058" y="468" font-size="11.5" fill="#5a6275">• Channel copy (.txt / .md)</text>
+    <text x="1058" y="488" font-size="11.5" fill="#5a6275">• manifest.json (hashes)</text>
+    <text x="1058" y="528" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#5a6275">Never auto-publishes</text>
+
+    <!-- Phase 2 Arrows -->
+    <line x1="298" y1="462" x2="354" y2="462" stroke="#5a6275" stroke-width="1.6" marker-end="url(#arrow)" />
+    <line x1="652" y1="462" x2="708" y2="462" stroke="#eb6c36" stroke-width="1.8" marker-end="url(#arrow-coral)" />
+    <line x1="978" y1="462" x2="1034" y2="462" stroke="#5a6275" stroke-width="1.6" marker-end="url(#arrow)" />
+  </svg>
+
+  <footer>
+    <span>STACK: Bun · TypeScript · Basecoat UI · playwright-core · unpdf · @anthropic-ai/sandbox-runtime</span>
+    <span>BOUNDARIES: Zero /editor/ · Copy-Only Agents · Filesystem Brand Kits · Page-Only Approval</span>
+  </footer>
+</body>
+</html>
