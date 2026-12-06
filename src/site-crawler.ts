@@ -12,10 +12,13 @@ export type CrawlSiteOptions = {
 
 export type SiteTokens = {
   primary: string;
+  secondary: string;
   accent: string;
   background: string;
   text: string;
+  palette: string[];
   sansFont: string;
+  fonts: string[];
   logoUrl: string | null;
 };
 
@@ -960,8 +963,18 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
         ? DEFAULT_DARK_TEXT
         : DEFAULT_TEXT;
 
+  const secondary =
+    frequentColors.find((c) => c !== primary && c !== accent && c !== background) ??
+    '#1e293b';
+  const palette = dedupeCap([primary, secondary, accent, background, ...frequentColors], 6);
+  while (palette.length < 4) {
+    const fallback = ['#2563eb', '#1e293b', '#0f766e', '#ffffff'].find((c) => !palette.includes(c)) ?? '#64748b';
+    palette.push(fallback);
+  }
   const googleFonts = extractGoogleFontsFromHtml(homeHtml);
-  const sansFont = googleFonts[0] ?? cssSignals.fonts[0] ?? DEFAULT_FONT;
+  const fonts = dedupeCap([...googleFonts, ...cssSignals.fonts], 8);
+  const sansFont = fonts[0] ?? DEFAULT_FONT;
+  if (!fonts.length) fonts.push(sansFont);
 
   // Sitemap-first discovery
   const { sitemapUrl, urls: sitemapUrls } = await discoverSitemapUrls(origin, fetchFn, timeoutMs);
@@ -1020,10 +1033,13 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     sitemapTotalUrls: sitemapUrls.length,
     tokens: {
       primary,
+      secondary,
       accent,
       background,
       text,
+      palette,
       sansFont,
+      fonts,
       logoUrl,
     },
     opengraph,

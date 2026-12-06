@@ -17,7 +17,7 @@
 </head>
 <body class="bg-background text-foreground min-h-screen antialiased">
   <header class="border-b bg-card">
-    <div class="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
       <div class="flex items-center gap-3">
         <span class="font-semibold tracking-tight text-lg">Magnetize</span>
         <span class="badge-secondary">Brand Setup</span>
@@ -26,21 +26,21 @@
     </div>
   </header>
 
-  <main class="max-w-4xl mx-auto px-6 py-8 space-y-6">
+  <main class="max-w-5xl mx-auto px-6 py-8 space-y-6">
     <!-- Stepper -->
     <nav class="flex items-center gap-2" aria-label="Onboarding progress">
       <span id="pill-1" class="step-pill active">1. Scan Website</span>
       <span class="text-muted-foreground text-xs">→</span>
       <span id="pill-2" class="step-pill">2. Confirm &amp; Fill Gaps</span>
       <span class="text-muted-foreground text-xs">→</span>
-      <span id="pill-3" class="step-pill">3. Visual Proof &amp; Approve</span>
+      <span id="pill-3" class="step-pill">3. Visual Brand Check</span>
     </nav>
 
     <!-- STEP 1: URL + Optional Brand Guidelines -->
     <section id="step-1" class="card">
       <header>
         <h2>Start with your website</h2>
-        <p>Paste your website URL (and optionally drop your brand guidelines PDF). We'll scan colors, fonts, logo, and draft your brand voice automatically.</p>
+        <p>Paste your website URL (and optionally upload your brand guidelines PDF). We'll scan your palette, fonts, images, offerings, audiences, and brand voice automatically.</p>
       </header>
       <section class="space-y-5">
         <div class="space-y-1.5">
@@ -64,14 +64,14 @@
       </section>
     </section>
 
-    <!-- STEP 2: Confirm Inferred Findings + Progressive Gap Capture -->
+    <!-- STEP 2: Show Everything Captured + Progressive Gap Capture -->
     <section id="step-2" class="hidden space-y-6">
       <div class="card">
         <header>
-          <h2>Confirm what we found</h2>
-          <p id="inferred-summary">Review the colors, font, and voice we inferred from your site. Edit anything that looks off.</p>
+          <h2>Everything captured from your brand</h2>
+          <p id="inferred-summary">Review the palette, fonts, images, and business context we captured. Edit anything that looks off.</p>
         </header>
-        <section class="space-y-5">
+        <section class="space-y-6">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="space-y-1.5">
               <label for="brand-name" class="label">Brand Name</label>
@@ -80,26 +80,52 @@
             <div class="space-y-1.5">
               <label for="sans-font" class="label">Primary Font</label>
               <input id="sans-font" type="text" class="input" value="Plus Jakarta Sans" />
+              <div id="detected-fonts" class="flex flex-wrap gap-1.5 pt-1"></div>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="space-y-1.5">
-              <label for="primary-color" class="label">Primary Color</label>
-              <div class="flex items-center gap-2">
-                <input id="primary-swatch" type="color" value="#2563eb" class="h-9 w-11 rounded border cursor-pointer" />
-                <input id="primary-color" type="text" class="input flex-1 font-mono text-xs" value="#2563eb" />
+          <!-- Min 4 Brand Colors -->
+          <div class="space-y-2">
+            <label class="label">Brand Color Palette (4 core colors)</label>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div class="space-y-1">
+                <span class="text-xs text-muted-foreground">Primary</span>
+                <div class="flex items-center gap-1.5">
+                  <input id="primary-swatch" type="color" value="#2563eb" class="h-9 w-10 rounded border cursor-pointer" />
+                  <input id="primary-color" type="text" class="input flex-1 font-mono text-xs" value="#2563eb" />
+                </div>
               </div>
-            </div>
-            <div class="space-y-1.5">
-              <label for="bg-color" class="label">Background Color</label>
-              <div class="flex items-center gap-2">
-                <input id="bg-swatch" type="color" value="#ffffff" class="h-9 w-11 rounded border cursor-pointer" />
-                <input id="bg-color" type="text" class="input flex-1 font-mono text-xs" value="#ffffff" />
+              <div class="space-y-1">
+                <span class="text-xs text-muted-foreground">Secondary</span>
+                <div class="flex items-center gap-1.5">
+                  <input id="secondary-swatch" type="color" value="#1e293b" class="h-9 w-10 rounded border cursor-pointer" />
+                  <input id="secondary-color" type="text" class="input flex-1 font-mono text-xs" value="#1e293b" />
+                </div>
+              </div>
+              <div class="space-y-1">
+                <span class="text-xs text-muted-foreground">Accent</span>
+                <div class="flex items-center gap-1.5">
+                  <input id="accent-swatch" type="color" value="#0f766e" class="h-9 w-10 rounded border cursor-pointer" />
+                  <input id="accent-color" type="text" class="input flex-1 font-mono text-xs" value="#0f766e" />
+                </div>
+              </div>
+              <div class="space-y-1">
+                <span class="text-xs text-muted-foreground">Background</span>
+                <div class="flex items-center gap-1.5">
+                  <input id="bg-swatch" type="color" value="#ffffff" class="h-9 w-10 rounded border cursor-pointer" />
+                  <input id="bg-color" type="text" class="input flex-1 font-mono text-xs" value="#ffffff" />
+                </div>
               </div>
             </div>
           </div>
 
+          <!-- Captured Site Images -->
+          <div id="captured-images-wrap" class="hidden space-y-2">
+            <label class="label">Captured Site Media</label>
+            <div id="captured-images-grid" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+          </div>
+
+          <!-- Voice & Off-Limits Words -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="space-y-1.5">
               <label for="voice-md" class="label">Drafted Brand Voice</label>
@@ -111,27 +137,22 @@
             </div>
           </div>
 
-          <div class="rounded-lg border bg-muted/30 p-4 space-y-3">
-            <h3 class="text-sm font-semibold">Inferred Business Context</h3>
+          <!-- Inferred Business Context -->
+          <div class="space-y-3 pt-3 border-t">
             <div class="space-y-1.5">
               <label for="inferred-audiences" class="label">Target Audiences / ICPs (comma-separated)</label>
-              <input id="inferred-audiences" type="text" class="input" placeholder="e.g. Clinical Ops Leaders, Founders, Growth Teams" />
+              <input id="inferred-audiences" type="text" class="input" placeholder="e.g. Clinical Ops Leaders, Founders, Marketing Teams" />
             </div>
-            <div class="space-y-1.5">
-              <span class="label">Inferred CTAs &amp; Offerings</span>
-              <div id="inferred-meta" class="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
-                <span>None detected yet.</span>
-              </div>
-            </div>
+            <div id="inferred-meta" class="flex flex-wrap gap-2"></div>
           </div>
         </section>
       </div>
 
-      <!-- Progressive Capture: Only what's missing or optional -->
+      <!-- Progressive Capture: Upload extras -->
       <div class="card">
         <header>
-          <h2>Fill any gaps (optional)</h2>
-          <p id="gaps-hint">Upload logos/photos, paste extra example posts to sharpen voice, or drop exported branded templates.</p>
+          <h2>Add anything else (optional)</h2>
+          <p>Upload extra photos/fonts, paste gold-standard posts, or drop exported branded templates.</p>
         </header>
         <section class="space-y-5">
           <details id="gap-samples">
@@ -148,10 +169,10 @@
           </details>
 
           <details id="gap-assets">
-            <summary class="cursor-pointer font-medium text-sm">Upload logos, fonts, or default photos</summary>
+            <summary class="cursor-pointer font-medium text-sm">Upload brand files (fonts, graphics, or default photos)</summary>
             <div class="pt-3 space-y-3">
               <div id="asset-dropzone" class="dropzone">
-                <p class="text-sm font-medium mb-2">Drag &amp; drop logos, fonts, or photos</p>
+                <p class="text-sm font-medium mb-2">Drag &amp; drop fonts, graphics, or photos</p>
                 <input id="asset-files" type="file" multiple class="input max-w-md mx-auto" />
               </div>
               <div id="triage-wrap" class="hidden overflow-x-auto">
@@ -176,38 +197,52 @@
             <button id="back-to-1-btn" type="button" class="btn-ghost btn-sm">← Back</button>
             <div class="flex items-center gap-3">
               <span id="step2-status" class="text-sm text-muted-foreground"></span>
-              <button id="save-kit-btn" type="button" class="btn">Save &amp; Preview All 5 Formats →</button>
+              <button id="save-kit-btn" type="button" class="btn">Save &amp; Visual Brand Check →</button>
             </div>
           </div>
         </section>
       </div>
     </section>
 
-    <!-- STEP 3: Visual 5-Family Smoke Proof & Approve -->
-    <section id="step-3" class="hidden card">
-      <header>
-        <h2>Visual Brand Check</h2>
-        <p>Inspect all 5 asset formats rendered with your confirmed colors and font. Approve when they look right.</p>
-      </header>
-      <section class="space-y-5">
-        <div id="kit-problems" class="hidden alert-destructive"></div>
-        <div id="smoke-gallery" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-        <div class="flex items-center justify-between pt-2">
-          <button id="back-to-2-btn" type="button" class="btn-ghost btn-sm">← Edit Details</button>
-          <div class="flex items-center gap-3">
-            <span id="step3-status" class="text-sm text-muted-foreground"></span>
-            <button id="approve-kit-btn" type="button" class="btn">Approve Brand Kit &amp; Continue</button>
+    <!-- STEP 3: Brand Identity Showcase + 5-Family Visual Smoke Proof -->
+    <section id="step-3" class="hidden space-y-6">
+      <div class="card">
+        <header>
+          <h2>Brand Identity Showcase</h2>
+          <p>Here is the visual identity captured for your brand kit — palette, typography, and all 5 ready-to-post formats.</p>
+        </header>
+        <section class="space-y-6">
+          <!-- Brand Identity Specimen -->
+          <div id="identity-specimen" class="rounded-lg border p-5 space-y-4 bg-muted/20"></div>
+
+          <div id="kit-problems" class="hidden alert-destructive"></div>
+
+          <div class="space-y-2">
+            <h3 class="text-sm font-medium">5-Format Smoke Proof</h3>
+            <div id="smoke-gallery" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
           </div>
-        </div>
-      </section>
+
+          <div class="flex items-center justify-between pt-2">
+            <button id="back-to-2-btn" type="button" class="btn-ghost btn-sm">← Edit Details</button>
+            <div class="flex items-center gap-3">
+              <span id="step3-status" class="text-sm text-muted-foreground"></span>
+              <button id="approve-kit-btn" type="button" class="btn">Approve Brand Kit &amp; Continue</button>
+            </div>
+          </div>
+        </section>
+      </div>
     </section>
   </main>
 
   <script type="module">
     const headers = { 'content-type': 'application/json', 'x-magnetize': 'page' };
     const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
     let savedKit = null;
     let guideText = '';
+    let detectedFonts = [];
+    let inferredBusiness = { ctas: [], offerings: [], audiences: [] };
     let triagedFiles = [];
     let templateInboxFiles = [];
 
@@ -229,11 +264,20 @@
       });
     }
 
-    // Color swatch sync
-    $('primary-swatch').addEventListener('input', (e) => { $('primary-color').value = e.target.value; });
-    $('primary-color').addEventListener('input', (e) => { if (/^#[0-9a-f]{6}$/i.test(e.target.value)) $('primary-swatch').value = e.target.value; });
-    $('bg-swatch').addEventListener('input', (e) => { $('bg-color').value = e.target.value; });
-    $('bg-color').addEventListener('input', (e) => { if (/^#[0-9a-f]{6}$/i.test(e.target.value)) $('bg-swatch').value = e.target.value; });
+    function bindColor(swatchId, inputId) {
+      $(swatchId).addEventListener('input', (e) => { $(inputId).value = e.target.value; });
+      $(inputId).addEventListener('input', (e) => { if (/^#[0-9a-f]{6}$/i.test(e.target.value)) $(swatchId).value = e.target.value; });
+    }
+    bindColor('primary-swatch', 'primary-color');
+    bindColor('secondary-swatch', 'secondary-color');
+    bindColor('accent-swatch', 'accent-color');
+    bindColor('bg-swatch', 'bg-color');
+
+    function setColor(swatchId, inputId, hex) {
+      if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return;
+      $(swatchId).value = hex;
+      $(inputId).value = hex;
+    }
 
     $('guide-file').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
@@ -255,41 +299,66 @@
       $('banned-words').value = plainWords.join('\n');
     }
 
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function renderFontChips(fonts) {
+      detectedFonts = fonts;
+      $('detected-fonts').innerHTML = fonts.map((f) =>
+        `<button type="button" class="badge-secondary text-xs cursor-pointer font-chip" data-font="${esc(f)}">${esc(f)}</button>`
+      ).join('');
+      $('detected-fonts').querySelectorAll('.font-chip').forEach((btn) => {
+        btn.addEventListener('click', () => { $('sans-font').value = btn.dataset.font; });
+      });
+    }
 
     $('scan-btn').addEventListener('click', async () => {
       const url = $('site-url').value.trim();
       if (!url) { $('step1-status').textContent = 'Enter a website URL or click Skip.'; return; }
       $('scan-btn').disabled = true;
-      $('step1-status').textContent = 'Scanning website for colors, font, logo, and voice…';
+      $('step1-status').textContent = 'Scanning website source, sitemap, palette, fonts, and copy…';
       try {
         const res = await fetch('/api/onboarding/scan-url', {
           method: 'POST', headers, body: JSON.stringify({ url, guideNotes: guideText }),
         });
         const data = await res.json();
         if (!res.ok) { $('step1-status').textContent = data.error || 'Could not scan website'; return; }
+
         $('brand-name').value = data.brandName || '';
-        if (data.tokens.primary) { $('primary-color').value = data.tokens.primary; $('primary-swatch').value = data.tokens.primary; }
-        if (data.tokens.background) { $('bg-color').value = data.tokens.background; $('bg-swatch').value = data.tokens.background; }
+        setColor('primary-swatch', 'primary-color', data.tokens.primary);
+        setColor('secondary-swatch', 'secondary-color', data.tokens.secondary);
+        setColor('accent-swatch', 'accent-color', data.tokens.accent);
+        setColor('bg-swatch', 'bg-color', data.tokens.background);
         if (data.tokens.sansFont) $('sans-font').value = data.tokens.sansFont;
+        renderFontChips(data.tokens.fonts || (data.tokens.sansFont ? [data.tokens.sansFont] : []));
         applyVoiceDraft(data.voice);
-        const crawl = data.crawl || {};
-        if (Array.isArray(crawl.audiences) && crawl.audiences.length) {
-          $('inferred-audiences').value = crawl.audiences.join(', ');
+
+        // Captured site images
+        if (Array.isArray(data.images) && data.images.length) {
+          $('captured-images-wrap').classList.remove('hidden');
+          $('captured-images-grid').innerHTML = data.images.slice(0, 8).map((img) => `
+            <div class="border rounded p-2 space-y-1 bg-card">
+              <img src="${esc(img.url)}" alt="${esc(img.alt || 'Brand media')}" class="w-full h-20 object-contain bg-muted/40 rounded" />
+              <div class="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span class="truncate">${esc(img.alt || img.role)}</span>
+                <span class="badge-outline text-[10px]">${esc(img.format)}</span>
+              </div>
+            </div>
+          `).join('');
+        } else {
+          $('captured-images-wrap').classList.add('hidden');
         }
+
+        // Business context
+        inferredBusiness = data.business || { ctas: [], offerings: [], audiences: [] };
+        $('inferred-audiences').value = (inferredBusiness.audiences || []).join(', ');
         const metaBadges = [
-          ...(Array.isArray(crawl.ctas) ? crawl.ctas.map((c) => `<span class="badge-secondary">CTA: ${esc(c)}</span>`) : []),
-          ...(Array.isArray(crawl.offerings) ? crawl.offerings.map((o) => `<span class="badge-outline">${esc(o)}</span>`) : []),
+          ...(inferredBusiness.ctas || []).slice(0, 4).map((c) => `<span class="badge-outline text-xs">CTA: ${esc(c)}</span>`),
+          ...(inferredBusiness.offerings || []).slice(0, 4).map((o) => `<span class="badge-secondary text-xs">${esc(o)}</span>`),
         ];
-        $('inferred-meta').innerHTML = metaBadges.length ? metaBadges.join('') : '<span>None detected yet.</span>';
-        // Progressively open only missing-item drawers
+        $('inferred-meta').innerHTML = metaBadges.join('');
+
         if (data.missing?.includes('copy-samples')) $('gap-samples').open = true;
-        if (data.missing?.includes('logo')) $('gap-assets').open = true;
-        const pagesScanned = crawl.pagesScanned || crawl.pages?.length || 0;
-        const crawlMethod = crawl.source || crawl.method || 'sitemap';
-        $('inferred-summary').textContent = pagesScanned > 0
-          ? `Scanned ${pagesScanned} page${pagesScanned === 1 ? '' : 's'} via ${crawlMethod} — confirm or edit below.`
-          : `Scanned ${url} (${data.tokens.homepageCopy?.length || 0} copy snippets found). Confirm or edit below.`;
+        const pageNote = data.pagesCrawled ? `${data.pagesCrawled} page(s)` : 'homepage';
+        const imgNote = data.images?.length ? `, ${data.images.length} image(s)` : '';
+        $('inferred-summary').textContent = `Scanned ${pageNote}${imgNote} from ${url}. Confirm or edit anything below.`;
         goStep(2);
       } finally {
         $('scan-btn').disabled = false;
@@ -339,10 +408,10 @@
       $('triage-wrap').classList.remove('hidden');
       $('triage-body').innerHTML = triagedFiles.map((f, i) => `
         <tr>
-          <td class="font-mono text-xs">${f.name}</td>
+          <td class="font-mono text-xs">${esc(f.name)}</td>
           <td>
             <select data-idx="${i}" class="select role-select">
-              <option value="brand-asset" ${f.role === 'brand-asset' ? 'selected' : ''}>Logo / Brand Mark</option>
+              <option value="brand-asset" ${f.role === 'brand-asset' ? 'selected' : ''}>Brand Graphic</option>
               <option value="default-image" ${f.role === 'default-image' ? 'selected' : ''}>Default Photo</option>
               <option value="font" ${f.role === 'font' ? 'selected' : ''}>Brand Font</option>
               <option value="skip" ${f.role === 'skip' ? 'selected' : ''}>Skip</option>
@@ -373,11 +442,53 @@
         : '';
     });
 
+    function renderIdentitySpecimen(brandName, colors, font, fontsList) {
+      const swatches = [
+        { label: 'Primary', hex: colors.primary },
+        { label: 'Secondary', hex: colors.secondary },
+        { label: 'Accent', hex: colors.accent },
+        { label: 'Background', hex: colors.background },
+      ];
+      $('identity-specimen').innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+          <div class="space-y-3">
+            <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Captured Palette</div>
+            <div class="grid grid-cols-4 gap-2">
+              ${swatches.map((s) => `
+                <div class="space-y-1">
+                  <div class="h-12 rounded-md border" style="background:${esc(s.hex)}"></div>
+                  <div class="text-[11px] font-medium">${s.label}</div>
+                  <div class="text-[10px] font-mono text-muted-foreground">${esc(s.hex)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="space-y-2">
+            <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Typography Specimen</div>
+            <div style="font-family:${esc(font)}, system-ui, sans-serif">
+              <div class="text-2xl font-bold tracking-tight">${esc(brandName)}</div>
+              <div class="text-sm text-muted-foreground">Aa Bb Cc 123 — ${esc(font)}</div>
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              ${(fontsList.length ? fontsList : [font]).map((f) => `<span class="badge-outline text-[11px]">${esc(f)}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     $('save-kit-btn').addEventListener('click', async () => {
       const brandName = $('brand-name').value.trim();
       if (!brandName) { $('step2-status').textContent = 'Enter your brand name first.'; return; }
       const slug = toSlug(brandName);
       $('step2-status').textContent = 'Saving brand kit…';
+      const colors = {
+        primary: $('primary-color').value.trim() || '#2563eb',
+        secondary: $('secondary-color').value.trim() || '#1e293b',
+        accent: $('accent-color').value.trim() || '#0f766e',
+        background: $('bg-color').value.trim() || '#ffffff',
+      };
+      const sansFont = $('sans-font').value.trim() || 'Plus Jakarta Sans';
       const bannedLines = $('banned-words').value.split('\n').map((s) => s.trim()).filter(Boolean);
       const audiences = $('inferred-audiences').value.split(',').map((s) => s.trim()).filter(Boolean);
       const res = await fetch('/api/onboarding/save-kit', {
@@ -387,9 +498,9 @@
           slug,
           brandName,
           site: $('site-url').value.trim() || undefined,
-          primary: $('primary-color').value.trim() || undefined,
-          background: $('bg-color').value.trim() || undefined,
-          sansFont: $('sans-font').value.trim() || undefined,
+          ...colors,
+          sansFont,
+          fonts: detectedFonts.length ? detectedFonts : [sansFont],
           voiceMarkdown: $('voice-md').value,
           bannedPatterns: bannedLines,
           audiences,
@@ -401,6 +512,8 @@
       if (!res.ok) { $('step2-status').textContent = data.error || 'Save failed'; return; }
       savedKit = data;
       $('step2-status').textContent = '';
+
+      renderIdentitySpecimen(brandName, colors, sansFont, detectedFonts);
 
       if (data.problems && data.problems.length) {
         $('kit-problems').classList.remove('hidden');

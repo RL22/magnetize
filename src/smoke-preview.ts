@@ -12,10 +12,13 @@ export function renderSmokePreview(kitDir: string, family: SmokeFamily): string 
   const kit = loadKit(kitDir);
   const brand = esc(kit.config.brandName || kit.config.name);
   const colors = kit.tokens.colors ?? {};
-  const primary = esc(colors.primary || colors.accent || '#2563eb');
+  const primary = esc(colors.primary || '#2563eb');
+  const secondary = esc(colors.secondary || colors.ink || '#1e293b');
+  const accent = esc(colors.accent || primary);
   const bg = esc(colors.background || colors.surface || '#ffffff');
   const ink = esc(colors.text || colors.ink || '#111827');
   const font = esc(kit.tokens.fonts?.sans || 'system-ui, -apple-system, sans-serif');
+  const isBanner = family === 'banner';
 
   const sampleCopy: Record<SmokeFamily, { label: string; headline: string; body: string }> = {
     'og-card': { label: 'OG Link Card · 1200×630', headline: `${brand}: Consistent copy at scale`, body: 'On-brand social previews generated from one source brief.' },
@@ -34,8 +37,8 @@ export function renderSmokePreview(kitDir: string, family: SmokeFamily): string 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: ${font}, system-ui, sans-serif;
-      background: ${family === 'text' ? '#f8fafc' : bg};
-      color: ${ink};
+      background: ${isBanner ? secondary : family === 'text' ? '#f8fafc' : bg};
+      color: ${isBanner ? '#ffffff' : ink};
       min-height: 100vh;
       display: flex;
       flex-direction: column;
@@ -43,11 +46,12 @@ export function renderSmokePreview(kitDir: string, family: SmokeFamily): string 
       padding: 18px;
       border-top: 6px solid ${primary};
     }
-    .tag { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: ${primary}; }
-    h1 { font-size: 18px; line-height: 1.25; margin: 8px 0; color: ${ink}; }
+    .tag { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: ${isBanner ? accent : primary}; }
+    h1 { font-size: 18px; line-height: 1.25; margin: 8px 0; }
     p { font-size: 13px; line-height: 1.45; opacity: 0.85; }
-    .footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 11px; opacity: 0.7; }
-    .dot { width: 10px; height: 10px; border-radius: 999px; background: ${primary}; display: inline-block; margin-right: 6px; }
+    .footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 11px; opacity: 0.8; }
+    .swatches { display: inline-flex; gap: 4px; align-items: center; }
+    .dot { width: 9px; height: 9px; border-radius: 999px; display: inline-block; }
   </style>
 </head>
 <body>
@@ -57,8 +61,13 @@ export function renderSmokePreview(kitDir: string, family: SmokeFamily): string 
     <p>${c.body}</p>
   </div>
   <div class="footer">
-    <span><span class="dot"></span>${brand}</span>
-    <span>Smoke proof</span>
+    <span class="swatches">
+      <span class="dot" style="background:${primary}"></span>
+      <span class="dot" style="background:${secondary}"></span>
+      <span class="dot" style="background:${accent}"></span>
+      <span style="margin-left:4px">${brand}</span>
+    </span>
+    <span>${font.split(',')[0]}</span>
   </div>
 </body>
 </html>`;
