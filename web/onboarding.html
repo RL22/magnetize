@@ -27,14 +27,14 @@
   </header>
 
   <main class="max-w-5xl mx-auto px-6 py-8 space-y-6">
-    <!-- 4-Step Gated Stepper: Capture -> Ingest -> Translate -> Present -->
+    <!-- 3-Step Marketer Stepper -->
     <nav class="flex flex-wrap items-center justify-between gap-2" aria-label="Onboarding progress">
       <div class="flex items-center gap-2">
-        <span id="pill-1" class="step-pill active">1. Capture</span>
+        <span id="pill-1" class="step-pill active">1. Scan</span>
         <span class="text-muted-foreground text-xs">→</span>
-        <span id="pill-2" class="step-pill">2. Ingest &amp; Translate</span>
+        <span id="pill-2" class="step-pill">2. Review Brand</span>
         <span class="text-muted-foreground text-xs">→</span>
-        <span id="pill-3" class="step-pill">3. Present &amp; Approve</span>
+        <span id="pill-3" class="step-pill">3. Approve</span>
       </div>
       <span id="completeness-pill" class="badge-outline text-xs">0/8 ready</span>
     </nav>
@@ -48,7 +48,9 @@
       <section class="space-y-5">
         <div class="space-y-1.5">
           <label for="site-url" class="label">Website URL</label>
-          <input id="site-url" type="url" class="input" placeholder="https://yourcompany.com" autofocus />
+          <input id="site-url" type="url" class="input" placeholder="https://yourcompany.com" aria-describedby="site-url-helper site-url-error" autofocus />
+          <p id="site-url-helper" class="text-xs text-muted-foreground">Include https:// — we scan up to 10 key pages via your sitemap.</p>
+          <p id="site-url-error" role="alert" class="hidden text-xs text-destructive"></p>
         </div>
 
         <div class="space-y-1.5">
@@ -60,8 +62,8 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-3 pt-1">
-          <button id="scan-btn" type="button" class="btn">Scan Website &amp; Continue →</button>
-          <button id="skip-scan-btn" type="button" class="btn-ghost btn-sm">No website yet — enter manually</button>
+          <button id="scan-btn" type="button" class="btn" disabled>Scan Website &amp; Continue →</button>
+          <button id="skip-scan-btn" type="button" class="text-sm text-muted-foreground hover:text-foreground underline underline-offset-4 bg-transparent border-0 cursor-pointer">No website yet — enter manually</button>
           <span id="step1-status" class="text-sm text-muted-foreground"></span>
         </div>
       </section>
@@ -203,7 +205,7 @@
           </details>
 
           <div class="flex items-center justify-between pt-2">
-            <button id="back-to-1-btn" type="button" class="btn-ghost btn-sm">← Back</button>
+            <button id="back-to-1-btn" type="button" class="text-sm text-muted-foreground hover:text-foreground underline underline-offset-4 bg-transparent border-0 cursor-pointer">← Back</button>
             <div class="flex items-center gap-3">
               <span id="step2-status" class="text-sm text-muted-foreground"></span>
               <button id="save-kit-btn" type="button" class="btn">Save &amp; Visual Brand Check →</button>
@@ -221,11 +223,11 @@
           <p>Here is the visual identity captured for your brand kit — palette, typography, and all 5 ready-to-post formats.</p>
         </header>
         <section class="space-y-6">
-          <!-- Brand Identity Specimen -->
-          <div id="identity-specimen" class="rounded-lg border p-5 space-y-4 bg-muted/20"></div>
+          <!-- Brand Identity Specimen (clean, no nested card border) -->
+          <div id="identity-specimen" class="rounded-lg p-5 space-y-4 bg-muted/30"></div>
 
-          <!-- 8-Item Completeness Gate Checklist -->
-          <div id="completeness-checklist" class="rounded-lg border p-4 space-y-2 bg-card"></div>
+          <!-- 8-Item Completeness Gate Checklist (auto-collapses when 8/8 passing) -->
+          <div id="completeness-checklist" class="space-y-2"></div>
 
           <div id="kit-problems" class="hidden alert-destructive"></div>
 
@@ -235,7 +237,7 @@
           </div>
 
           <div class="flex items-center justify-between pt-2">
-            <button id="back-to-2-btn" type="button" class="btn-ghost btn-sm">← Edit Details</button>
+            <button id="back-to-2-btn" type="button" class="text-sm text-muted-foreground hover:text-foreground underline underline-offset-4 bg-transparent border-0 cursor-pointer">← Edit Details</button>
             <div class="flex items-center gap-3">
               <span id="step3-status" class="text-sm text-muted-foreground"></span>
               <button id="approve-kit-btn" type="button" class="btn">Approve Brand Kit &amp; Continue</button>
@@ -278,9 +280,40 @@
       });
     }
 
+    function validateStep1() {
+      const val = $('site-url').value.trim();
+      const valid = /^https?:\/\/[^.\s]+\.[^.\s]+/i.test(val);
+      $('scan-btn').disabled = !valid;
+      if (val && !valid) {
+        $('site-url').setAttribute('aria-invalid', 'true');
+        $('site-url-error').textContent = 'Enter a valid URL starting with https://';
+        $('site-url-error').classList.remove('hidden');
+      } else {
+        $('site-url').removeAttribute('aria-invalid');
+        $('site-url-error').classList.add('hidden');
+      }
+      return valid;
+    }
+    $('site-url').addEventListener('input', validateStep1);
+    $('site-url').addEventListener('blur', validateStep1);
+
+    function validateStep2() {
+      const hasName = $('brand-name').value.trim().length > 0;
+      const hexOk = ['primary-color', 'secondary-color', 'accent-color', 'bg-color'].every((id) =>
+        /^#[0-9a-f]{6}$/i.test($(id).value.trim()),
+      );
+      $('save-kit-btn').disabled = !(hasName && hexOk);
+    }
+    $('brand-name').addEventListener('input', validateStep2);
+
     function bindColor(swatchId, inputId) {
-      $(swatchId).addEventListener('input', (e) => { $(inputId).value = e.target.value; });
-      $(inputId).addEventListener('input', (e) => { if (/^#[0-9a-f]{6}$/i.test(e.target.value)) $(swatchId).value = e.target.value; });
+      $(swatchId).addEventListener('input', (e) => { $(inputId).value = e.target.value; $(inputId).removeAttribute('aria-invalid'); validateStep2(); });
+      $(inputId).addEventListener('input', (e) => {
+        const ok = /^#[0-9a-f]{6}$/i.test(e.target.value.trim());
+        if (ok) { $(swatchId).value = e.target.value.trim(); $(inputId).removeAttribute('aria-invalid'); }
+        else $(inputId).setAttribute('aria-invalid', 'true');
+        validateStep2();
+      });
     }
     bindColor('primary-swatch', 'primary-color');
     bindColor('secondary-swatch', 'secondary-color');
@@ -314,8 +347,10 @@
     }
 
     function renderFontChips(fonts) {
-      detectedFonts = fonts;
-      $('detected-fonts').innerHTML = fonts.map((f) =>
+      // Filter out raw CSS vars or numeric font-weight artifacts
+      const clean = fonts.filter((f) => f && !/^var\(|^\d+$|^inherit$|^initial$/i.test(f.trim()));
+      detectedFonts = clean;
+      $('detected-fonts').innerHTML = clean.map((f) =>
         `<button type="button" class="badge-secondary text-xs cursor-pointer font-chip" data-font="${esc(f)}">${esc(f)}</button>`
       ).join('');
       $('detected-fonts').querySelectorAll('.font-chip').forEach((btn) => {
@@ -324,16 +359,18 @@
     }
 
     $('scan-btn').addEventListener('click', async () => {
+      if (!validateStep1()) return;
       const url = $('site-url').value.trim();
-      if (!url) { $('step1-status').textContent = 'Enter a website URL or click Skip.'; return; }
       $('scan-btn').disabled = true;
       $('step1-status').textContent = 'Scanning website source, sitemap, palette, fonts, and copy…';
+      let succeeded = false;
       try {
         const res = await fetch('/api/onboarding/scan-url', {
           method: 'POST', headers, body: JSON.stringify({ url, guideNotes: guideText }),
         });
         const data = await res.json();
         if (!res.ok) { $('step1-status').textContent = data.error || 'Could not scan website'; return; }
+        succeeded = true;
 
         $('brand-name').value = data.brandName || '';
         setColor('primary-swatch', 'primary-color', data.tokens.primary);
@@ -343,13 +380,13 @@
         if (data.tokens.sansFont) $('sans-font').value = data.tokens.sansFont;
         renderFontChips(data.tokens.fonts || (data.tokens.sansFont ? [data.tokens.sansFont] : []));
         applyVoiceDraft(data.voice);
+        validateStep2();
 
-        // Captured site images
+        // Captured site images (cap to 4 by default to keep density clean)
         capturedImages = Array.isArray(data.images) ? data.images : [];
         crawledCopySamples = Array.isArray(data.tokens?.homepageCopy) ? data.tokens.homepageCopy : [];
-        if (capturedImages.length) {
-          $('captured-images-wrap').classList.remove('hidden');
-          $('captured-images-grid').innerHTML = capturedImages.slice(0, 8).map((img) => `
+        const renderImages = (limit) => {
+          $('captured-images-grid').innerHTML = capturedImages.slice(0, limit).map((img) => `
             <div class="border rounded p-2 space-y-1 bg-card">
               <img src="${esc(img.url)}" alt="${esc(img.alt || 'Brand media')}" class="w-full h-20 object-contain bg-muted/40 rounded" />
               <div class="flex items-center justify-between text-[11px] text-muted-foreground">
@@ -358,6 +395,10 @@
               </div>
             </div>
           `).join('');
+        };
+        if (capturedImages.length) {
+          $('captured-images-wrap').classList.remove('hidden');
+          renderImages(4);
         } else {
           $('captured-images-wrap').classList.add('hidden');
         }
@@ -379,7 +420,7 @@
         goStep(2);
       } finally {
         $('scan-btn').disabled = false;
-        $('step1-status').textContent = '';
+        if (succeeded) $('step1-status').textContent = '';
       }
     });
 
@@ -538,23 +579,25 @@
 
       renderIdentitySpecimen(brandName, colors, sansFont, detectedFonts);
 
-      // Render 8-item completeness gate
+      // Render 8-item completeness gate (collapsed summary when 8/8 passing, open when gaps remain)
       const comp = data.completeness;
       if (comp) {
         $('completeness-pill').textContent = `${comp.score}/${comp.total} ready`;
         $('completeness-checklist').innerHTML = `
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-medium">Brand Kit Completeness (${comp.score}/${comp.total})</h3>
-            <span class="${comp.ready ? 'badge' : 'badge-destructive'} text-xs">${comp.ready ? 'All requirements met' : 'Complete remaining gaps to approve'}</span>
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
-            ${comp.items.map((it) => `
-              <div class="flex items-center justify-between text-xs border rounded px-3 py-2">
-                <span><strong>${esc(it.label)}</strong> <span class="text-muted-foreground">— ${esc(it.reason)}</span></span>
-                <span class="${it.status === 'pass' ? 'badge-secondary' : 'badge-destructive'} text-[10px]">${it.status === 'pass' ? 'PASS' : 'MISSING'}</span>
-              </div>
-            `).join('')}
-          </div>
+          <details ${comp.ready ? '' : 'open'} class="rounded-lg border px-4 py-3 bg-card">
+            <summary class="cursor-pointer flex items-center justify-between text-sm font-medium list-none">
+              <span>Brand Kit Completeness (${comp.score}/${comp.total})</span>
+              <span class="${comp.ready ? 'badge' : 'badge-destructive'} text-xs">${comp.ready ? 'All requirements met · View details' : 'Complete remaining gaps to approve'}</span>
+            </summary>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-3">
+              ${comp.items.map((it) => `
+                <div class="flex items-center justify-between text-xs border rounded px-3 py-2">
+                  <span><strong>${esc(it.label)}</strong> <span class="text-muted-foreground">— ${esc(it.reason)}</span></span>
+                  <span class="${it.status === 'pass' ? 'badge-secondary' : 'badge-destructive'} text-[10px]">${it.status === 'pass' ? 'PASS' : 'MISSING'}</span>
+                </div>
+              `).join('')}
+            </div>
+          </details>
         `;
         $('approve-kit-btn').disabled = !comp.ready;
       }

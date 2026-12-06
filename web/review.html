@@ -25,13 +25,13 @@
   </header>
 
   <main class="max-w-6xl mx-auto px-6 py-8 space-y-8">
-    <!-- Phase 2 Intake: Source + Audience + Goal -->
-    <section class="card">
-      <header>
-        <h2>Create New Campaign Assets</h2>
-        <p>Paste a customer story, call transcript, brief, or email. Pick who you're talking to and what you want them to do.</p>
-      </header>
-      <section class="space-y-4">
+    <!-- Phase 2 Intake: Collapsible once campaigns exist so Review stays above the fold -->
+    <details id="intake-drawer" open class="card">
+      <summary class="cursor-pointer font-semibold text-base list-none flex items-center justify-between">
+        <span>+ New Campaign Brief</span>
+        <span class="text-xs font-normal text-muted-foreground">Paste source material, pick audience &amp; goal</span>
+      </summary>
+      <section class="space-y-4 pt-4">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="space-y-1.5">
             <label for="audience-select" class="label">Audience</label>
@@ -43,20 +43,22 @@
             </select>
           </div>
           <div class="space-y-1.5">
-            <label for="goal-input" class="label">Goal</label>
+            <label for="goal-input" class="label">Goal <span class="text-xs text-muted-foreground font-normal">(optional)</span></label>
             <input id="goal-input" type="text" class="input" placeholder="e.g. Book 15-minute product demos" />
+            <p class="text-xs text-muted-foreground">What action should readers take after seeing this campaign?</p>
           </div>
         </div>
         <div class="space-y-1.5">
           <label for="source-text" class="label">Source Material</label>
-          <textarea id="source-text" class="textarea min-h-32" placeholder="Paste customer story, transcript, launch brief, or email…"></textarea>
+          <textarea id="source-text" class="textarea min-h-32" aria-describedby="source-helper" placeholder="Paste customer story, transcript, launch brief, or email…"></textarea>
+          <p id="source-helper" class="text-xs text-muted-foreground">Every stat and quote in your assets comes strictly from this source.</p>
         </div>
         <div class="flex items-center gap-3">
-          <button id="submit-intake-btn" type="button" class="btn">Generate On-Brand Assets</button>
-          <span id="intake-status" class="text-sm text-muted-foreground"></span>
+          <button id="submit-intake-btn" type="button" class="btn" disabled>Generate On-Brand Assets</button>
+          <span id="intake-status" role="alert" class="text-sm text-muted-foreground"></span>
         </div>
       </section>
-    </section>
+    </details>
 
     <!-- Active Sources & Asset Review -->
     <section class="space-y-4">
@@ -83,10 +85,14 @@
         <p>Want a different angle across the set? Send feedback back to your assistant.</p>
       </header>
       <section class="space-y-3">
-        <textarea id="revise-notes" class="textarea min-h-24" placeholder="e.g. Make the LinkedIn hook punchier and focus on charting time saved."></textarea>
+        <div class="space-y-1.5">
+          <label for="revise-notes" class="label">Revision Feedback</label>
+          <textarea id="revise-notes" class="textarea min-h-24" placeholder="e.g. Make the LinkedIn hook punchier and focus on charting time saved."></textarea>
+          <p class="text-xs text-muted-foreground">Applies across the campaign set while keeping layout locked.</p>
+        </div>
         <div class="flex items-center gap-3">
-          <button id="send-revise-btn" type="button" class="btn-outline">Send Feedback to Assistant</button>
-          <span id="revise-status" class="text-sm text-muted-foreground"></span>
+          <button id="send-revise-btn" type="button" class="btn-outline" disabled>Send Feedback to Assistant</button>
+          <span id="revise-status" role="alert" class="text-sm text-muted-foreground"></span>
         </div>
       </section>
     </section>
@@ -119,8 +125,10 @@
       if (!stories.length) {
         select.innerHTML = '<option value="">No campaigns yet</option>';
         $('assets-grid').innerHTML = '';
+        $('intake-drawer').open = true;
         return;
       }
+      $('intake-drawer').open = false;
       select.innerHTML = stories.map((s) => `<option value="${s.storyId}">${s.storyId}</option>`).join('');
       if (!currentStoryId || !stories.some((s) => s.storyId === currentStoryId)) {
         currentStoryId = stories[0].storyId;
@@ -235,6 +243,13 @@
     $('story-select').addEventListener('change', (e) => {
       currentStoryId = e.target.value;
       loadStoryView(currentStoryId);
+    });
+
+    $('source-text').addEventListener('input', () => {
+      $('submit-intake-btn').disabled = !$('source-text').value.trim();
+    });
+    $('revise-notes').addEventListener('input', () => {
+      $('send-revise-btn').disabled = !$('revise-notes').value.trim();
     });
 
     $('submit-intake-btn').addEventListener('click', async () => {
