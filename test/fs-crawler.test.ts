@@ -41,8 +41,8 @@ describe('classifyLocalImageRole', () => {
     expect(classifyLocalImageRole('assets/partner-logo-stripe.png')).toBe('client.logo');
     expect(classifyLocalImageRole('avatars/dr-jane-smith.jpg')).toBe('client.avatar');
     expect(classifyLocalImageRole('team/ceo-headshot.png')).toBe('client.avatar');
-    expect(classifyLocalImageRole('blog/2026-ai-guide.png')).toBe('blog-tile');
-    expect(classifyLocalImageRole('editorial/og-image-launch.jpg')).toBe('blog-tile');
+    expect(classifyLocalImageRole('blog/2026-ai-guide.png')).toBe('thumbnail');
+    expect(classifyLocalImageRole('editorial/og-image-launch.jpg')).toBe('thumbnail');
     expect(classifyLocalImageRole('backgrounds/hero-mesh-gradient.png')).toBe('decoration');
     expect(classifyLocalImageRole('assets/subtle-wave-pattern.svg')).toBe('decoration');
     expect(classifyLocalImageRole('photos/office-collaboration.jpg')).toBe('lifestyle');

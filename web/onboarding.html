@@ -67,6 +67,20 @@
     .media-card { cursor: pointer; transition: border-color 140ms, box-shadow 140ms; }
     .media-card:hover { border-color: #71717a; }
     .media-card.selected { border-color: var(--aa-ink); box-shadow: 0 0 0 1px var(--aa-ink); }
+    /* Neutral checkerboard backdrop so white-on-transparent SVGs and dark logos are both clearly visible */
+    .media-checker {
+      background-color: #e4e4e7;
+      background-image:
+        linear-gradient(45deg, #d4d4d8 25%, transparent 25%),
+        linear-gradient(-45deg, #d4d4d8 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #d4d4d8 75%),
+        linear-gradient(-45deg, transparent 75%, #d4d4d8 75%);
+      background-size: 12px 12px;
+      background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+    }
+    .media-checker-dark { background: #18181b; }
+    dialog#media-preview-dialog { margin: 8vh auto auto; padding: 0; border-radius: 0.75rem; }
+    dialog#media-preview-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 
     .extra-tab {
       flex: 1; text-align: left; padding: 0.65rem 0.8rem; border-radius: 0.55rem;
@@ -245,25 +259,32 @@
               <button id="media-dialog-x" type="button" class="btn-aa py-0.5 px-2 text-xs" aria-label="Close">×</button>
             </header>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
-              <div class="rounded-lg border bg-muted/40 p-3 flex flex-col items-center justify-center gap-2 min-h-60">
-                <img id="media-edit-thumb" src="" alt="" class="max-h-64 w-full object-contain rounded" />
-                <span id="media-edit-meta" class="text-[11px] font-mono text-muted-foreground"></span>
+              <div class="space-y-2">
+                <div id="media-preview-stage" class="rounded-lg border media-checker p-3 flex flex-col items-center justify-center gap-2 min-h-60">
+                  <img id="media-edit-thumb" src="" alt="" class="max-h-64 w-full object-contain rounded" />
+                </div>
+                <div class="flex items-center justify-between text-[11px] font-mono text-muted-foreground">
+                  <span id="media-edit-meta"></span>
+                  <button id="media-bg-toggle" type="button" class="btn-aa py-0.5 px-2 text-[10px]">Toggle Dark Bg</button>
+                </div>
               </div>
               <div class="space-y-3">
                 <div class="space-y-1">
                   <label for="media-edit-role" class="label text-xs">Asset Role</label>
                   <select id="media-edit-role" class="select text-sm">
-                    <option value="company.logo">company.logo</option>
+                    <option value="company.logo">company.logo (SVG/PNG)</option>
+                    <option value="client.logo">client.logo (SVG/PNG)</option>
+                    <option value="product">product (UI present)</option>
+                    <option value="lifestyle">lifestyle (human/context)</option>
+                    <option value="client.avatar">client.avatar (photo)</option>
+                    <option value="employee.avatar">employee.avatar (photo)</option>
+                    <option value="og:image">og:image (share card)</option>
+                    <option value="thumbnail">thumbnail (editorial)</option>
+                    <option value="icon">icon (vector)</option>
+                    <option value="decoration">decoration (bg/mesh)</option>
                     <option value="brand-asset">brand-asset</option>
-                    <option value="icon">icon</option>
-                    <option value="product">product</option>
-                    <option value="lifestyle">lifestyle</option>
-                    <option value="client.logo">client.logo</option>
-                    <option value="client.avatar">client.avatar</option>
-                    <option value="employee.avatar">employee.avatar</option>
-                    <option value="blog-tile">blog-tile</option>
-                    <option value="decoration">decoration</option>
                   </select>
+                  <p id="media-role-desc" class="text-[11px] text-muted-foreground"></p>
                 </div>
                 <div class="space-y-1">
                   <label for="media-edit-alt" class="label text-xs">Label / Description</label>
@@ -984,7 +1005,27 @@
       if (/^https?:\/\//i.test(img.url)) return `/api/onboarding/media-proxy?url=${encodeURIComponent(img.url)}`;
       return '';
     }
+    const ROLE_DESCRIPTIONS = {
+      'company.logo': 'Primary company wordmark or emblem (SVG or PNG only).',
+      'client.logo': 'Customer, partner, or press logo (SVG or PNG only).',
+      product: 'Product UI screenshot, dashboard, screen, chart, or workflow with visible UI elements.',
+      lifestyle: 'Authentic human, clinical, or environmental photography without software UI chrome.',
+      'client.avatar': 'Real customer/member headshot portrait (JPG/WEBP/AVIF; excludes SVG/PNG).',
+      'employee.avatar': 'Founder, executive, medical board, or team portrait (JPG/WEBP/AVIF; excludes SVG/PNG).',
+      'og:image': 'OpenGraph social share card from homepage or secondary pages.',
+      thumbnail: 'Editorial article, case-study, or card thumbnail visual.',
+      icon: 'Small vector UI or feature icon (SVG).',
+      decoration: 'Background mesh, wave, texture, gradient, or abstract shape.',
+      'brand-asset': 'Supporting brand mark, badge, or official visual asset.',
+    };
     const mediaDialog = $('media-preview-dialog');
+    let previewDarkBg = false;
+    $('media-bg-toggle').addEventListener('click', () => {
+      previewDarkBg = !previewDarkBg;
+      $('media-preview-stage').classList.toggle('media-checker-dark', previewDarkBg);
+      $('media-preview-stage').classList.toggle('media-checker', !previewDarkBg);
+      $('media-bg-toggle').textContent = previewDarkBg ? 'Toggle Checker Bg' : 'Toggle Dark Bg';
+    });
     function openMediaDialog(idx) {
       editingMediaIdx = idx;
       const img = capturedImages[idx];
@@ -993,6 +1034,7 @@
       $('media-edit-meta').textContent = `${(img.format || 'img').toUpperCase()} · ${img.role}`;
       $('media-edit-alt').value = img.alt || '';
       $('media-edit-role').value = img.role || 'lifestyle';
+      $('media-role-desc').textContent = ROLE_DESCRIPTIONS[img.role] || '';
       if (!mediaDialog.open) mediaDialog.showModal();
     }
     function closeMediaDialog() {
@@ -1010,6 +1052,7 @@
       if (editingMediaIdx !== null && capturedImages[editingMediaIdx]) {
         capturedImages[editingMediaIdx].role = $('media-edit-role').value;
         $('media-edit-meta').textContent = `${(capturedImages[editingMediaIdx].format || 'img').toUpperCase()} · ${capturedImages[editingMediaIdx].role}`;
+        $('media-role-desc').textContent = ROLE_DESCRIPTIONS[capturedImages[editingMediaIdx].role] || '';
       }
     });
     $('media-edit-remove').addEventListener('click', () => {
@@ -1020,7 +1063,7 @@
 
     function renderCapturedMedia() {
       const grid = $('captured-images-grid');
-      const roles = ['all', 'company.logo', 'brand-asset', 'icon', 'product', 'lifestyle', 'client.logo', 'client.avatar', 'employee.avatar', 'blog-tile', 'decoration'];
+      const roles = ['all', 'company.logo', 'client.logo', 'product', 'lifestyle', 'client.avatar', 'employee.avatar', 'og:image', 'thumbnail', 'icon', 'decoration', 'brand-asset'];
       const counts = { all: capturedImages.length };
       for (const img of capturedImages) counts[img.role] = (counts[img.role] || 0) + 1;
 
@@ -1039,9 +1082,10 @@
 
       grid.innerHTML = visible.map(({ img, idx }) => {
         const src = mediaSrcFor(img);
+        const bgCls = img.format === 'svg' || img.role === 'icon' || img.role === 'company.logo' || img.role === 'client.logo' ? 'media-checker' : 'bg-muted/40';
         return `
           <div class="media-card border rounded-md p-1.5 space-y-1 bg-card ${editingMediaIdx === idx ? 'selected' : ''}" data-idx="${idx}">
-            ${src ? `<img src="${esc(src)}" alt="${esc(img.alt || 'Brand media')}" loading="lazy" class="w-full h-20 object-contain bg-muted/40 rounded" />` : `<div class="w-full h-20 flex items-center justify-center bg-muted/40 rounded text-[10px] font-mono text-muted-foreground p-1 truncate">${esc(img.alt)}</div>`}
+            ${src ? `<img src="${esc(src)}" alt="${esc(img.alt || 'Brand media')}" loading="lazy" class="w-full h-20 object-contain ${bgCls} rounded p-0.5" />` : `<div class="w-full h-20 flex items-center justify-center bg-muted/40 rounded text-[10px] font-mono text-muted-foreground p-1 truncate">${esc(img.alt)}</div>`}
             <div class="flex items-center justify-between gap-1 text-[10px]">
               <span class="badge-secondary text-[10px] truncate">${esc(img.role)}</span>
               <span class="text-muted-foreground uppercase">${esc(img.format === 'unknown' ? 'img' : img.format)}</span>

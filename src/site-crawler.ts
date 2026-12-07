@@ -62,7 +62,23 @@ export type SiteImageRole =
   | 'client.logo'
   | 'client.avatar'
   | 'employee.avatar'
-  | 'blog-tile';
+  | 'og:image'
+  | 'thumbnail';
+
+export const MEDIA_ROLE_DESCRIPTIONS: Record<SiteImageRole, string> = {
+  'company.logo': 'Primary company wordmark or emblem (SVG or PNG only).',
+  'brand-asset': 'Supporting brand mark, badge, or official visual asset.',
+  'client.logo': 'Customer, partner, or press logo (SVG or PNG only).',
+  'client.avatar': 'Real customer or member headshot/portrait (JPG/WEBP/AVIF; excludes SVG/PNG).',
+  'employee.avatar': 'Founder, executive, medical board, or team member portrait (JPG/WEBP/AVIF; excludes SVG/PNG).',
+  product: 'Product UI screenshot, dashboard, mobile/desktop screen, chart, or workflow with visible UI elements.',
+  lifestyle: 'Authentic human, clinical, or environmental photography without software UI chrome.',
+  'og:image': 'OpenGraph social share card captured from homepage and secondary pages (>3 pages).',
+  thumbnail: 'Editorial article, case-study, or card thumbnail visual.',
+  icon: 'Small vector UI or feature icon (SVG).',
+  decoration: 'Background mesh, wave, texture, gradient, or abstract shape.',
+  'default-image': 'General fallback brand photography.',
+};
 
 export type SiteImage = {
   url: string;
@@ -943,22 +959,35 @@ function pickBestSrcset(srcset: string | null, baseUrl: string): string | null {
 
 function classifyMediaRole(url: string, alt: string, cls: string, pageUrl = ''): SiteImageRole {
   const hay = `${url} ${alt} ${cls}`.toLowerCase();
-  if (/\/blog\b|\/insights\b|\/articles?\b|\/news\b/i.test(pageUrl) && !/avatar|headshot|logo/i.test(hay)) {
-    return 'blog-tile';
+  const fmt = inferImageFormat(url);
+  const isLogoFormat = fmt === 'svg' || fmt === 'png' || fmt === 'unknown';
+  const isPhotoFormat = fmt === 'jpg' || fmt === 'webp' || fmt === 'avif' || fmt === 'unknown';
+
+  // 1. Product shots MUST show UI/software/interface signals
+  if (/(?:product[-_\s]?ui|dashboard|screenshot|app[-_\s]?screen|interface|workflow|chart|analytics|mobile[-_\s]?ui|desktop[-_\s]?ui|device[-_\s]?mockup|pulse[-_\s]?meter|waveform|ehr|oasis|biomarker|panel[-_\s]?ui|demo[-_\s]?screen|table[-_\s]?ui|card[-_\s]?ui)/i.test(hay)) {
+    return 'product';
   }
-  if (/(?:^|\b)(?:dr\.?\s+|cmo|cto|ceo|co-founder|founder|advisor|board|leadership|medical\s+board|chief\s+medical|team[-_\s]?member|employee|staff|executive)\b/i.test(hay)) {
+  // 2. Employee & client avatars (photo formats only — exclude svg/png logos)
+  if (isPhotoFormat && /(?:^|\b)(?:dr\.?\s+|cmo|cto|ceo|co-founder|founder|advisor|board|leadership|medical\s+board|chief\s+medical|team[-_\s]?member|employee|staff|executive)\b/i.test(hay)) {
     return 'employee.avatar';
   }
-  if (/avatar|headshot|portrait|testimonial|member[-_\s]?story|customer[-_\s]?story|author|profile/i.test(hay)) {
+  if (isPhotoFormat && /avatar|headshot|portrait|testimonial|member[-_\s]?story|customer[-_\s]?story|author|profile/i.test(hay)) {
     return 'client.avatar';
   }
-  if (/customer[-_\s]?logo|client[-_\s]?logo|partner[-_\s]?logo|trust|home\s*care|home\s*health|san\s*antonio|commonwealth|summit|time\s*100|fast\s*company|forbes|techcrunch|logo[-_\s]?(wall|bar|strip|grid)|agency/i.test(hay)) {
+  // 3. Client / partner / press logos (SVG or PNG only)
+  if (isLogoFormat && /customer[-_\s]?logo|client[-_\s]?logo|partner[-_\s]?logo|trust|home\s*care|home\s*health|san\s*antonio|commonwealth|summit|expand\s*health|time\s*100|fast\s*company|forbes|techcrunch|logo[-_\s]?(wall|bar|strip|grid)|agency/i.test(hay)) {
     return 'client.logo';
   }
+  // 4. Decorations (backgrounds, meshes, waves, gradients)
   if (/bg|background|pattern|wave|mesh|gradient|blur|blob|shape|grid|decor|texture|abstract/i.test(hay)) {
     return 'decoration';
   }
-  if (/product|dashboard|app|screen|ui|card|interface|workflow|chart|analytics|mobile|desktop|device|demo|pulse|waveform|ehr|oasis|lab|biomarker|panel/i.test(hay)) {
+  // 5. Editorial thumbnails on blog/insights/articles
+  if (/\/blog\b|\/insights\b|\/articles?\b|\/news\b/i.test(pageUrl)) {
+    return 'thumbnail';
+  }
+  // 6. Broader UI / product check (require UI keyword, never plain logos)
+  if (/\b(?:ui|app|screen|dashboard|software|platform|mobile|desktop|mockup|widget|portal)\b/i.test(hay) && !/logo|wordmark/i.test(hay)) {
     return 'product';
   }
   return 'lifestyle';
@@ -1012,6 +1041,14 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
   const addImage = (url: string | null, alt: string, role: SiteImage['role']): void => {
     if (!url || seen.has(url) || isBlockedUrl(url)) return;
     if (/favicon|apple-touch-icon|manifest-icon|mstile|16x16|32x32/i.test(url)) return;
+    const fmt = inferImageFormat(url);
+    // Enforce format rules: company.logo & client.logo must be SVG or PNG (or unknown CDN URL); avatars exclude SVG/PNG
+    if ((role === 'company.logo' || role === 'client.logo') && fmt !== 'svg' && fmt !== 'png' && fmt !== 'unknown') {
+      return;
+    }
+    if ((role === 'client.avatar' || role === 'employee.avatar') && (fmt === 'svg' || fmt === 'png')) {
+      return;
+    }
     if (role === 'company.logo' || role === 'brand-asset') {
       if (logoCount >= 2) return;
       logoCount++;
@@ -1020,7 +1057,8 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
     images.push({
       url,
       alt: alt.trim() || role,
-      format: inferImageFormat(url),
+      description: MEDIA_ROLE_DESCRIPTIONS[role],
+      format: fmt,
       role,
     });
   };
@@ -1130,9 +1168,9 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
     }
   }
 
-  // 5. OpenGraph image fallback if we still have room
+  // 5. OpenGraph social card (captured across homepage + secondary pages)
   if (og.image) {
-    addImage(og.image, og.title ?? 'Social preview', 'product');
+    addImage(og.image, og.title ?? 'OpenGraph social card', 'og:image');
   }
 
   return images;
@@ -1454,10 +1492,30 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const targetUrls = ranked.slice(0, maxPages);
   const subPageUrls = targetUrls.filter((u) => u !== homeUrl);
 
+  // Extract structured Core Offerings from sitemap/nav URLs (/platform/{x}, /products/{x}, /services/{x}, /solutions/{x}, /offerings/{x})
+  const urlOfferings: string[] = [];
+  const offeringUrlRe = /^\/(?:platform|products?|services?|solutions?|offerings?|features?)\/([a-z0-9-]+)\/?$/i;
+  for (const rawUrl of candidatePool) {
+    try {
+      const p = new URL(rawUrl).pathname;
+      const om = offeringUrlRe.exec(p);
+      if (om) {
+        const label = om[1]
+          .split(/[-_]+/)
+          .filter(Boolean)
+          .map((w) => (w.length <= 3 && /^(?:ai|qa|ehr|emr|api|rcm|cdi|mri|ct)$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+          .join(' ');
+        if (label.length >= 2 && label.length <= 42) urlOfferings.push(label);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   // Aggregate semantic content & images with true quota-driven early-stop loop
   const crawledPages: Array<{ url: string; html: string }> = [];
   const allCopy: string[] = [];
-  const allOfferings: string[] = [...jsonLd.productNames];
+  const allOfferings: string[] = [...urlOfferings, ...jsonLd.productNames];
   const allCtas: string[] = [];
   const allAudiences: string[] = [];
   const allTestimonials: SiteTestimonial[] = [];
@@ -1545,7 +1603,8 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   pickRole('client.logo', 6);
   pickRole('client.avatar', 4);
   pickRole('employee.avatar', 4);
-  pickRole('blog-tile', 4);
+  pickRole('og:image', 5);
+  pickRole('thumbnail', 4);
   pickRole('decoration', 6);
   for (const img of dedupedImages) {
     if (selectedImages.length >= 50) break;

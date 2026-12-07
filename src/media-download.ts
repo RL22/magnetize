@@ -32,7 +32,8 @@ function prefixForRole(role: SiteImageRole): string {
     case 'client.logo': return 'client-logo';
     case 'client.avatar': return 'client-avatar';
     case 'employee.avatar': return 'employee-avatar';
-    case 'blog-tile': return 'blog';
+    case 'og:image': return 'og-image';
+    case 'thumbnail': return 'thumbnail';
     default: return 'lifestyle';
   }
 }
@@ -55,7 +56,8 @@ export async function downloadCapturedMedia(
     'client.logo': 6,
     'client.avatar': 4,
     'employee.avatar': 4,
-    'blog-tile': 4,
+    'og:image': 5,
+    thumbnail: 4,
     lifestyle: 6,
     decoration: 6,
     'default-image': 4,

@@ -450,7 +450,7 @@ export function classifyLocalImageRole(relativePath: string): SiteImageRole {
     /(?:^|\/)(?:blog|articles?|insights?|news|editorial|thumbnails?)(?:\/|$)/.test(dirPath) ||
     /(?:^|[-_])(blog|article|insight|tile|thumbnail|og[-_]?image|social[-_]?card)(?:$|[-_])/.test(stem)
   ) {
-    return 'blog-tile';
+    return 'thumbnail';
   }
 
   // 6. Decorations / backgrounds / patterns
@@ -499,7 +499,7 @@ function selectBalancedVisualAssets(
   pickRole('icon', 8);
   pickRole('client.logo', 6);
   pickRole('client.avatar', 4);
-  pickRole('blog-tile', 4);
+  pickRole('thumbnail', 4);
 
   for (const asset of allAssets) {
     if (selected.length >= maxAssets) break;
