@@ -31,6 +31,7 @@ function prefixForRole(role: SiteImageRole): string {
     case 'icon': return 'icon';
     case 'client.logo': return 'client-logo';
     case 'client.avatar': return 'client-avatar';
+    case 'employee.avatar': return 'employee-avatar';
     case 'blog-tile': return 'blog';
     default: return 'lifestyle';
   }
@@ -48,12 +49,13 @@ export async function downloadCapturedMedia(
 
   const limits: Record<SiteImageRole, number> = {
     'brand-asset': 2,
-    icon: 10,
-    product: 14,
-    'client.logo': 8,
-    'client.avatar': 6,
-    'blog-tile': 6,
-    lifestyle: 8,
+    icon: 8,
+    product: 10,
+    'client.logo': 6,
+    'client.avatar': 4,
+    'employee.avatar': 4,
+    'blog-tile': 4,
+    lifestyle: 6,
     decoration: 6,
     'default-image': 4,
   };

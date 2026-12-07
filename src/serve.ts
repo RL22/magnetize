@@ -16,6 +16,7 @@ import { checkKit } from './kit-tools';
 import { initBrandKit } from './onboarding';
 import { extractUrlTokens } from './url-tokens';
 import { crawlSite, isBlockedUrl } from './site-crawler';
+import { crawlBrandDirectory } from './fs-crawler';
 import { mineVoiceAndLexicon } from './voice-miner';
 import { readGuide } from './kit-guide';
 import { renderSmokePreview, SMOKE_FAMILIES, STUDIO_SMOKE_FAMILIES, type SmokeFamily } from './smoke-preview';
@@ -133,19 +134,30 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
     if (path === '/api/brand-kit') {
       const kit = loadKit(activeKitDir());
       let audiences: string[] = [];
+      let oneLiner = '';
+      let offerings: string[] = [];
       try {
         const bizPath = join(kit.dir, 'sources', 'business.json');
         if (existsSync(bizPath)) {
-          const biz = JSON.parse(readFileSync(bizPath, 'utf8')) as { audiences?: string[] };
+          const biz = JSON.parse(readFileSync(bizPath, 'utf8')) as {
+            audiences?: string[];
+            oneLiner?: string;
+            offerings?: string[];
+          };
           if (Array.isArray(biz.audiences)) audiences = biz.audiences;
+          if (typeof biz.oneLiner === 'string') oneLiner = biz.oneLiner;
+          if (Array.isArray(biz.offerings)) offerings = biz.offerings;
         }
       } catch {}
       return {
+        slug: kit.config.name,
         brandName: kit.config.brandName,
         colors: kit.tokens.colors ?? {},
         isSample: kit.config.name === 'sample',
         sansFont: kit.tokens.fonts?.sans ?? null,
         audiences,
+        oneLiner,
+        offerings,
       };
     }
     if (path === '/api/counter') return counter(root);
@@ -262,6 +274,37 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
       missing,
     };
   }
+  if (path === '/api/onboarding/scan-folder') {
+    const folderPath = need(body.folderPath, 'folder path').trim();
+    const guideNotes = typeof body.guideNotes === 'string' ? body.guideNotes : '';
+    const crawl = await crawlBrandDirectory(folderPath);
+    const voice = mineVoiceAndLexicon(crawl.brandName, crawl.copySamples, guideNotes);
+    return {
+      brandName: crawl.brandName,
+      tokens: { ...crawl.tokens, homepageCopy: crawl.copySamples },
+      voice,
+      business: crawl.business,
+      opengraph: crawl.opengraph,
+      images: crawl.images,
+      pagesCrawled: crawl.pagesCrawled,
+      fontsDetected: crawl.fontFiles,
+      guidesDetected: crawl.guideFiles,
+      templatesDetected: crawl.templateCandidates,
+      missing: [],
+    };
+  }
+  if (path === '/api/onboarding/activate-kit') {
+    const slug = need(body.slug, 'kit slug').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new HttpError(400, 'invalid kit slug');
+    const kitsDir = process.env.MAGNETIZE_HOME
+      ? join(process.env.MAGNETIZE_HOME, 'brand-kit')
+      : process.env.DIALED_BRAND_KITS_DIR || KITS_DIR;
+    const dir = join(kitsDir, slug);
+    if (!existsSync(dir)) throw new HttpError(404, 'no such kit');
+    process.env.MAGNETIZE_KIT = slug;
+    process.env.DIALED_BRAND_KIT = slug;
+    return { ok: true, slug, kitDir: dir, reviewUrl: `/review?kit=${encodeURIComponent(slug)}&new=1` };
+  }
   if (path === '/api/onboarding/parse-guide') {
     const filename = need(body.filename, 'filename');
     const base64 = need(body.contentBase64, 'file content');
@@ -325,6 +368,12 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
       }
       if (Array.isArray(body.fonts) && body.fonts.length) {
         existingTokens.fonts = { ...(existingTokens.fonts ?? {}), detected: body.fonts };
+      }
+      if (Array.isArray(body.fontDetails) && body.fontDetails.length) {
+        existingTokens.fonts = { ...(existingTokens.fonts ?? {}), details: body.fontDetails };
+      }
+      if (Array.isArray(body.typeScale) && body.typeScale.length) {
+        existingTokens.typography = { ...(existingTokens.typography ?? {}), scale: body.typeScale };
       }
       writeFileSync(tokensPath, JSON.stringify(existingTokens, null, 2) + '\n');
       syncKitTheme(dir);

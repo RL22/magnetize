@@ -53,8 +53,9 @@
           <textarea id="source-text" class="textarea min-h-32" aria-describedby="source-helper" placeholder="Paste customer story, transcript, launch brief, or email…"></textarea>
           <p id="source-helper" class="text-xs text-muted-foreground">Every stat and quote in your assets comes strictly from this source.</p>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           <button id="submit-intake-btn" type="button" class="btn" disabled>Generate On-Brand Assets</button>
+          <button id="starter-brief-btn" type="button" class="hidden btn-outline btn-sm">Use my brand positioning as a test brief</button>
           <span id="intake-status" role="alert" class="text-sm text-muted-foreground"></span>
         </div>
       </section>
@@ -115,6 +116,23 @@
         $('audience-select').innerHTML = kit.audiences
           .map((a) => `<option value="${esc(a)}">${esc(a)}</option>`)
           .join('');
+      }
+      if (kit.oneLiner || (Array.isArray(kit.offerings) && kit.offerings.length)) {
+        const starterBtn = $('starter-brief-btn');
+        starterBtn.classList.remove('hidden');
+        starterBtn.onclick = () => {
+          const lines = [
+            `Brand: ${kit.brandName}`,
+            kit.oneLiner ? `Positioning: ${kit.oneLiner}` : '',
+            Array.isArray(kit.offerings) && kit.offerings.length ? `Core offerings: ${kit.offerings.slice(0, 5).join(', ')}` : '',
+          ].filter(Boolean);
+          $('source-text').value = lines.join('\n');
+          $('source-text').dispatchEvent(new Event('input'));
+          $('intake-drawer').open = true;
+        };
+      }
+      if (new URLSearchParams(location.search).get('new') === '1') {
+        $('intake-drawer').open = true;
       }
     }
 

@@ -15,6 +15,17 @@ export type SiteGradient = {
   useCase: string;
 };
 
+export type SiteFontDetail = {
+  family: string;
+  role: 'heading' | 'body' | 'mono' | 'accent';
+  weights: string[];
+};
+
+export type SiteTypeScale = {
+  token: string;
+  size: string;
+};
+
 export type SiteTokens = {
   primary: string;
   secondary: string;
@@ -28,6 +39,8 @@ export type SiteTokens = {
   headingFont?: string;
   bodyFont?: string;
   fonts: string[];
+  fontDetails?: SiteFontDetail[];
+  typeScale?: SiteTypeScale[];
   logoUrl: string | null;
 };
 
@@ -47,6 +60,7 @@ export type SiteImageRole =
   | 'icon'
   | 'client.logo'
   | 'client.avatar'
+  | 'employee.avatar'
   | 'blog-tile';
 
 export type SiteImage = {
@@ -494,6 +508,8 @@ type CssTokenSignals = {
   background: string | null;
   text: string | null;
   fonts: string[];
+  fontWeights: Map<string, Set<string>>;
+  typeScale: SiteTypeScale[];
   allColors: string[];
 };
 
@@ -530,15 +546,27 @@ function extractCssSignals(cssText: string): CssTokenSignals {
     background: null,
     text: null,
     fonts: [],
+    fontWeights: new Map(),
+    typeScale: [],
     allColors: [],
   };
 
-  // 1. @font-face font-family (highest priority: real self-hosted brand fonts)
-  const fontFaceRe = /@font-face\s*\{[^}]*font-family\s*:\s*["']?([^;"'}\n]+)["']?/gi;
+  // 1. @font-face font-family + font-weight (highest priority: real self-hosted brand fonts)
+  const fontFaceRe = /@font-face\s*\{([^}]+)\}/gi;
   let m: RegExpExecArray | null;
   while ((m = fontFaceRe.exec(cssText)) !== null) {
-    const family = cleanFontName(m[1]);
-    if (family) signals.fonts.push(family);
+    const block = m[1];
+    const famMatch = /font-family\s*:\s*["']?([^;"'}\n]+)["']?/i.exec(block);
+    if (!famMatch) continue;
+    const family = cleanFontName(famMatch[1]);
+    if (!family) continue;
+    signals.fonts.push(family);
+    const weightMatch = /font-weight\s*:\s*([0-9]{3}(?:\s+[0-9]{3})?|normal|bold|light|medium|semibold)/i.exec(block);
+    if (!signals.fontWeights.has(family)) signals.fontWeights.set(family, new Set());
+    if (weightMatch) {
+      const w = weightMatch[1].trim().toLowerCase();
+      signals.fontWeights.get(family)!.add(w === 'normal' ? '400' : w === 'bold' ? '700' : w);
+    }
   }
 
   // 2. CSS custom properties (--color-*, --brand-*, --font-*, etc.)
@@ -579,9 +607,15 @@ function extractCssSignals(cssText: string): CssTokenSignals {
         }
       }
       signals.allColors.push(color);
-    } else if (/font[-_]?/i.test(name) && !/mono|code/i.test(name)) {
+    } else if (/font[-_]?/i.test(name) && !/size|weight|leading|height/i.test(name)) {
       const firstFont = cleanFontName(val);
       if (firstFont) signals.fonts.push(firstFont);
+    } else if (/^(?:h[1-6]|heading[-_][a-z0-9]+|title[-_][0-9]+|text[-_](?:xs|sm|base|regular|md|lg|xl|2xl|body|caption|title)[-_0-9]*|font[-_]size[-_][a-z0-9]+|stat|pull[-_]quote)$/i.test(name)) {
+      if (/(?:px|rem|em|clamp\()/i.test(val) && signals.typeScale.length < 10) {
+        if (!signals.typeScale.some((t) => t.token === `--${name}`)) {
+          signals.typeScale.push({ token: `--${name}`, size: val.slice(0, 48) });
+        }
+      }
     }
   }
 
@@ -911,19 +945,62 @@ function classifyMediaRole(url: string, alt: string, cls: string, pageUrl = ''):
   if (/\/blog\b|\/insights\b|\/articles?\b|\/news\b/i.test(pageUrl) && !/avatar|headshot|logo/i.test(hay)) {
     return 'blog-tile';
   }
-  if (/avatar|headshot|portrait|ceo|founder|director|nurse|doctor|testimonial|author|profile/i.test(hay)) {
+  if (/(?:^|\b)(?:dr\.?\s+|cmo|cto|ceo|co-founder|founder|advisor|board|leadership|medical\s+board|chief\s+medical|team[-_\s]?member|employee|staff|executive)\b/i.test(hay)) {
+    return 'employee.avatar';
+  }
+  if (/avatar|headshot|portrait|testimonial|member[-_\s]?story|customer[-_\s]?story|author|profile/i.test(hay)) {
     return 'client.avatar';
   }
-  if (/customer[-_\s]?logo|client[-_\s]?logo|partner[-_\s]?logo|trust|home\s*care|home\s*health|san\s*antonio|commonwealth|summit|logo[-_\s]?(wall|bar|strip|grid)|agency/i.test(hay)) {
+  if (/customer[-_\s]?logo|client[-_\s]?logo|partner[-_\s]?logo|trust|home\s*care|home\s*health|san\s*antonio|commonwealth|summit|time\s*100|fast\s*company|forbes|techcrunch|logo[-_\s]?(wall|bar|strip|grid)|agency/i.test(hay)) {
     return 'client.logo';
   }
   if (/bg|background|pattern|wave|mesh|gradient|blur|blob|shape|grid|decor|texture|abstract/i.test(hay)) {
     return 'decoration';
   }
-  if (/product|dashboard|app|screen|ui|card|interface|workflow|chart|analytics|mobile|desktop|device|demo|pulse|waveform|ehr|oasis/i.test(hay)) {
+  if (/product|dashboard|app|screen|ui|card|interface|workflow|chart|analytics|mobile|desktop|device|demo|pulse|waveform|ehr|oasis|lab|biomarker|panel/i.test(hay)) {
     return 'product';
   }
   return 'lifestyle';
+}
+
+function canonicalMediaKey(url: string): string {
+  if (url.startsWith('data:')) return url;
+  try {
+    const parsed = new URL(url);
+    // Strip responsive CDN sizing variants (-800x600, _w1200, @2x) and size query params (w, width, h, q, auto, fm)
+    const cleanPath = parsed.pathname
+      .replace(/-\d{2,4}x\d{2,4}(?=\.[a-z]+$)/i, '')
+      .replace(/(?:@\dx|[-_](?:sm|md|lg|xl|\d{3,4}w?))(?=\.[a-z]+$)/i, '');
+    return `${parsed.origin}${cleanPath}`.toLowerCase();
+  } catch {
+    return url.toLowerCase();
+  }
+}
+
+function estimatedResolutionScore(url: string): number {
+  if (url.startsWith('data:')) return 1000;
+  let score = 0;
+  const qW = /[?&](?:w|width)=(\d{2,4})/i.exec(url);
+  if (qW) score = Math.max(score, Number(qW[1]));
+  const dim = /(\d{2,4})x(\d{2,4})/i.exec(url);
+  if (dim) score = Math.max(score, Number(dim[1]));
+  if (/@3x/i.test(url)) score += 300;
+  else if (/@2x/i.test(url)) score += 200;
+  if (/\.svg(\?|$)/i.test(url)) score += 2000; // vector scales infinitely
+  return score;
+}
+
+function dedupeSizeAware(images: SiteImage[]): SiteImage[] {
+  const bestByKey = new Map<string, { img: SiteImage; score: number }>();
+  for (const img of images) {
+    const key = canonicalMediaKey(img.url);
+    const score = estimatedResolutionScore(img.url);
+    const existing = bestByKey.get(key);
+    if (!existing || score > existing.score) {
+      bestByKey.set(key, { img, score });
+    }
+  }
+  return [...bestByKey.values()].map((v) => v.img);
 }
 
 function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdLogo: string | null): SiteImage[] {
@@ -1083,6 +1160,12 @@ const KNOWN_ICP_ROLES: ReadonlyArray<{ pattern: RegExp; label: string }> = [
   { pattern: /\bengineering\s+teams?\b|\bdevelopers?\b/i, label: 'Engineering Teams' },
   { pattern: /\bfinance\s+teams?\b|\bcfos?\b/i, label: 'Finance Teams' },
   { pattern: /\bsales\s+teams?\b|\brevops\b/i, label: 'Sales & RevOps Teams' },
+  { pattern: /\b(?:longevity|biomarkers?|lab\s+tests?|blood\s+tests?|health\s+membership)\b/i, label: 'Health-Conscious Consumers' },
+  { pattern: /\b(?:preventive|proactive|early\s+detection|whole[- ]body|mri)\b/i, label: 'Preventive Care & Longevity Seekers' },
+  { pattern: /\b(?:family\s+plans?|families|parents)\b/i, label: 'Health-Focused Families' },
+  { pattern: /\b(?:athletes?|performance|wearables?|oura|whoop|apple\s+health)\b/i, label: 'Athletes & Performance Optimizers' },
+  { pattern: /\b(?:chronic|autoimmune|hormone|thyroid|metabolic|symptoms)\b/i, label: 'Patients Managing Complex Health' },
+  { pattern: /\b(?:employers?|benefits|hr\s+leaders?|executive\s+health)\b/i, label: 'Employer Benefits & Executive Health Buyers' },
 ];
 
 function extractPageContent(html: string, pageUrl: string): PageContent {
@@ -1332,6 +1415,25 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const sansFont = bodyFont;
   if (!fonts.length) fonts.push(sansFont);
 
+  const fontDetails: SiteFontDetail[] = fonts.slice(0, 4).map((family, idx) => {
+    const weights = [...(cssSignals.fontWeights.get(family) ?? new Set(['400', '600']))].sort();
+    const role: SiteFontDetail['role'] =
+      /mono|code/i.test(family) ? 'mono'
+      : idx === 0 ? 'heading'
+      : idx === 1 ? 'body'
+      : 'accent';
+    return { family, role, weights: weights.length ? weights : ['400', '600'] };
+  });
+  const typeScale: SiteTypeScale[] = cssSignals.typeScale.length
+    ? cssSignals.typeScale
+    : [
+        { token: '--h1', size: '48px–64px' },
+        { token: '--h2', size: '32px–44px' },
+        { token: '--h3', size: '24px–28px' },
+        { token: '--text-body', size: '16px' },
+        { token: '--text-sm', size: '14px' },
+      ];
+
   // Sitemap-first discovery
   const { sitemapUrl, urls: sitemapUrls } = await discoverSitemapUrls(origin, fetchFn, timeoutMs);
   const candidatePool =
@@ -1407,12 +1509,13 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     }
   }
 
-  // 3. Wide capture up to 50 balanced brand media assets (refinable in Step 3)
+  // 3. Size-aware dedupe (keep largest variant) + template-driven per-role caps (max 50)
+  const dedupedImages = dedupeSizeAware(allImages);
   const selectedImages: SiteImage[] = [];
   const selectedUrls = new Set<string>();
   const pickRole = (role: SiteImageRole, count: number): void => {
     let taken = 0;
-    for (const img of allImages) {
+    for (const img of dedupedImages) {
       if (taken >= count) break;
       if (img.role === role && !selectedUrls.has(img.url)) {
         selectedUrls.add(img.url);
@@ -1421,15 +1524,17 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
       }
     }
   };
+  // Template-driven caps (keeps library balanced without 21-product floods)
   pickRole('brand-asset', 2);
-  pickRole('icon', 10);
-  pickRole('product', 14);
-  pickRole('client.logo', 8);
-  pickRole('client.avatar', 6);
-  pickRole('blog-tile', 6);
-  pickRole('lifestyle', 8);
+  pickRole('icon', 8);
+  pickRole('product', 10);
+  pickRole('lifestyle', 6);
+  pickRole('client.logo', 6);
+  pickRole('client.avatar', 4);
+  pickRole('employee.avatar', 4);
+  pickRole('blog-tile', 4);
   pickRole('decoration', 6);
-  for (const img of allImages) {
+  for (const img of dedupedImages) {
     if (selectedImages.length >= 50) break;
     if (!selectedUrls.has(img.url)) {
       selectedUrls.add(img.url);
@@ -1488,6 +1593,8 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
       headingFont,
       bodyFont,
       fonts,
+      fontDetails,
+      typeScale,
       logoUrl,
     },
     opengraph,
@@ -1496,7 +1603,19 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     business: {
       offerings: dedupeCap(allOfferings, 12),
       ctas: dedupeCap(allCtas, 10),
-      audiences: dedupeCap(allAudiences, 10),
+      audiences: (() => {
+        const base = dedupeCap(allAudiences, 10);
+        if (base.length >= 6) return base;
+        const defaults = [
+          'Executive Decision Makers',
+          'Clinical & Operations Leaders',
+          'Growth & Marketing Teams',
+          'Product & Engineering Leaders',
+          'Channel & Strategic Partners',
+          'End-User Practitioners',
+        ];
+        return dedupeCap([...base, ...defaults], 6);
+      })(),
       testimonials: uniqueTestimonials,
       keyPages: crawledPages.map((p) => p.url),
     },
