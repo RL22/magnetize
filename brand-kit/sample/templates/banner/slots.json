@@ -7,9 +7,53 @@
       "required": true
     },
     {
+      "name": "surface",
+      "kind": "enum",
+      "values": [
+        "alabaster",
+        "night",
+        "cream",
+        "white"
+      ],
+      "required": false,
+      "layouts": [
+        "co-brand",
+        "product-strip"
+      ],
+      "help": "Optional background surface theme."
+    },
+    {
       "name": "image",
       "kind": "image",
-      "required": true
+      "required": true,
+      "layouts": [
+        "header"
+      ]
+    },
+    {
+      "name": "partnerLogo",
+      "kind": "image",
+      "required": true,
+      "mediaRoles": [
+        "client.logo"
+      ],
+      "layouts": [
+        "co-brand"
+      ],
+      "help": "Partner or customer logo (default:client-logo-*)."
+    },
+    {
+      "name": "productImage",
+      "kind": "image",
+      "required": true,
+      "mediaRoles": [
+        "product",
+        "og:image"
+      ],
+      "layouts": [
+        "product-strip"
+      ],
+      "help": "Product UI screenshot (default:product-*)."
     },
     {
       "name": "altText",
@@ -24,15 +68,91 @@
     }
   ],
   "layouts": [
-    "header"
+    "header",
+    "co-brand",
+    "product-strip"
   ],
+  "layers": {
+    "surfaces": [
+      "alabaster",
+      "night",
+      "cream",
+      "white"
+    ],
+    "defaultSurface": "alabaster",
+    "backdrop": "none"
+  },
+  "layoutMeta": {
+    "header": {
+      "defaultSurface": "alabaster",
+      "backdrop": "none",
+      "description": "Email header banner with right-side hero image"
+    },
+    "co-brand": {
+      "requiresMedia": [
+        "client.logo"
+      ],
+      "defaultSurface": "white",
+      "backdrop": "none",
+      "description": "Co-marketing [Brand] x [Partner] banner strip"
+    },
+    "product-strip": {
+      "requiresMedia": [
+        "product"
+      ],
+      "defaultSurface": "night",
+      "backdrop": "none",
+      "description": "Wide product UI showcase banner"
+    }
+  },
   "channels": [
-    "email"
+    "email",
+    "linkedin",
+    "web"
   ],
+  "combos": {
+    "header": [
+      "email"
+    ],
+    "co-brand": [
+      "email",
+      "linkedin",
+      "web"
+    ],
+    "product-strip": [
+      "email",
+      "linkedin",
+      "web"
+    ]
+  },
   "sizes": {
     "header": {
       "width": 1200,
       "height": 400
+    },
+    "co-brand": {
+      "width": 1200,
+      "height": 400
+    },
+    "co-brand@linkedin": {
+      "width": 1584,
+      "height": 396
+    },
+    "co-brand@web": {
+      "width": 1600,
+      "height": 500
+    },
+    "product-strip": {
+      "width": 1200,
+      "height": 400
+    },
+    "product-strip@linkedin": {
+      "width": 1584,
+      "height": 396
+    },
+    "product-strip@web": {
+      "width": 1600,
+      "height": 500
     }
   }
 }

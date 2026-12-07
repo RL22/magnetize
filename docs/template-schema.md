@@ -112,7 +112,7 @@ All 5 layouts accept an optional `surface` enum slot (`alabaster | night | cream
 
 ---
 
-## 5. P1 Roadmap (Next Pass)
-- **`carousel` (1 → 3 layouts):** Add `product-walkthrough` (`requiresMedia: ['product']`) and `customer-spotlight` (`requiresMedia: ['lifestyle']`).
-- **`banner` (1 → 3 layouts):** Add `co-brand` (`requiresMedia: ['client.logo']`) and `product-strip` (`requiresMedia: ['product']`, channels: `email`, `linkedin`, `web`).
-- **`text` (1 → 4 layouts):** Add `launch-release`, `changelog-digest`, and `case-study` structured schemas per [production-asset-workflows.md](production-asset-workflows.md).
+## 5. P1 Family Matrix (Shipped)
+- **`carousel` (1 → 3 layouts):** `story` (5 text slides), `product-walkthrough` (`requiresMedia: ['product']`, 4 slides with framed product UI), and `customer-spotlight` (`requiresMedia: ['lifestyle']`, 4 slides with photo cover + quote).
+- **`banner` (1 → 3 layouts across `email`, `linkedin`, `web`):** `header` (`1200×400`), `co-brand` (`requiresMedia: ['client.logo']`, `[Brand] × [Partner]`), and `product-strip` (`requiresMedia: ['product']`, padded product UI showcase).
+- **`text` (1 → 4 layouts):** `plain`, `launch-release`, `changelog-digest`, and `case-study` structured B2B schemas per [production-asset-workflows.md](production-asset-workflows.md).

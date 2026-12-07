@@ -14,7 +14,11 @@ test('5 families load', () => {
   expect(sizeFor(post, 'photo-headline', 'instagram-story')).toEqual({ width: 1080, height: 1920 });
   expect(layoutAllowed(post, 'stat', 'instagram')).toBe(false);
   expect(sizeFor(kit.families.banner, 'header', 'email')).toEqual({ width: 1200, height: 400 });
-  expect(kit.families.carousel.sizes).toEqual({ story: { width: 1080, height: 1350 } });
+  expect(kit.families.carousel.sizes).toEqual({
+    story: { width: 1080, height: 1350 },
+    'product-walkthrough': { width: 1080, height: 1350 },
+    'customer-spotlight': { width: 1080, height: 1350 },
+  });
   expect(kit.families['og-card'].sizes).toEqual({
     page: { width: 1200, height: 630 },
     story: { width: 1200, height: 630 },
@@ -67,7 +71,7 @@ test('slotsFor filters layout and channel restrictions', () => {
   ]);
   expect(names('text', 'plain', 'linkedin')).toEqual(['body']);
   expect(slotsFor(kit, 'text', 'plain', 'email')).toEqual([
-    { name: 'body', kind: 'free', required: true, maxLenByChannel: { linkedin: 3000, email: 2000 } },
+    { name: 'body', kind: 'free', required: true, maxLenByChannel: { linkedin: 3000, email: 2000 }, layouts: ['plain'] },
     { name: 'subject', kind: 'free', required: true, maxLen: 80, channels: ['email'] },
   ]);
   expect(names('post-card', 'stat', 'email')).toEqual([]);
