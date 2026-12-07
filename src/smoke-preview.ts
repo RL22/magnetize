@@ -12,26 +12,52 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
 
-function loadDefaultImageDataUri(kitDir: string, preferPrefix: string): string | null {
+function loadDefaultImageDataUri(kitDir: string, preferPrefixes: string[]): string | null {
   const defaultsDir = join(kitDir, 'assets', 'defaults');
   if (!existsSync(defaultsDir)) return null;
-  const files = readdirSync(defaultsDir).filter((f) => /\.(png|jpe?g|webp|svg|avif)$/i.test(f));
-  if (!files.length) return null;
-  const chosen = files.find((f) => f.toLowerCase().startsWith(preferPrefix)) ?? files[0];
-  try {
-    const buf = readFileSync(join(defaultsDir, chosen));
-    if (buf.byteLength === 0 || buf.byteLength > 1_500_000) return null;
-    const ext = extname(chosen).toLowerCase().replace('.', '');
-    const mime =
-      ext === 'svg' ? 'image/svg+xml'
-      : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg'
-      : ext === 'webp' ? 'image/webp'
-      : ext === 'avif' ? 'image/avif'
-      : 'image/png';
-    return `data:${mime};base64,${buf.toString('base64')}`;
-  } catch {
-    return null;
-  }
+  const entries = readdirSync(defaultsDir)
+    .filter((f) => /\.(png|jpe?g|webp|svg|avif)$/i.test(f) && !/^client-logo/i.test(f))
+    .map((name) => {
+      try {
+        const buf = readFileSync(join(defaultsDir, name));
+        const ext = extname(name).toLowerCase().replace('.', '');
+        const isRaster = ext !== 'svg';
+        return { name, buf, ext, isRaster, size: buf.byteLength };
+      } catch {
+        return null;
+      }
+    })
+    .filter((e): e is NonNullable<typeof e> => Boolean(e && e.size > 0 && e.size <= 1_500_000));
+
+  if (!entries.length) return null;
+
+  // Prefer high-res raster images (>= 12KB) over tiny icons or SVGs
+  const pickFrom = (pool: typeof entries) => {
+    for (const prefix of preferPrefixes) {
+      const matches = pool
+        .filter((e) => e.name.toLowerCase().startsWith(prefix))
+        .sort((a, b) => b.size - a.size);
+      if (matches.length) return matches[0];
+    }
+    return [...pool].sort((a, b) => b.size - a.size)[0];
+  };
+
+  const highResRaster = entries.filter((e) => e.isRaster && e.size >= 12_000);
+  const anyRaster = entries.filter((e) => e.isRaster);
+  const chosen = highResRaster.length
+    ? pickFrom(highResRaster)
+    : anyRaster.length
+      ? pickFrom(anyRaster)
+      : pickFrom(entries);
+
+  if (!chosen) return null;
+  const mime =
+    chosen.ext === 'svg' ? 'image/svg+xml'
+    : chosen.ext === 'jpg' || chosen.ext === 'jpeg' ? 'image/jpeg'
+    : chosen.ext === 'webp' ? 'image/webp'
+    : chosen.ext === 'avif' ? 'image/avif'
+    : 'image/png';
+  return `data:${mime};base64,${chosen.buf.toString('base64')}`;
 }
 
 function loadBusinessCopy(kitDir: string): { oneLiner: string; offering: string; cta: string } {
@@ -79,7 +105,10 @@ export function renderSmokePreview(kitDir: string, family: SmokeFamily): string 
   const accentOnDark = safeAccentOn(accent, darkSurface, '#ffe148');
   const accentOnLight = safeAccentOn(accent, bg, primary);
   const ctaFg = pickReadableText(accent, '#111827', '#ffffff');
-  const photo = loadDefaultImageDataUri(kitDir, family === 'banner' ? 'product' : 'lifestyle');
+  const photo = loadDefaultImageDataUri(
+    kitDir,
+    family === 'banner' ? ['product', 'og-image', 'lifestyle'] : ['og-image', 'product', 'lifestyle'],
+  );
 
   if (family === 'og-card') {
     return `<!doctype html>
@@ -94,8 +123,8 @@ export function renderSmokePreview(kitDir: string, family: SmokeFamily): string 
   .foot { display: flex; align-items: center; justify-content: space-between; padding-top: 10px; border-top: 1px solid rgba(128,128,128,0.2); }
   .brand { font-size: 12px; font-weight: 700; letter-spacing: -0.01em; }
   .cta { background: ${esc(accent)}; color: ${esc(ctaFg)}; font-size: 10.5px; font-weight: 600; padding: 5px 10px; border-radius: 6px; }
-  .right { position: relative; background: ${esc(darkSurface)}; overflow: hidden; display: flex; align-items: center; justify-content: center; }
-  .right img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .right { position: relative; background: ${esc(darkSurface)}; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 14px; }
+  .right img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22); display: block; }
   .bars { display: flex; gap: 6px; align-items: flex-end; height: 70px; }
   .bar { width: 6px; border-radius: 3px; }
 </style></head><body>

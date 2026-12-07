@@ -1,8 +1,8 @@
 // plan.md: one "- family · channel · layout · angle · why" line per asset.
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { Material } from './source';
-import { defaultImages, layoutAllowed, sizeFor, slotsFor, type Family, type Kit } from './kit';
+import { defaultImages, layoutAllowed, sizeFor, slotsFor, unlockedLayouts, type Family, type Kit } from './kit';
 
 export type PlanItem = { jobId: string; family: Family; channel: string; layout: string; angle: string; why: string; line: number; set?: string };
 export const SET_NAME = /^[a-z][a-z0-9-]{0,31}$/;
@@ -22,6 +22,9 @@ const SUGGESTED: [Family, string, string, string, string][] = [
 const IMAGE_SETS: Record<string, string> = {
   lifestyle: 'people and workplace scenes, for human stories',
   product: 'device and interface shots, for product or speed stories',
+  'client-logo': 'customer and partner logos, for co-marketing lockups',
+  'og-image': 'campaign hero visuals, for OG and link previews',
+  avatar: 'team or speaker portraits, for quotes and events',
   graphic: 'abstract brand shapes, when nothing else fits',
 };
 
@@ -29,10 +32,17 @@ const IMAGE_SETS: Record<string, string> = {
 export function layoutGuide(kit: Kit): string[] {
   const lines: string[] = [];
   for (const [family, def] of Object.entries(kit.families)) {
-    for (const layout of def.layouts) {
+    const activeLayouts = unlockedLayouts(kit, family as Family);
+    for (const layout of activeLayouts) {
       const channels = def.channels.filter((c) => layoutAllowed(def, layout, c));
       const sizes = channels.map((c) => { const z = sizeFor(def, layout, c); return z ? `${c} ${z.width}x${z.height}` : c; });
-      const slots = slotsFor(kit, family as Family, layout, channels[0]).map((d) => `${d.name}${d.required ? '' : '?'}${d.kind === 'image' ? ' (default image key)' : ''}`);
+      const slots = slotsFor(kit, family as Family, layout, channels[0]).map((d) =>
+        `${d.name}${d.required ? '' : '?'}${
+          d.kind === 'image' ? ` (default image${d.mediaRoles?.length ? `: ${d.mediaRoles.join('/')}` : ''})`
+          : d.kind === 'enum' && d.values?.length ? ` (${d.values.join('|')})`
+          : ''
+        }`,
+      );
       lines.push(`${family} · ${layout}: ${sizes.join(', ')} · slots ${slots.join(', ')}`);
     }
   }
@@ -44,11 +54,19 @@ export function layoutGuide(kit: Kit): string[] {
   return lines;
 }
 
+// Evidence line: what the plan was built from, read from disk so it can't drift from what the writer actually had available.
+export function evidenceLine(kit: Kit): string {
+  const rules = ['claims.json', 'banned.json'].filter((f) => existsSync(join(kit.dir, 'rules', f)));
+  const playbookNames = kit.playbooks.map((p) => p.name);
+  return `Evidence: kit ${basename(kit.dir)} · rules ${rules.length ? rules.join(', ') : 'none'} · playbooks ${playbookNames.length ? playbookNames.join(', ') : 'none'} · tokens tokens.json`;
+}
+
 export function scaffoldPlan(material: Material, kit: Kit): string {
   const allowed = Object.entries(kit.families)
-    .map(([f, d]) => `<!-- ${f}: channels ${d.channels.join('|')} · layouts ${d.layouts.join('|')} -->`);
+    .map(([f, d]) => `<!-- ${f}: channels ${d.channels.join('|')} · layouts ${unlockedLayouts(kit, f as Family).join('|')} -->`);
   const hasCapturedMedia = existsSync(join(kit.dir, 'assets', 'captured-media.json'));
-  const postCardLayouts = kit.families['post-card']?.layouts ?? [];
+  const postCardLayouts = unlockedLayouts(kit, 'post-card');
+  const ogCardLayouts = unlockedLayouts(kit, 'og-card');
   const suggested = hasCapturedMedia
     ? SUGGESTED.map((entry): [Family, string, string, string, string] => {
         if (entry[0] === 'post-card' && entry[2] === 'stat' && postCardLayouts.includes('product-stat')) {
@@ -57,12 +75,19 @@ export function scaffoldPlan(material: Material, kit: Kit): string {
         if (entry[0] === 'post-card' && entry[2] === 'quote' && postCardLayouts.includes('photo-headline')) {
           return ['post-card', entry[1], 'photo-headline', entry[3], entry[4]];
         }
+        if (entry[0] === 'og-card' && entry[2] === 'page' && ogCardLayouts.includes('photo-split')) {
+          return ['og-card', entry[1], 'photo-split', entry[3], entry[4]];
+        }
+        if (entry[0] === 'og-card' && entry[2] === 'story' && ogCardLayouts.includes('product-split')) {
+          return ['og-card', entry[1], 'product-split', entry[3], entry[4]];
+        }
         return entry;
       })
     : SUGGESTED;
   return [
     `# Asset plan for ${material.storyId}`,
     '<!-- One line per asset: - family · channel · layout · angle · why. Edit, add or remove lines. -->',
+    `<!-- ${evidenceLine(kit)} -->`,
     ...allowed,
     ...layoutGuide(kit).map((l) => `<!-- ${l} -->`),
     '',

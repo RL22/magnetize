@@ -57,6 +57,27 @@ test('GET /review serves Basecoat review UI and POST /api/stories persists audie
     expect(html).toContain('id="revise-agent"');
     expect(html).not.toContain("kind: 'review.revise', storyId: currentStoryId, agent: 'claude'");
 
+    // Phase 2 PRD: Setup->Create New handoff, Plan Gate, Run Polling, Linked-Set Quick Edit & Request Changes
+    expect(html).toContain('id="kit-select"');
+    expect(html).toContain('id="new-campaign-btn"');
+    expect(html).toContain('id="back-to-campaigns-btn"');
+    expect(html).toContain('id="bridge-handoff-card"');
+    expect(html).toContain('id="run-progress-banner"');
+    expect(html).toContain('id="cancel-run-btn"');
+    expect(html).toContain('id="plan-gate-panel"');
+    expect(html).toContain('accept-plan-btn');
+    expect(html).toContain('request-changes-btn');
+    expect(html).toContain('/slots');
+
+    // Read-only ?kit=<slug> resolution + mode + kits list
+    const kitRes = await fetch(`${server.url}/api/brand-kit?kit=sample`);
+    expect(kitRes.status).toBe(200);
+    const kitJson = (await kitRes.json()) as { slug: string; mode: string; kits: Array<{ slug: string }> };
+    expect(kitJson.slug).toBe('sample');
+    expect(kitJson.mode).toBe('serve');
+    expect(Array.isArray(kitJson.kits)).toBe(true);
+    expect(kitJson.kits.some((k) => k.slug === 'sample')).toBe(true);
+
     const res = await fetch(`${server.url}/api/stories`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: server.url, 'x-magnetize': 'page' },

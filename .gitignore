@@ -6,3 +6,4 @@ dist/
 .env.local
 runs/
 exports/
+data/

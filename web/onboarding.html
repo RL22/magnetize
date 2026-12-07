@@ -157,16 +157,19 @@
 </head>
 <body class="bg-background text-foreground min-h-screen antialiased">
   <header class="border-b bg-card">
-    <div class="max-w-5xl mx-auto px-6 py-3 flex items-center justify-between">
-      <div class="flex items-center gap-3">
+    <div class="max-w-6xl mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-5">
         <span class="font-semibold tracking-tight text-lg">Magnetize</span>
-        <span class="badge-secondary">Brand Setup</span>
+        <nav aria-label="Primary navigation" class="flex items-center gap-1">
+          <a href="/onboarding" aria-current="page" class="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-zinc-900 text-white">Brand Setup</a>
+          <a href="/review" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">Campaigns</a>
+        </nav>
       </div>
-      <a href="/review" class="btn-aa">Go to Review →</a>
+      <a href="/review" class="btn-aa text-xs">Go to Campaigns →</a>
     </div>
   </header>
 
-  <main class="max-w-5xl mx-auto px-6 py-5 space-y-4">
+  <main class="max-w-6xl mx-auto px-6 py-5 space-y-4">
     <!-- 7-Step Zero-Scroll Wizard Stepper -->
     <nav class="flex flex-wrap items-center justify-between gap-2" aria-label="Onboarding progress">
       <div class="flex flex-wrap items-center gap-1.5">
@@ -391,8 +394,8 @@
             <div class="md:col-span-6 space-y-1">
               <div class="flex items-center gap-1.5">
                 <label for="voice-example-url" class="sr-only">Voice Example URL</label>
-                <input id="voice-example-url" type="url" class="input flex-1 h-8 text-xs"
-                  placeholder="https://yourbrand.com/blog/founder-letter"
+                <input id="voice-example-url" type="text" class="input flex-1 h-8 text-xs"
+                  placeholder="https://yourbrand.com/blog/post (comma-separated for multiple)"
                   aria-describedby="voice-url-error voice-upload-status" />
                 <button id="mine-voice-url-btn" type="button" class="btn-aa h-8 text-xs shrink-0" disabled>Mine URL</button>
               </div>
@@ -400,8 +403,9 @@
             </div>
           </div>
           <div id="voice-upload-status" role="status" aria-live="polite" class="text-[11px] text-muted-foreground">
-            Optional: import a tone guide or blog post URL to sharpen your mined voice baseline.
+            Optional: import a tone guide or blog post URL(s) to sharpen your mined voice baseline.
           </div>
+          <div id="voice-mined-results" class="hidden rounded-md border bg-background/80 p-2.5 space-y-1.5 text-[11px]"></div>
         </div>
 
         <!-- 2. Two-Column Zero-Scroll Studio Workspace -->
@@ -658,15 +662,16 @@
         <!-- Tab 4: Voice Examples (Pasted Text OR Voice Example URL) -->
         <div id="panel-samples" role="tabpanel" aria-labelledby="tab-samples" class="hidden rounded-lg border p-3.5 bg-muted/20 space-y-3">
           <div class="rounded-md border bg-card p-2.5 space-y-1.5">
-            <label for="sample-voice-url" class="label text-xs">Mine from a Voice Example URL</label>
+            <label for="sample-voice-url" class="label text-xs">Mine from Voice Example URL(s)</label>
             <div class="flex items-center gap-1.5">
-              <input id="sample-voice-url" type="url" class="input flex-1 h-8 text-xs"
-                placeholder="https://yourbrand.com/blog/best-post"
+              <input id="sample-voice-url" type="text" class="input flex-1 h-8 text-xs"
+                placeholder="https://yourbrand.com/blog/post (comma-separated for multiple)"
                 aria-describedby="sample-url-error sample-url-status" />
               <button id="mine-sample-url-btn" type="button" class="btn-aa h-8 text-xs shrink-0" disabled>Mine URL</button>
             </div>
             <p id="sample-url-error" role="alert" class="hidden text-[11px] text-destructive"></p>
-            <p id="sample-url-status" role="status" aria-live="polite" class="text-[11px] text-muted-foreground">Extract clean sentences from an article, newsletter, or About page.</p>
+            <p id="sample-url-status" role="status" aria-live="polite" class="text-[11px] text-muted-foreground">Mined sentences are added to your Voice Corpus and immediately update your Step 4 Voice Playbook.</p>
+            <div id="sample-mined-results" class="hidden rounded-md border bg-muted/30 p-2.5 space-y-1.5 text-[11px]"></div>
           </div>
 
           <div class="space-y-2">
@@ -1541,13 +1546,18 @@
     });
 
     // Shared Voice Example URL Miner (used by Step 4 Import Bar + Step 6 Voice Examples tab)
+    function parseVoiceUrlList(raw) {
+      return raw.split(/[\n,]+/).map((u) => u.trim()).filter(Boolean);
+    }
+
     function validateVoiceUrlInput(inputId, btnId, errorId) {
       const val = $(inputId).value.trim();
-      const ok = URL_RE.test(val);
+      const urls = parseVoiceUrlList(val);
+      const ok = urls.length > 0 && urls.every((u) => URL_RE.test(u));
       $(btnId).disabled = !ok;
       if (val && !ok) {
         $(inputId).setAttribute('aria-invalid', 'true');
-        $(errorId).textContent = 'Enter a valid http(s):// URL (e.g. https://yourbrand.com/blog/post).';
+        $(errorId).textContent = 'Enter one or more valid http(s):// URLs separated by commas.';
         $(errorId).classList.remove('hidden');
       } else {
         $(inputId).removeAttribute('aria-invalid');
@@ -1556,36 +1566,77 @@
       return ok;
     }
 
+    const minedVoiceSources = [];
+    function renderMinedVoiceSummary(latestSamples) {
+      const html = minedVoiceSources.length
+        ? `<div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-semibold text-foreground">Added to Voice Corpus &amp; Step 4 Playbook:</span>
+            ${minedVoiceSources.map((s) => {
+              let label = s.url;
+              try { const u = new URL(s.url); label = u.hostname.replace(/^www\./, '') + (u.pathname === '/' ? '' : u.pathname); } catch {}
+              return `<span class="badge-secondary text-[10px] font-mono">${esc(label)} · ${s.count} sent.</span>`;
+            }).join('')}
+          </div>`
+          + (latestSamples.length
+            ? `<ul class="list-disc pl-4 space-y-0.5 text-muted-foreground">${latestSamples.slice(0, 4).map((line) => `<li class="truncate">${esc(line)}</li>`).join('')}</ul>`
+            : '')
+        : '';
+      for (const boxId of ['voice-mined-results', 'sample-mined-results']) {
+        const box = $(boxId);
+        if (!box) continue;
+        if (html) {
+          box.innerHTML = html;
+          box.classList.remove('hidden');
+        } else {
+          box.classList.add('hidden');
+        }
+      }
+    }
+
     async function mineVoiceFromUrl(inputId, btnId, errorId, statusId) {
       if (!validateVoiceUrlInput(inputId, btnId, errorId)) return;
-      const url = $(inputId).value.trim();
+      const raw = $(inputId).value.trim();
+      const urls = parseVoiceUrlList(raw);
       const btn = $(btnId);
       const prevLabel = btn.textContent;
       btn.disabled = true;
       btn.textContent = 'Mining…';
-      $(statusId).textContent = `Fetching and mining voice signals from ${url}…`;
+      $(statusId).textContent = `Fetching and mining voice signals from ${urls.length} URL(s)…`;
       try {
         const brandName = $('brand-name').value.trim() || 'Brand';
         const res = await fetch('/api/onboarding/mine-voice-url', {
           method: 'POST',
           headers,
-          body: JSON.stringify({ url, brandName, existingSamples: crawledCopySamples, guideNotes: guideText }),
+          body: JSON.stringify({ url: raw, urls, brandName, existingSamples: crawledCopySamples, guideNotes: guideText }),
         });
         const data = await res.json();
         if (!res.ok) {
           $(statusId).textContent = data.error || 'Could not mine voice from that URL.';
           return;
         }
-        const extracted = Array.isArray(data.extractedSamples) ? data.extractedSamples.filter(Boolean) : [];
+        const extracted = Array.isArray(data.extractedSamples)
+          ? data.extractedSamples.filter(Boolean)
+          : (Array.isArray(data.samples) ? data.samples.filter(Boolean) : []);
         if (extracted.length) {
           crawledCopySamples = [...new Set([...extracted, ...crawledCopySamples])].slice(0, 60);
           voiceState.sampleIdx = 0;
         }
-        if (data.voice) applyVoiceDraft(data.voice);
+        const voiceDraft = data.voice || (data.voiceMarkdown ? data : null);
+        if (voiceDraft) applyVoiceDraft(voiceDraft);
         else renderLiveVoicePreview(true);
-        minedVoiceUrlCount++;
+        const sources = Array.isArray(data.sources) ? data.sources : urls.map((u) => ({ url: u, count: extracted.length, ok: true }));
+        for (const s of sources) {
+          const existing = minedVoiceSources.find((m) => m.url === s.url);
+          if (existing) existing.count = s.count;
+          else minedVoiceSources.push(s);
+        }
+        minedVoiceUrlCount = minedVoiceSources.length;
         updateSamplesTabSub();
-        $(statusId).textContent = `Mined ${extracted.length || 'fresh'} sentence(s) from ${url} — updated voice baseline.`;
+        renderMinedVoiceSummary(extracted);
+        $(inputId).value = '';
+        $(statusId).textContent = extracted.length
+          ? `Mined ${extracted.length} sentence(s) from ${sources.filter((s) => s.ok).length}/${sources.length} URL(s) — saved to Voice Corpus and updated Step 4 Playbook.`
+          : `Crawled ${sources.length} URL(s) but found 0 new prose sentences. Try a specific article or paste text below.`;
       } catch (err) {
         $(statusId).textContent = `URL mining failed: ${err?.message || 'Local server unreachable'}`;
       } finally {
@@ -1963,8 +2014,8 @@
 
       $('company-oneliner').value = data.opengraph?.description || biz.offerings?.[0] || '';
       applyVoiceDraft(data.voice);
-      editableCtas = Array.isArray(biz.ctas) ? [...biz.ctas.slice(0, 6)] : [];
-      editableOfferings = Array.isArray(biz.offerings) ? [...biz.offerings.slice(0, 6)] : [];
+      editableCtas = Array.isArray(biz.ctas) ? [...biz.ctas] : [];
+      editableOfferings = Array.isArray(biz.offerings) ? [...biz.offerings] : [];
       renderEditableChips('ctas-chips-wrap', editableCtas);
       renderEditableChips('offerings-chips-wrap', editableOfferings);
 

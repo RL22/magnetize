@@ -1235,6 +1235,102 @@ const KNOWN_ICP_ROLES: ReadonlyArray<{ pattern: RegExp; label: string }> = [
   { pattern: /\b(?:employers?|benefits|hr\s+leaders?|executive\s+health)\b/i, label: 'Employer Benefits & Executive Health Buyers' },
 ];
 
+const OFFERING_TRIGGER_RE = /\b(?:solutions?|products?|platform|our\s+platform|services?|offerings?|capabilities|what\s+we\s+do)\b/i;
+const OFFERING_NON_TRIGGER_RE = /\b(?:who\s+we\s+serve|resources?|company|about\s+us|careers?|blog|newsroom|press|podcast|legal|support|contact)\b/i;
+const OFFERING_HREF_RE = /(?:^|[-_/])(?:solutions?|products?|platform|services?|offerings?)(?:$|[-_/])/i;
+const OFFERING_SKIP_HREF_RE = /\/(?:blog|news|press|podcast|interviews?|resources?|about|team|careers?|contact|login|signin|sign-in|privacy|terms|legal|support|help|faq)\b/i;
+const OFFERING_GENERIC_LABEL_RE = /^(?:home|about|about\s+us|blog|pricing|contact|contact\s+us|login|log\s+in|sign\s+in|sign\s+up|get\s+started|book\s+a?\s*demo|request\s+a?\s*demo|learn\s+more|explore\s+solutions?|solutions?|products?|platform|our\s+platform|services?|offerings?|all\s+solutions?|all\s+products?|view\s+all|see\s+all|overview|resources?|company|careers?)$/i;
+
+function extractLinkTitle(innerHtml: string): string {
+  // 1. Explicit title/heading/label element inside the nav link
+  const titled = /<(?:h[1-6]|strong|b|p|div|span)\b[^>]*class=["'][^"']*(?:title|heading|label|name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:h[1-6]|strong|b|p|div|span)>/i.exec(innerHtml);
+  if (titled) {
+    const t = stripTags(titled[1]);
+    if (t.length >= 2 && t.length <= 64) return t;
+  }
+  // 2. Semantic heading or strong tag
+  const heading = /<(?:h[1-6]|strong|b)\b[^>]*>([\s\S]*?)<\/(?:h[1-6]|strong|b)>/i.exec(innerHtml);
+  if (heading) {
+    const t = stripTags(heading[1]);
+    if (t.length >= 2 && t.length <= 64) return t;
+  }
+  // 3. First short <p>/<span>/<div> leaf before any description
+  const firstBlock = /<(?:p|span|div)\b[^>]*>([^<]{2,64})<\/(?:p|span|div)>/i.exec(innerHtml);
+  if (firstBlock) {
+    const t = stripTags(firstBlock[1]);
+    if (t.length >= 2 && t.length <= 64) return t;
+  }
+  const plain = stripTags(innerHtml);
+  return plain.length <= 64 ? plain : '';
+}
+
+function extractNavOfferings(html: string): string[] {
+  const cleaned = html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, ' ');
+
+  const results: string[] = [];
+  const pushValid = (href: string, inner: string): void => {
+    if (!href || href.startsWith('#') || /^(?:mailto:|tel:|javascript:)/i.test(href)) return;
+    if (OFFERING_SKIP_HREF_RE.test(href)) return;
+    const title = extractLinkTitle(inner);
+    if (!title || title.length < 3 || title.length > 64) return;
+    if (OFFERING_GENERIC_LABEL_RE.test(title) || CTA_PATTERN.test(title)) return;
+    results.push(title);
+  };
+
+  // Pass 1: Dropdown / submenu blocks (<nav>, <ul class="...dropdown|submenu...">, <div class="...dropdown|submenu|mega...">)
+  const dropdownBlocks: Array<{ start: number; body: string }> = [];
+  const blockPatterns = [
+    /<nav\b[^>]*>[\s\S]*?<\/nav>/gi,
+    /<ul\b[^>]*class=["'][^"']*(?:dropdown|submenu|sub-menu|mega)[^"']*["'][^>]*>[\s\S]*?<\/ul>/gi,
+    /<div\b[^>]*class=["'][^"']*(?:dropdown[_-]?list|dropdown[_-]?menu|submenu|mega[_-]?menu)[^"']*["'][^>]*>[\s\S]*?<\/div>/gi,
+  ];
+  for (const re of blockPatterns) {
+    let bm: RegExpExecArray | null;
+    while ((bm = re.exec(cleaned)) !== null) {
+      dropdownBlocks.push({ start: bm.index, body: bm[0] });
+    }
+  }
+
+  const linkRe = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  for (const block of dropdownBlocks) {
+    const contextBefore = stripTags(cleaned.slice(Math.max(0, block.start - 350), block.start));
+    const headerMatch = /<(?:div|p|span|h[1-6])\b[^>]*class=["'][^"']*header[^"']*["'][^>]*>[\s\S]*?<\/(?:div|p|span|h[1-6])>/i.exec(block.body);
+    const headerText = headerMatch ? stripTags(headerMatch[0]) : '';
+    const triggerText = `${contextBefore} ${headerText}`;
+    const isOfferingDropdown = OFFERING_TRIGGER_RE.test(triggerText) && !OFFERING_NON_TRIGGER_RE.test(headerText);
+
+    let lm: RegExpExecArray | null;
+    linkRe.lastIndex = 0;
+    while ((lm = linkRe.exec(block.body)) !== null) {
+      const href = lm[1].trim();
+      const inner = lm[2];
+      if (isOfferingDropdown || OFFERING_HREF_RE.test(href)) {
+        pushValid(href, inner);
+      }
+    }
+  }
+
+  // Pass 2: Any <header> links whose href directly signals a solution/product/platform/offering page
+  if (results.length === 0) {
+    const headers = cleaned.match(/<header\b[^>]*>[\s\S]*?<\/header>/gi) ?? [];
+    for (const h of headers) {
+      let lm: RegExpExecArray | null;
+      linkRe.lastIndex = 0;
+      while ((lm = linkRe.exec(h)) !== null) {
+        const href = lm[1].trim();
+        if (OFFERING_HREF_RE.test(href)) {
+          pushValid(href, lm[2]);
+        }
+      }
+    }
+  }
+
+  return dedupeCap(results, 12);
+}
+
 function extractPageContent(html: string, pageUrl: string): PageContent {
   const copySamples: string[] = [];
   const offerings: string[] = [];
@@ -1253,14 +1349,14 @@ function extractPageContent(html: string, pageUrl: string): PageContent {
   const headingRe = /<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
   let m: RegExpExecArray | null;
   const pathname = new URL(pageUrl).pathname.toLowerCase();
-  const isOfferingPage = /^\/(?:$|product|solutions|features|platform|pricing)/i.test(pathname);
+  const isDedicatedOfferingPage = /^\/(?:$|product|products|solutions|features|platform|services|offerings)(?:\/|$)/i.test(pathname);
 
   while ((m = headingRe.exec(contentScope)) !== null) {
     const level = Number(m[1]);
     const text = stripTags(m[2]);
     if (text.length < 4 || text.length > 180) continue;
     if (text.length >= 12) copySamples.push(text);
-    if (isOfferingPage && (level === 2 || level === 3) && text.length <= 80) {
+    if (isDedicatedOfferingPage && (level === 2 || level === 3) && text.length <= 64 && !/[.!?]$/.test(text)) {
       offerings.push(text);
     }
   }
@@ -1572,7 +1668,8 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const targetUrls = ranked.slice(0, maxPages);
   const subPageUrls = targetUrls.filter((u) => u !== homeUrl);
 
-  // Extract structured Core Offerings from sitemap/nav URLs (/platform/{x}, /products/{x}, /services/{x}, /solutions/{x}, /offerings/{x})
+  // Extract structured Core Offerings from nav dropdowns first, then sitemap/nav URLs and JSON-LD
+  const navOfferings = extractNavOfferings(homeHtml);
   const urlOfferings: string[] = [];
   const offeringUrlRe = /^\/(?:platform|products?|services?|solutions?|offerings?|features?)\/([a-z0-9-]+)\/?$/i;
   for (const rawUrl of candidatePool) {
@@ -1595,7 +1692,8 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   // Aggregate semantic content & images with true quota-driven early-stop loop
   const crawledPages: Array<{ url: string; html: string }> = [];
   const allCopy: string[] = [];
-  const allOfferings: string[] = [...urlOfferings, ...jsonLd.productNames];
+  const structuredOfferings: string[] = [...navOfferings, ...urlOfferings, ...jsonLd.productNames];
+  const fallbackPageOfferings: string[] = [];
   const allCtas: string[] = [];
   const allAudiences: string[] = [];
   const allTestimonials: SiteTestimonial[] = [];
@@ -1606,7 +1704,7 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     crawledPages.push({ url: pageUrl, html });
     const pageContent = extractPageContent(html, pageUrl);
     allCopy.push(...pageContent.copySamples);
-    allOfferings.push(...pageContent.offerings);
+    fallbackPageOfferings.push(...pageContent.offerings);
     allCtas.push(...pageContent.ctas);
     allAudiences.push(...pageContent.audiences);
     allTestimonials.push(...pageContent.testimonials);
@@ -1753,7 +1851,7 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     images: selectedImages,
     mediaQuotas,
     business: {
-      offerings: dedupeCap(allOfferings, 12),
+      offerings: dedupeCap(structuredOfferings.length > 0 ? structuredOfferings : fallbackPageOfferings, 12),
       ctas: dedupeCap(allCtas, 10),
       audiences: (() => {
         const base = dedupeCap(allAudiences, 10);
