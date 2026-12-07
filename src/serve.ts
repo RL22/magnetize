@@ -1,6 +1,6 @@
 // Review page and its API. Loopback only. Every human decision (confirm, accept, approve, export) lives here.
 import { strictClaims } from './policy';
-import { appendFileSync, existsSync, readFileSync, realpathSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { appendEvent, readEvents } from './store';
 import { addStory, confirm, isConfirmed, readMaterial, storyDir } from './source';
@@ -8,19 +8,22 @@ import { acceptedPlan, agentDir, AGENTS, run, textHash } from './run';
 import { cancel, generate, shutdownAgents, status } from './agents';
 import { jobDir, readCurrent, readVersion, verifyVersion } from './assemble';
 import { listStoryIds, storyAssets } from './state';
-import { closeBrowser, renderPreview, renderSlide, slideCount } from './preview';
+import { closeBrowser, renderHtml, renderPreview, renderSlide, renderSlideHtml, slideCount } from './preview';
 import { exportStory } from './export';
-import { activeKitDir, KITS_DIR, loadKit } from './kit';
+import { activeKitDir, defaultImages, defaultImagesByRoles, KITS_DIR, loadKit, slotsFor, unlockedLayouts, type Family } from './kit';
+import { patchCopySlots, type SlotPatchScope } from './copy-patch';
 import { syncKitTheme } from './kit-theme';
 import { checkKit } from './kit-tools';
 import { initBrandKit } from './onboarding';
 import { extractUrlTokens } from './url-tokens';
-import { crawlSite } from './site-crawler';
+import { crawlSite, isBlockedUrl } from './site-crawler';
+import { crawlBrandDirectory } from './fs-crawler';
 import { mineVoiceAndLexicon } from './voice-miner';
 import { readGuide } from './kit-guide';
-import { renderSmokePreview, SMOKE_FAMILIES, type SmokeFamily } from './smoke-preview';
-import { writeKitCheckMd } from './kit-completeness';
+import { renderSmokePreview, SMOKE_FAMILIES, STUDIO_SMOKE_FAMILIES, type SmokeFamily } from './smoke-preview';
+import { evaluatePaletteContrast, writeKitCheckMd } from './kit-completeness';
 import { downloadCapturedMedia } from './media-download';
+import { parseCopy, type AssetSpec } from './copy';
 import { parsePlan } from './plan';
 import { readBrandLogo } from './onboarding';
 import * as detect from './reviewer-detect';
@@ -49,16 +52,108 @@ class HttpError extends Error {
 
 const read = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : null);
 
+function kitsRootDir(): string {
+  return process.env.MAGNETIZE_HOME
+    ? join(process.env.MAGNETIZE_HOME, 'brand-kit')
+    : process.env.DIALED_BRAND_KITS_DIR || KITS_DIR;
+}
+
+function listInstalledKits(): Array<{ slug: string; brandName: string; isSample: boolean }> {
+  const dir = kitsRootDir();
+  if (!existsSync(dir)) return [];
+  const kits: Array<{ slug: string; brandName: string; isSample: boolean }> = [];
+  for (const name of readdirSync(dir)) {
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) continue;
+    const kitPath = join(dir, name);
+    if (!existsSync(join(kitPath, 'kit.json'))) continue;
+    try {
+      const k = loadKit(kitPath);
+      kits.push({ slug: k.config.name, brandName: k.config.brandName, isSample: k.config.name === 'sample' });
+    } catch {
+      // ignore invalid kit directory
+    }
+  }
+  return kits.sort((a, b) => Number(a.isSample) - Number(b.isSample) || a.brandName.localeCompare(b.brandName));
+}
+
+function resolveKitDirForRequest(requestedSlug?: string | null): string {
+  const slug = (requestedSlug || '').trim().toLowerCase();
+  if (slug && /^[a-z0-9][a-z0-9-]*$/.test(slug)) {
+    const candidate = join(kitsRootDir(), slug);
+    if (existsSync(join(candidate, 'kit.json'))) return candidate;
+  }
+  return activeKitDir();
+}
+
+function readStoryBrief(root: string, id: string): { audience?: string; goal?: string; kit?: string } | null {
+  const briefPath = join(storyDir(root, id), 'brief.json');
+  if (!existsSync(briefPath)) return null;
+  try {
+    return JSON.parse(readFileSync(briefPath, 'utf8')) as { audience?: string; goal?: string; kit?: string };
+  } catch {
+    return null;
+  }
+}
+
+function slotOptionsFor(
+  def: ReturnType<typeof slotsFor>[number],
+  kit: ReturnType<typeof loadKit>,
+  material: ReturnType<typeof readMaterial>,
+): Array<{ value: string; label: string }> | null {
+  if (def.kind === 'enum') {
+    return (def.values ?? []).map((v) => ({ value: v, label: v }));
+  }
+  if (def.kind === 'brand-stat') {
+    return kit.brandSources.map((b) => ({ value: b.id, label: `${b.id} — ${b.value}` }));
+  }
+  if (def.kind === 'number-id') {
+    return material.numbers.map((n) => ({ value: n.id, label: `${n.id} — ${n.text}` }));
+  }
+  if (def.kind === 'quote-id') {
+    return material.quotes.map((q) => ({ value: q.id, label: `${q.id} — "${q.text.slice(0, 60)}"` }));
+  }
+  if (def.kind === 'url') {
+    const urls = [...new Set([...kit.claims.allowedUrls, ...material.urls])];
+    return urls.map((u) => ({ value: u, label: u }));
+  }
+  if (def.kind === 'image') {
+    const filtered = def.mediaRoles?.length ? Object.keys(defaultImagesByRoles(kit, def.mediaRoles)) : [];
+    const keys = filtered.length ? filtered : Object.keys(defaultImages(kit));
+    return keys.map((k) => ({ value: `default:${k}`, label: `default:${k}` }));
+  }
+  return null;
+}
+
+function hydrateCopySpec(
+  root: string,
+  storyId: string,
+  agent: string,
+  jobId: string,
+  kit: ReturnType<typeof loadKit>,
+): AssetSpec | null {
+  const dir = agentDir(root, storyId, agent);
+  const planText = read(join(dir, 'plan.md'));
+  const copyText = read(join(dir, 'copy.md'));
+  if (!planText || !copyText) return null;
+  const plan = parsePlan(planText, storyId, agent, kit);
+  const parsed = parseCopy(copyText, plan.items, storyId, agent, kit);
+  return parsed.specs.find((s) => s.jobId === jobId) ?? null;
+}
+
 function storyView(ctx: Ctx, id: string) {
   const { root } = ctx;
   const dir = storyDir(root, id);
   if (!existsSync(join(dir, 'story.txt'))) throw new HttpError(404, 'no such story');
-  const kit = loadKit(activeKitDir());
+  const brief = readStoryBrief(root, id);
+  const kit = loadKit(resolveKitDirForRequest(brief?.kit));
+  const material = readMaterial(root, id);
   const runs = status().filter((r) => r.storyId === id);
   return {
     storyId: id,
     text: readFileSync(join(dir, 'story.txt'), 'utf8'),
-    kit: readMaterial(root, id),
+    kit: material,
+    brandKitSlug: kit.config.name,
+    brief,
     confirmed: isConfirmed(root, id) || !strictClaims(),
     agents: AGENTS.map((agent) => {
       const plan = read(join(agentDir(root, id, agent), 'plan.md'));
@@ -74,9 +169,39 @@ function storyView(ctx: Ctx, id: string) {
     }),
     assets: storyAssets(root, id).map((a) => {
       const version = a.hash ? readVersion(root, a.jobId, a.hash) : null;
+      const spec = version?.spec ?? hydrateCopySpec(root, id, a.agent, a.jobId, kit);
       let slides = 0;
-      try { if (a.family === 'carousel' && a.hash) slides = slideCount(root, a.jobId, a.hash); } catch {}
-      return { ...a, slides, text: a.family === 'text' && version ? version.resolved.values : null };
+      try { if (a.family === 'carousel' && a.hash) slides = slideCount(root, a.jobId, a.hash, kit.dir); } catch {}
+      const slotDefs = spec ? slotsFor(kit, spec.family, spec.layout, spec.channel) : [];
+      const slotSources = spec?.slotSources ?? {};
+      const slots = spec
+        ? slotDefs.map((def) => {
+            const rawVal = spec.slots[def.name] ?? version?.resolved.values[def.name] ?? '';
+            const src = slotSources[def.name];
+            const provenance: 'locked' | 'linked' | 'overridden' | 'direct' =
+              def.locked ? 'locked' : src === 'linked' ? 'linked' : src === 'overridden' ? 'overridden' : 'direct';
+            const options = slotOptionsFor(def, kit, material);
+            return {
+              name: def.name,
+              value: String(rawVal),
+              provenance,
+              required: Boolean(def.required),
+              locked: Boolean(def.locked),
+              maxLen: def.maxLen ?? null,
+              kind: def.kind ?? 'free',
+              options,
+              values: options ? options.map((o) => o.value) : null,
+            };
+          })
+        : [];
+      return {
+        ...a,
+        slides,
+        size: spec?.size ?? null,
+        set: spec?.set ?? null,
+        slots,
+        text: a.family === 'text' && version ? version.resolved.values : null,
+      };
     }),
   };
 }
@@ -125,31 +250,51 @@ const need = (value: unknown, name: string): string => {
   return value;
 };
 
-async function api(ctx: Ctx, method: string, path: string, body: any): Promise<unknown> {
+async function api(ctx: Ctx, method: string, path: string, body: any, searchParams?: URLSearchParams): Promise<unknown> {
   const { root, deps } = ctx;
   let m: RegExpExecArray | null;
   const at = (re: RegExp) => (m = re.exec(path));
   if (method === 'GET') {
     if (path === '/api/brand-kit') {
-      const kit = loadKit(activeKitDir());
+      const requestedSlug = searchParams?.get('kit');
+      const kit = loadKit(resolveKitDirForRequest(requestedSlug));
       let audiences: string[] = [];
+      let oneLiner = '';
+      let offerings: string[] = [];
       try {
         const bizPath = join(kit.dir, 'sources', 'business.json');
         if (existsSync(bizPath)) {
-          const biz = JSON.parse(readFileSync(bizPath, 'utf8')) as { audiences?: string[] };
+          const biz = JSON.parse(readFileSync(bizPath, 'utf8')) as {
+            audiences?: string[];
+            oneLiner?: string;
+            offerings?: string[];
+          };
           if (Array.isArray(biz.audiences)) audiences = biz.audiences;
+          if (typeof biz.oneLiner === 'string') oneLiner = biz.oneLiner;
+          if (Array.isArray(biz.offerings)) offerings = biz.offerings;
         }
       } catch {}
       return {
+        slug: kit.config.name,
         brandName: kit.config.brandName,
         colors: kit.tokens.colors ?? {},
         isSample: kit.config.name === 'sample',
         sansFont: kit.tokens.fonts?.sans ?? null,
         audiences,
+        oneLiner,
+        offerings,
+        kits: listInstalledKits(),
+        mode: ctx.bridge.onBridgeSubmit ? 'bridge' : 'serve',
+        unlockedLayouts: Object.fromEntries(
+          (['og-card', 'post-card', 'carousel', 'banner', 'text'] as Family[]).map((f) => [f, unlockedLayouts(kit, f)]),
+        ),
       };
     }
     if (path === '/api/counter') return counter(root);
-    if (path === '/api/stories') return listStoryIds(root).map((id) => ({ storyId: id, confirmed: isConfirmed(root, id) || !strictClaims() }));
+    if (path === '/api/stories') return listStoryIds(root).map((id) => {
+      const brief = readStoryBrief(root, id);
+      return { storyId: id, confirmed: isConfirmed(root, id) || !strictClaims(), kit: brief?.kit ?? null };
+    });
     if (at(/^\/api\/stories\/([a-z0-9-]+)$/)) return storyView(ctx, m![1]);
     if (path === '/api/reviewer') {
       const probes = await deps.probeProviders();
@@ -162,13 +307,67 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
     if (!Array.isArray(stories) || stories.length < 1 || stories.length > 3) throw new HttpError(400, 'paste 1 to 3 stories');
     const audience = typeof body.audience === 'string' ? body.audience.trim() : '';
     const goal = typeof body.goal === 'string' ? body.goal.trim() : '';
+    const requestedKit = typeof body.kit === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(body.kit.trim().toLowerCase())
+      ? body.kit.trim().toLowerCase()
+      : undefined;
     return stories.map((text: unknown) => {
       const { storyId } = addStory(root, 'local', { text: need(text, 'story text') });
-      if (audience || goal) {
-        writeFileSync(join(storyDir(root, storyId), 'brief.json'), JSON.stringify({ audience, goal }, null, 2) + '\n');
+      if (audience || goal || requestedKit) {
+        const briefPayload: { audience: string; goal: string; kit?: string } = { audience, goal };
+        if (requestedKit) briefPayload.kit = requestedKit;
+        writeFileSync(join(storyDir(root, storyId), 'brief.json'), JSON.stringify(briefPayload, null, 2) + '\n');
       }
-      return { storyId };
+      return requestedKit ? { storyId, kit: requestedKit } : { storyId };
     });
+  }
+  if (at(/^\/api\/jobs\/([a-z0-9-]+)\/slots$/)) {
+    const jobId = m![1];
+    const current = readCurrent(root, jobId);
+    if (!current) throw new HttpError(404, 'no such asset');
+    const submittedHash = typeof body.hash === 'string' && body.hash.trim() ? body.hash.trim() : null;
+    if (current.hash === null) {
+      if (!current.findings.some((f) => f.sev === 'BLOCK') || submittedHash !== null) {
+        throw new HttpError(409, 'this version changed; review it again');
+      }
+    } else if (current.hash !== submittedHash) {
+      throw new HttpError(409, 'this version changed; review it again');
+    }
+    const planText = read(join(agentDir(root, current.storyId, current.agent), 'plan.md'));
+    const accepted = acceptedPlan(root, current.storyId, current.agent);
+    if (!planText || !accepted) throw new HttpError(409, 'plan must be accepted before editing copy');
+    if (typeof body.planHash === 'string' && body.planHash && body.planHash !== textHash(planText)) {
+      throw new HttpError(409, 'the plan changed; review it again');
+    }
+    const brief = readStoryBrief(root, current.storyId);
+    const kit = loadKit(resolveKitDirForRequest(brief?.kit));
+    const spec = current.hash
+      ? readVersion(root, jobId, current.hash).spec
+      : hydrateCopySpec(root, current.storyId, current.agent, jobId, kit);
+    if (!spec) throw new HttpError(409, 'asset section not found in copy.md');
+    const slotDefs = new Map(slotsFor(kit, spec.family, spec.layout, spec.channel).map((d) => [d.name, d]));
+    const rawSlots = body.slots && typeof body.slots === 'object' ? (body.slots as Record<string, unknown>) : null;
+    if (!rawSlots) throw new HttpError(400, 'missing slots');
+    const updates: Record<string, string> = {};
+    for (const [k, v] of Object.entries(rawSlots)) {
+      const def = slotDefs.get(k);
+      if (!def) continue;
+      if (def.locked) throw new HttpError(409, `slot "${k}" is locked by the brand kit`);
+      if (typeof v === 'string') updates[k] = v;
+    }
+    if (!Object.keys(updates).length) throw new HttpError(400, 'no editable slots provided');
+    const scope: SlotPatchScope = body.scope === 'set' && spec.set ? 'set' : 'variant';
+    const dir = agentDir(root, current.storyId, current.agent);
+    const copyPath = join(dir, 'copy.md');
+    if (!existsSync(copyPath)) throw new HttpError(409, 'copy.md not found');
+    const patched = patchCopySlots(readFileSync(copyPath, 'utf8'), {
+      jobId,
+      setName: spec.set,
+      scope,
+      updates,
+    });
+    writeFileSync(copyPath, patched);
+    const result = run(root, current.storyId, current.agent);
+    return { ok: result.exit === 0, exit: result.exit, out: result.out, scope };
   }
   if (at(/^\/api\/stories\/([a-z0-9-]+)\/agents\/(claude|codex)\/copy-inline$/)) {
     const [, id, agent] = m!;
@@ -220,7 +419,8 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
     const current = readCurrent(root, m![1]);
     if (!current) throw new HttpError(404, 'no such asset');
     const text = need(body.text, 'text');
-    if (current.hash !== (body.hash ?? null)) throw new HttpError(409, 'this version changed; review it again');
+    const submittedHash = typeof body.hash === 'string' && body.hash.trim() ? body.hash.trim() : null;
+    if (current.hash !== submittedHash) throw new HttpError(409, 'this version changed; review it again');
     feedback(root, current.storyId, current.agent, `changes for ${current.jobId}`, text);
     appendEvent(storyDir(root, current.storyId), { type: 'changes.requested', person: 'local', agent: current.agent, data: { jobId: current.jobId, hash: current.hash, text } });
     return generate(root, current.storyId, [current.agent]);
@@ -229,12 +429,21 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
     const [, id] = m!;
     // Only the versions the page showed, and only those with no BLOCK or REVIEW finding.
     const seen: { jobId: string; hash: string }[] = Array.isArray(body.assets) ? body.assets : [];
-    const clean = storyAssets(root, id).filter((a) =>
+    const currentAssets = storyAssets(root, id);
+    const skippedStale: string[] = [];
+    for (const s of seen) {
+      const cur = currentAssets.find((a) => a.jobId === s.jobId);
+      if (cur && cur.hash && s.hash && cur.hash !== s.hash) skippedStale.push(s.jobId);
+    }
+    const clean = currentAssets.filter((a) =>
       a.hash && !a.approved && !a.changesRequested
       && !a.findings.some((f) => f.sev === 'BLOCK' || f.sev === 'REVIEW')
       && seen.some((s) => s.jobId === a.jobId && s.hash === a.hash));
+    if (seen.length > 0 && clean.length === 0 && skippedStale.length > 0) {
+      throw new HttpError(409, `${skippedStale.length} asset(s) changed since you viewed them; refresh and review again`);
+    }
     for (const a of clean) approve(root, a.jobId, a.hash!);
-    return { approved: clean.map((a) => a.jobId) };
+    return { approved: clean.map((a) => a.jobId), skippedStale };
   }
   if (at(/^\/api\/stories\/([a-z0-9-]+)\/export$/)) return exportStory(root, m![1]);
   if (path === '/api/onboarding/extract-url') {
@@ -262,6 +471,38 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
       missing,
     };
   }
+  if (path === '/api/onboarding/scan-folder') {
+    const folderPath = need(body.folderPath, 'folder path').trim();
+    const guideNotes = typeof body.guideNotes === 'string' ? body.guideNotes : '';
+    const crawl = await crawlBrandDirectory(folderPath);
+    const voice = mineVoiceAndLexicon(crawl.brandName, crawl.copySamples, guideNotes);
+    return {
+      brandName: crawl.brandName,
+      tokens: { ...crawl.tokens, homepageCopy: crawl.copySamples },
+      voice,
+      business: crawl.business,
+      opengraph: crawl.opengraph,
+      images: crawl.images,
+      pagesCrawled: crawl.pagesCrawled,
+      fontsDetected: crawl.fontFiles,
+      guidesDetected: crawl.guideFiles,
+      templatesDetected: crawl.templateCandidates,
+      missing: [],
+    };
+  }
+  if (path === '/api/onboarding/activate-kit') {
+    const slug = need(body.slug, 'kit slug').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new HttpError(400, 'invalid kit slug');
+    const kitsDir = process.env.MAGNETIZE_HOME
+      ? join(process.env.MAGNETIZE_HOME, 'brand-kit')
+      : process.env.DIALED_BRAND_KITS_DIR || KITS_DIR;
+    const dir = join(kitsDir, slug);
+    if (!existsSync(dir)) throw new HttpError(404, 'no such kit');
+    process.env.MAGNETIZE_KIT = slug;
+    process.env.DIALED_KIT = slug;
+    process.env.DIALED_BRAND_KIT = dir;
+    return { ok: true, slug, kitDir: dir, reviewUrl: `/review?kit=${encodeURIComponent(slug)}&new=1` };
+  }
   if (path === '/api/onboarding/parse-guide') {
     const filename = need(body.filename, 'filename');
     const base64 = need(body.contentBase64, 'file content');
@@ -278,6 +519,54 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
     const samples = Array.isArray(body.samples) ? body.samples.filter((s: unknown): s is string => typeof s === 'string') : [];
     const guideNotes = typeof body.guideNotes === 'string' ? body.guideNotes : '';
     return mineVoiceAndLexicon(brandName, samples, guideNotes);
+  }
+  if (path === '/api/onboarding/mine-voice-url') {
+    const rawInput = typeof body.url === 'string' ? body.url : Array.isArray(body.urls) ? body.urls.join('\n') : '';
+    const rawUrls = rawInput
+      .split(/[\n,]+/)
+      .map((u: string) => u.trim())
+      .filter(Boolean)
+      .slice(0, 6);
+    if (!rawUrls.length) throw new HttpError(400, 'website URL required');
+    const validUrls: string[] = [];
+    for (const u of rawUrls) {
+      if (isBlockedUrl(u)) throw new HttpError(400, `blocked or invalid URL: ${u}`);
+      validUrls.push(u);
+    }
+    const brandName = typeof body.brandName === 'string' && body.brandName.trim() ? body.brandName.trim() : '';
+    const guideNotes = typeof body.guideNotes === 'string' ? body.guideNotes : '';
+    const existingSamples = Array.isArray(body.existingSamples)
+      ? body.existingSamples.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+      : [];
+
+    const settled = await Promise.allSettled(validUrls.map((u) => crawlSite(u, { maxPages: 1 })));
+    const extractedSamples: string[] = [];
+    const sources: Array<{ url: string; count: number; ok: boolean }> = [];
+    let resolvedBrand = brandName;
+
+    for (let i = 0; i < validUrls.length; i++) {
+      const r = settled[i];
+      if (r.status === 'fulfilled') {
+        const pageSamples = r.value.copySamples.slice(0, 8);
+        if (!resolvedBrand && r.value.brandName) resolvedBrand = r.value.brandName;
+        extractedSamples.push(...pageSamples);
+        sources.push({ url: validUrls[i], count: pageSamples.length, ok: true });
+      } else {
+        sources.push({ url: validUrls[i], count: 0, ok: false });
+      }
+    }
+
+    const dedupedExtracted = [...new Set(extractedSamples)].slice(0, 24);
+    const mergedSamples = [...new Set([...dedupedExtracted, ...existingSamples])].slice(0, 60);
+    const voice = mineVoiceAndLexicon(resolvedBrand || 'Brand', mergedSamples, guideNotes);
+    return {
+      ...voice,
+      voice,
+      samples: dedupedExtracted,
+      extractedSamples: dedupedExtracted,
+      sources,
+      totalMined: dedupedExtracted.length,
+    };
   }
   if (path === '/api/onboarding/save-kit') {
     const slug = need(body.slug, 'kit slug').trim().toLowerCase();
@@ -304,12 +593,33 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
         ...(typeof body.secondary === 'string' && body.secondary ? { secondary: body.secondary } : {}),
         ...(typeof body.accent === 'string' && body.accent ? { accent: body.accent } : {}),
         ...(typeof body.background === 'string' && body.background ? { background: body.background } : {}),
+        ...(typeof body.darkBackground === 'string' && body.darkBackground ? { darkBackground: body.darkBackground } : {}),
       };
-      if (typeof body.sansFont === 'string' && body.sansFont.trim()) {
-        existingTokens.fonts = { ...(existingTokens.fonts ?? {}), sans: body.sansFont.trim() };
+      if (Array.isArray(body.gradients) && body.gradients.length) {
+        existingTokens.gradients = body.gradients;
+      }
+      const resolvedBodyFont = (typeof body.bodyFont === 'string' && body.bodyFont.trim())
+        ? body.bodyFont.trim()
+        : (typeof body.sansFont === 'string' && body.sansFont.trim() ? body.sansFont.trim() : '');
+      const resolvedHeadingFont = (typeof body.headingFont === 'string' && body.headingFont.trim())
+        ? body.headingFont.trim()
+        : resolvedBodyFont;
+      if (resolvedBodyFont) {
+        existingTokens.fonts = {
+          ...(existingTokens.fonts ?? {}),
+          sans: resolvedBodyFont,
+          heading: resolvedHeadingFont,
+          body: resolvedBodyFont,
+        };
       }
       if (Array.isArray(body.fonts) && body.fonts.length) {
         existingTokens.fonts = { ...(existingTokens.fonts ?? {}), detected: body.fonts };
+      }
+      if (Array.isArray(body.fontDetails) && body.fontDetails.length) {
+        existingTokens.fonts = { ...(existingTokens.fonts ?? {}), details: body.fontDetails };
+      }
+      if (Array.isArray(body.typeScale) && body.typeScale.length) {
+        existingTokens.typography = { ...(existingTokens.typography ?? {}), scale: body.typeScale };
       }
       writeFileSync(tokensPath, JSON.stringify(existingTokens, null, 2) + '\n');
       syncKitTheme(dir);
@@ -342,9 +652,12 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
     const offerings = Array.isArray(body.offerings) ? body.offerings.filter((o: unknown): o is string => typeof o === 'string' && o.trim().length > 0) : [];
     const ctas = Array.isArray(body.ctas) ? body.ctas.filter((c: unknown): c is string => typeof c === 'string' && c.trim().length > 0) : [];
     const audiences = Array.isArray(body.audiences) ? body.audiences.filter((a: unknown): a is string => typeof a === 'string' && a.trim().length > 0) : [];
-    if (oneLiner || offerings.length || ctas.length || audiences.length) {
+    const testimonials = Array.isArray(body.testimonials)
+      ? body.testimonials.filter((t: unknown): t is { quote: string; author?: string } => Boolean(t && typeof (t as { quote?: unknown }).quote === 'string' && (t as { quote: string }).quote.trim()))
+      : [];
+    if (oneLiner || offerings.length || ctas.length || audiences.length || testimonials.length) {
       mkdirSync(join(dir, 'sources'), { recursive: true });
-      writeFileSync(join(dir, 'sources', 'business.json'), JSON.stringify({ oneLiner, offerings, ctas, audiences }, null, 2) + '\n');
+      writeFileSync(join(dir, 'sources', 'business.json'), JSON.stringify({ oneLiner, offerings, ctas, audiences, testimonials }, null, 2) + '\n');
     }
     if (Array.isArray(body.voiceSamples) && body.voiceSamples.length) {
       mkdirSync(join(dir, 'sources'), { recursive: true });
@@ -365,7 +678,20 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
     }
     const problems = checkKit(dir);
     const completeness = writeKitCheckMd(dir);
-    return { slug, kitDir: dir, problems, families: [...SMOKE_FAMILIES], completeness };
+    const contrastReport = evaluatePaletteContrast({
+      primary: typeof body.primary === 'string' ? body.primary : undefined,
+      secondary: typeof body.secondary === 'string' ? body.secondary : undefined,
+      accent: typeof body.accent === 'string' ? body.accent : undefined,
+      background: typeof body.background === 'string' ? body.background : undefined,
+    });
+    return {
+      slug,
+      kitDir: dir,
+      problems,
+      families: [...STUDIO_SMOKE_FAMILIES],
+      completeness,
+      contrastReport,
+    };
   }
   if (path === '/api/bridge/submit') {
     if (!body || typeof body.kind !== 'string') throw new HttpError(400, 'missing bridge submission kind');
@@ -386,7 +712,7 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port,
-    maxRequestBodySize: 1_000_000,
+    maxRequestBodySize: 15_000_000,
     async fetch(req) {
       const url = new URL(req.url);
       const hosts = [`127.0.0.1:${server.port}`, `localhost:${server.port}`];
@@ -408,6 +734,22 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
             if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new HttpError(404, 'no brand logo');
             throw error;
           }
+        }
+        if (req.method === 'GET' && url.pathname === '/api/onboarding/media-proxy') {
+          const target = url.searchParams.get('url') || '';
+          if (!target || isBlockedUrl(target)) throw new HttpError(400, 'invalid media url');
+          const upstream = await fetch(target, {
+            signal: AbortSignal.timeout(8_000),
+            headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' },
+          });
+          if (!upstream.ok) throw new HttpError(404, 'media not reachable');
+          const ct = (upstream.headers.get('content-type') || '').toLowerCase();
+          if (!ct.startsWith('image/')) throw new HttpError(415, 'not an image');
+          const buf = new Uint8Array(await upstream.arrayBuffer());
+          if (buf.byteLength < 64 || buf.byteLength > 3 * 1024 * 1024) throw new HttpError(415, 'invalid image size');
+          return new Response(buf, {
+            headers: { 'content-type': ct, 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff' },
+          });
         }
         const smoke = /^\/api\/onboarding\/smoke-preview\/([a-z0-9-]+)\/([a-z-]+)$/.exec(url.pathname);
         if (req.method === 'GET' && smoke) {
@@ -434,11 +776,45 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
         if (req.method === 'GET' && url.pathname === '/') {
           return Response.redirect(new URL('/review', url), 302);
         }
+        const htmlSlide = /^\/api\/jobs\/([a-z0-9-]+)\/html\/([0-9a-f]{16})\/slide\/(\d+)$/.exec(url.pathname);
+        if (req.method === 'GET' && htmlSlide) {
+          const [, jobId, hash, n] = htmlSlide;
+          const index = Number(n);
+          if (!Number.isSafeInteger(index) || index < 1) throw new HttpError(400, 'slide number must be a positive whole number');
+          if (!existsSync(join(jobDir(root, jobId), 'versions', hash))) throw new HttpError(404, 'no such version');
+          const cur = readCurrent(root, jobId);
+          const brief = cur ? readStoryBrief(root, cur.storyId) : null;
+          const kitDir = resolveKitDirForRequest(brief?.kit);
+          const html = renderSlideHtml(root, jobId, hash, index, kitDir);
+          if (!html) throw new HttpError(404, 'no such slide');
+          return new Response(html, {
+            headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'SAMEORIGIN' },
+          });
+        }
+        const htmlAsset = /^\/api\/jobs\/([a-z0-9-]+)\/html\/([0-9a-f]{16})$/.exec(url.pathname);
+        if (req.method === 'GET' && htmlAsset) {
+          const [, jobId, hash] = htmlAsset;
+          if (!existsSync(join(jobDir(root, jobId), 'versions', hash))) throw new HttpError(404, 'no such version');
+          const cur = readCurrent(root, jobId);
+          const brief = cur ? readStoryBrief(root, cur.storyId) : null;
+          const kitDir = resolveKitDirForRequest(brief?.kit);
+          const { html, family } = renderHtml(root, jobId, hash, kitDir);
+          return new Response(html, {
+            headers: {
+              'content-type': family === 'text' ? 'text/plain; charset=utf-8' : 'text/html; charset=utf-8',
+              'cache-control': 'no-store',
+              'x-frame-options': 'SAMEORIGIN',
+            },
+          });
+        }
         const preview = /^\/api\/jobs\/([a-z0-9-]+)\/preview\/([0-9a-f]{16})$/.exec(url.pathname);
         if (req.method === 'GET' && preview) {
           const [, jobId, hash] = preview;
           if (!existsSync(join(jobDir(root, jobId), 'versions', hash))) throw new HttpError(404, 'no such version');
-          const bytes = await renderPreview(root, jobId, hash);
+          const cur = readCurrent(root, jobId);
+          const brief = cur ? readStoryBrief(root, cur.storyId) : null;
+          const kitDir = resolveKitDirForRequest(brief?.kit);
+          const bytes = await renderPreview(root, jobId, hash, kitDir);
           const isText = readVersion(root, jobId, hash).spec.family === 'text';
           return new Response(new Uint8Array(bytes), { headers: { 'content-type': isText ? 'text/plain; charset=utf-8' : 'image/png', 'cache-control': 'no-store' } });
         }
@@ -448,9 +824,12 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
           const index = Number(n);
           if (!Number.isSafeInteger(index) || index < 1) throw new HttpError(400, 'slide number must be a positive whole number');
           if (!existsSync(join(jobDir(root, jobId), 'versions', hash))) throw new HttpError(404, 'no such version');
+          const cur = readCurrent(root, jobId);
+          const brief = cur ? readStoryBrief(root, cur.storyId) : null;
+          const kitDir = resolveKitDirForRequest(brief?.kit);
           let bytes: Uint8Array | null;
           try {
-            bytes = await renderSlide(root, jobId, hash, index);
+            bytes = await renderSlide(root, jobId, hash, index, kitDir);
           } catch (error) {
             console.error(`slide ${jobId}/${hash}/${index}: ${(error as Error).message}`);
             const changed = /changed on disk|ENOENT|JSON|Unexpected|no such/i.test((error as Error).message);
@@ -460,7 +839,7 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
           return new Response(new Uint8Array(bytes), { headers: { 'content-type': 'image/png', 'cache-control': 'no-store' } });
         }
         const body = req.method === 'POST' ? await req.json().catch(() => ({})) : undefined;
-        return Response.json(await api(ctx, req.method, url.pathname, body ?? {}), { headers: { 'cache-control': 'no-store' } });
+        return Response.json(await api(ctx, req.method, url.pathname, body ?? {}, url.searchParams), { headers: { 'cache-control': 'no-store' } });
       } catch (error) {
         const status = error instanceof HttpError ? error.status : 400;
         return Response.json({ error: (error as Error).message }, { status });

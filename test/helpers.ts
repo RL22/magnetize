@@ -37,7 +37,7 @@ export function fillCopy(md: string, material: Material): string {
     owner: 'From the story', statLabel: 'from this story', cta: 'Book a demo',
     altText: 'Card summarizing a home health team story.', link: kit.config.homeUrl,
     body: 'A home health team wanted a handoff the team could follow. Book a demo.', subject: 'A calmer handoff',
-    stat: num, quote, image: 'default:graphic-1',
+    stat: num, quote, image: 'default:lifestyle-1', productImage: 'default:product-1', partnerLogo: 'default:graphic-1',
     stat1: num, stat2: num, stat3: num, label1: 'first figure', label2: 'second figure', label3: 'third figure',
     subhead: 'How one team made morning review part of the usual meeting.', supporters: '', detail1: 'Live demo', detail2: '', detail3: '',
     person1: '', person2: '', person3: '', tagline: '',

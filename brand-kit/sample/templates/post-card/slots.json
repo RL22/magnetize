@@ -42,6 +42,35 @@
       ]
     },
     {
+      "name": "surface",
+      "kind": "enum",
+      "values": [
+        "cream",
+        "night",
+        "alabaster",
+        "white"
+      ],
+      "required": false,
+      "layouts": [
+        "stat",
+        "quote"
+      ],
+      "help": "Optional background surface theme (defaults to cream)."
+    },
+    {
+      "name": "avatar",
+      "kind": "image",
+      "required": false,
+      "mediaRoles": [
+        "employee.avatar",
+        "lifestyle"
+      ],
+      "layouts": [
+        "quote"
+      ],
+      "help": "Optional speaker or customer portrait (default:avatar-* or default:lifestyle-*)."
+    },
+    {
       "name": "stat1",
       "kind": "number-id",
       "required": true,

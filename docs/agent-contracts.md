@@ -16,12 +16,24 @@ Code runs the flow in a fixed order: writer, `check`, reviewer, then the markete
 - The writer never adds numbers, names, quotes or outcomes that are not in a source. When a layout needs something the source lacks, it picks another layout or leaves an optional slot empty. It says so in the plan comment.
 - Thin input: fewer assets, never padding with invented content.
 
+## Retrieval (before writing)
+
+Before drafting `plan.md`, the writer reads, in this order, from the active `brand-kit/<name>/`:
+
+1. `tokens.json` — colors, fonts, spacing. Never invent or restate a visual value; reference it by token name only (the writer does not touch layout, so this is mostly a grounding check — see "Writer" below).
+2. `rules/` — banned wording, structural limits that `check.ts` will enforce later. Reading them first avoids a plan that `check` rejects.
+3. `playbooks/voice.md` and any other `playbooks/*` — brand voice, lexicon. Wins over `skills/magnetize/references/rules.md` on any conflict.
+4. `templates/` menu for the layout family in play — slot names, required vs. optional, image keys.
+
+A plan built without reading current `rules/` and `playbooks/` for the active kit is invalid even if `check.ts` happens to pass — `check.ts` catches structural violations, not stale voice or an outdated banned-word list the writer never looked at.
+
 ## Writer
 
 - Follows `skills/magnetize/references/rules.md` and the kit `playbooks/` (the playbook wins over any skill). Layouts, channels, sizes and image keys come from the menu in `plan.md`; this file does not repeat them.
 - Reads the marketing skills in `skills-manifest.json` on demand, never asks the user questions, and answers a skill's questions from the source and playbook.
 - One idea across the set: headline, email subject and banner agree.
 - Edits only `plan.md` and `copy.md`. Never approves, exports or accepts a plan.
+- Records a one-line **evidence** note at the top of `plan.md`: which kit, which `rules/` and `playbooks/` files it read, and the template family used. `/review` surfaces this note beside the rendered asset so the marketer can see what the plan was built from, not just the result.
 
 ## Reviewer
 

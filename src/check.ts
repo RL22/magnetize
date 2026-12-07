@@ -3,7 +3,7 @@ import { check as checkClaims } from './engine/claims.js';
 import { runCritics } from './engine/critics.js';
 import { normalize } from './engine/grounding.js';
 import type { Material } from './source';
-import { defaultImages, slotsFor, type Kit, type SlotDef } from './kit';
+import { defaultImages, defaultImagesByRoles, slotsFor, type Kit, type SlotDef } from './kit';
 import { maxLenFor, type AssetSpec } from './copy';
 import { strictClaims } from './policy';
 
@@ -116,12 +116,27 @@ export function checkSpec(spec: AssetSpec, material: Material, kit: Kit, storyTe
     } else if (def.kind === 'brand-stat' && !kit.brandSources.some((b) => b.id === value)) {
       add('BLOCK', def.name, `"${value}" is not a brand source ID`, kit.brandSources.map((b) => `${b.id} ${b.value}`));
     } else if (def.kind === 'url') {
-      // Exact match: a path would be unchecked text on the rendered card.
-      const ok = [...kit.claims.allowedUrls, ...material.urls].some((u) => value.replace(/\/$/, '') === u.replace(/\/$/, ''));
+      // Exact match (normalizing trailing slash and optional www. prefix): a path would be unchecked text on the rendered card.
+      const normUrl = (u: string) => u.replace(/\/$/, '').replace(/^(https?:\/\/)www\./i, '$1').toLowerCase();
+      const ok = [...kit.claims.allowedUrls, ...material.urls].some((u) => normUrl(value) === normUrl(u));
       if (!ok) add('BLOCK', def.name, 'URL is not allowed', [...kit.claims.allowedUrls, ...material.urls]);
     } else if (def.kind === 'image') {
-      const keys = Object.keys(defaultImages(kit)).map((k) => `default:${k}`);
-      if (!keys.includes(value)) add('BLOCK', def.name, `"${value}" is not a default image`, keys);
+      const allKeys = Object.keys(defaultImages(kit)).map((k) => `default:${k}`);
+      const roleFiltered = def.mediaRoles?.length
+        ? Object.keys(defaultImagesByRoles(kit, def.mediaRoles)).map((k) => `default:${k}`)
+        : [];
+      const allowedKeys = roleFiltered.length ? roleFiltered : allKeys;
+      if (!allowedKeys.includes(value)) {
+        const hint = roleFiltered.length && def.mediaRoles?.length
+          ? `"${value}" does not match allowed media roles (${def.mediaRoles.join(', ')})`
+          : `"${value}" is not a default image`;
+        add('BLOCK', def.name, hint, allowedKeys);
+      }
+    } else if (def.kind === 'enum') {
+      const allowed = def.values ?? [];
+      if (allowed.length && !allowed.includes(value)) {
+        add('BLOCK', def.name, `"${value}" is not allowed · options: ${allowed.join(', ')}`, allowed);
+      }
     } else if (def.kind === 'free') {
       free.push({ slot: def.name, text: value });
     }

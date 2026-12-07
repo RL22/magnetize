@@ -8,7 +8,7 @@ import { readVersion, verifyVersion } from './assemble';
 import { approvedAssets } from './state';
 import { renderPages } from './preview';
 import { LABEL } from './families/shared';
-import { activeKitDir, loadKit } from './kit';
+import { loadKit, storyKitDir } from './kit';
 
 export function utmLink(link: string, channel: string, storyId: string) {
   const url = new URL(link);
@@ -45,11 +45,12 @@ export async function exportStory(root: string, storyId: string, out?: string): 
   if (!approved.length) throw new Error('nothing is approved yet');
   const base = process.env.DIALED_DOWNLOADS || join(process.env.HOME || homedir(), 'Downloads');
   const dir = out ?? join(base, `${storyId}-${new Date().toLocaleDateString('en-CA')}`);
-  for (const { jobId, hash } of approved) verifyVersion(root, jobId, hash);
+  const kitDir = storyKitDir(root, storyId);
+  for (const { jobId, hash } of approved) verifyVersion(root, jobId, hash, kitDir);
   mkdirSync(dir, { recursive: true });
   removePrevious(dir, storyId);
   const files: string[] = [];
-  const kit = loadKit(activeKitDir());
+  const kit = loadKit(kitDir);
   const assets: object[] = [];
   const save = (name: string, data: string | Uint8Array) => {
     writeFileSync(join(dir, name), data);
@@ -67,7 +68,7 @@ export async function exportStory(root: string, storyId: string, out?: string): 
       const link = body.found ? [] : ['', `Link: ${utmLink(allowed[0], spec.channel, storyId)}`];
       written.push(save(`${name}.md`, [...(v.subject ? [`Subject: ${v.subject}`, ''] : []), body.text, ...link, ''].join('\n')));
     } else {
-      const pages = await renderPages(root, jobId, hash);
+      const pages = await renderPages(root, jobId, hash, kitDir);
       pages.forEach((png, i) => written.push(save(pages.length > 1 ? `${name}-${i + 1}.png` : `${name}.png`, png)));
       written.push(save(`${name}.md`, [`Alt text: ${v.altText}`, '', `Link: ${utmLink(v.link, spec.channel, storyId)}`, ''].join('\n')));
     }

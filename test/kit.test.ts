@@ -18,6 +18,9 @@ test('5 families load', () => {
   expect(kit.families['og-card'].sizes).toEqual({
     page: { width: 1200, height: 630 },
     story: { width: 1200, height: 630 },
+    'photo-split': { width: 1200, height: 630 },
+    'product-split': { width: 1200, height: 630 },
+    'partner-lockup': { width: 1200, height: 630 },
   });
   expect(kit.families.text.sizes).toEqual({});
 });
@@ -53,14 +56,14 @@ test('slotsFor filters layout and channel restrictions', () => {
   const kit = loadKit(DEFAULT_KIT_DIR);
   const names = (family: Family, layout: string, channel: string) =>
     slotsFor(kit, family, layout, channel).map(({ name }) => name);
-  expect(names('post-card', 'stat', 'linkedin')).toEqual(['headline', 'owner', 'stat', 'altText', 'link']);
-  expect(names('post-card', 'quote', 'linkedin')).toEqual(['quote', 'altText', 'link']);
+  expect(names('post-card', 'stat', 'linkedin')).toEqual(['headline', 'owner', 'stat', 'surface', 'altText', 'link']);
+  expect(names('post-card', 'quote', 'linkedin')).toEqual(['quote', 'surface', 'avatar', 'altText', 'link']);
   expect(names('carousel', 'story', 'linkedin')).toEqual([
     'eyebrow', 'title', 'problem', 'change', 'stat', 'statLabel', 'quote', 'cta', 'altText', 'link',
   ]);
-  expect(names('og-card', 'page', 'web')).toEqual(['eyebrow', 'headline', 'description', 'brandStat', 'altText', 'link']);
+  expect(names('og-card', 'page', 'web')).toEqual(['eyebrow', 'headline', 'description', 'surface', 'brandStat', 'altText', 'link']);
   expect(names('og-card', 'story', 'web')).toEqual([
-    'eyebrow', 'headline', 'description', 'stat', 'statLabel', 'altText', 'link',
+    'eyebrow', 'headline', 'description', 'surface', 'stat', 'statLabel', 'altText', 'link',
   ]);
   expect(names('text', 'plain', 'linkedin')).toEqual(['body']);
   expect(slotsFor(kit, 'text', 'plain', 'email')).toEqual([

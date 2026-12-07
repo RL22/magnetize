@@ -19,6 +19,18 @@
       "required": true
     },
     {
+      "name": "surface",
+      "kind": "enum",
+      "values": [
+        "alabaster",
+        "night",
+        "cream",
+        "white"
+      ],
+      "required": false,
+      "help": "Optional background surface theme (defaults per layout)."
+    },
+    {
       "name": "stat",
       "kind": "number-id",
       "required": true,
@@ -43,6 +55,44 @@
       ]
     },
     {
+      "name": "image",
+      "kind": "image",
+      "required": true,
+      "mediaRoles": [
+        "lifestyle",
+        "og:image"
+      ],
+      "layouts": [
+        "photo-split"
+      ],
+      "help": "Lifestyle or editorial hero photo (default:lifestyle-* or default:og-image-*)."
+    },
+    {
+      "name": "productImage",
+      "kind": "image",
+      "required": true,
+      "mediaRoles": [
+        "product",
+        "og:image"
+      ],
+      "layouts": [
+        "product-split"
+      ],
+      "help": "Product UI screenshot or device shot (default:product-*)."
+    },
+    {
+      "name": "partnerLogo",
+      "kind": "image",
+      "required": true,
+      "mediaRoles": [
+        "client.logo"
+      ],
+      "layouts": [
+        "partner-lockup"
+      ],
+      "help": "Customer or partner logo (default:client-logo-*)."
+    },
+    {
       "name": "altText",
       "kind": "free",
       "maxLen": 250,
@@ -56,8 +106,57 @@
   ],
   "layouts": [
     "page",
-    "story"
+    "story",
+    "photo-split",
+    "product-split",
+    "partner-lockup"
   ],
+  "layers": {
+    "surfaces": [
+      "alabaster",
+      "night",
+      "cream",
+      "white"
+    ],
+    "defaultSurface": "alabaster",
+    "backdrop": "wave"
+  },
+  "layoutMeta": {
+    "page": {
+      "defaultSurface": "alabaster",
+      "backdrop": "wave",
+      "description": "Full-width editorial link preview (or optional brand stat panel)"
+    },
+    "story": {
+      "defaultSurface": "alabaster",
+      "backdrop": "wave",
+      "description": "Split link preview with right-side KPI stat panel"
+    },
+    "photo-split": {
+      "requiresMedia": [
+        "lifestyle"
+      ],
+      "defaultSurface": "alabaster",
+      "backdrop": "wave",
+      "description": "Split link preview with framed lifestyle photo"
+    },
+    "product-split": {
+      "requiresMedia": [
+        "product"
+      ],
+      "defaultSurface": "night",
+      "backdrop": "wave",
+      "description": "Split link preview with padded product UI showcase"
+    },
+    "partner-lockup": {
+      "requiresMedia": [
+        "client.logo"
+      ],
+      "defaultSurface": "white",
+      "backdrop": "none",
+      "description": "Co-marketing [Brand] x [Partner] logo lockup"
+    }
+  },
   "channels": [
     "web"
   ],
@@ -67,6 +166,18 @@
       "height": 630
     },
     "story": {
+      "width": 1200,
+      "height": 630
+    },
+    "photo-split": {
+      "width": 1200,
+      "height": 630
+    },
+    "product-split": {
+      "width": 1200,
+      "height": 630
+    },
+    "partner-lockup": {
       "width": 1200,
       "height": 630
     }

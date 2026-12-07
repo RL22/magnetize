@@ -4,6 +4,7 @@ import {
   crawlSite,
   extractBrandName,
   isBlockedUrl,
+  MEDIA_ROLE_DESCRIPTIONS,
   rankUrls,
   type FetchFn,
 } from '../src/site-crawler';
@@ -169,7 +170,7 @@ describe('site-crawler', () => {
     expect(result.opengraph.image).toBe('https://acme.com/assets/og-card.png');
 
     expect(result.tokens.palette).toHaveLength(10);
-    expect(result.images.some((i) => i.role === 'brand-asset' && i.format === 'svg')).toBe(true);
+    expect(result.images.some((i) => (i.role === 'company.logo' || i.role === 'brand-asset') && i.format === 'svg')).toBe(true);
     expect(result.images.some((i) => ['product', 'lifestyle', 'decoration'].includes(i.role) && i.format === 'webp')).toBe(true);
 
     expect(result.business.offerings).toContain('Pipeline Forecasting');
@@ -225,9 +226,21 @@ describe('site-crawler', () => {
             <img src="/img/product-1.png" alt="Product dashboard view" width="800" height="500" />
             <img src="/img/product-2.png" alt="Mobile app UI screen" width="800" height="500" />
             <img src="/img/product-3.png" alt="Analytics chart interface" width="800" height="500" />
+            <img src="/img/product-4.png" alt="Workflow app interface" width="800" height="500" />
+            <img src="/img/product-5.png" alt="Desktop product demo" width="800" height="500" />
+            <img src="/img/product-6.png" alt="Mobile device card UI" width="800" height="500" />
+            <img src="/img/product-7.png" alt="Analytics dashboard screen" width="800" height="500" />
+            <img src="/img/product-8.png" alt="Product chart workflow" width="800" height="500" />
+            <img src="/img/product-9.png" alt="App screen overview" width="800" height="500" />
             <img src="/img/team-1.jpg" alt="Finance team collaborating" width="800" height="500" />
             <img src="/img/team-2.jpg" alt="Customer office meeting" width="800" height="500" />
             <img src="/img/team-3.jpg" alt="Founder workshop session" width="800" height="500" />
+            <img src="/img/team-4.jpg" alt="Clinical team huddle" width="800" height="500" />
+            <img src="/img/team-5.jpg" alt="Hospital leaders talking" width="800" height="500" />
+            <img src="/img/team-6.jpg" alt="Office collaboration" width="800" height="500" />
+            <img src="/img/team-7.jpg" alt="Customer success call" width="800" height="500" />
+            <img src="/img/team-8.jpg" alt="Team portrait smiling" width="800" height="500" />
+            <img src="/img/team-9.jpg" alt="Executive briefing" width="800" height="500" />
             <svg class="hero-wave-bg" width="400" height="200" viewBox="0 0 400 200"><path d="M0 100 Q 100 0 200 100 T 400 100 L 400 200 L 0 200 Z" fill="#2563eb" /><circle cx="50" cy="50" r="30" fill="#0f766e" /></svg>
           </main>
         </body></html>`,
@@ -254,5 +267,101 @@ describe('site-crawler', () => {
     expect(result.mediaQuotas.met).toBe(true);
     expect(result.images.some((i) => i.url === 'https://rich.example/img/hero-mesh.svg' && i.role === 'decoration')).toBe(true);
     expect(result.images.some((i) => i.url.startsWith('data:image/svg+xml;base64,') && i.role === 'decoration')).toBe(true);
+  });
+
+  test('enforces distinct semantic Brand Tokens (primary, accent, secondary, background, darkBackground)', async () => {
+    const fetchFn = mockFetch({
+      'https://distinct.example/': {
+        body: `<html><head><title>Distinct</title><style>
+          :root {
+            --primary: #012f33;
+            --accent: #ffe148;
+            --secondary: #012f33;
+            --color-teal: #0f766e;
+            --background: #ffffff;
+            --text: #012f33;
+          }
+        </style></head><body><main>
+          <h1>Distinct semantic tokens for every card surface.</h1>
+          <p>Ensure primary, accent, secondary, background, and darkBackground never duplicate each other.</p>
+        </main></body></html>`,
+      },
+    });
+
+    const result = await crawlSite('https://distinct.example/', { maxPages: 1, fetchFn });
+    const semantic = [
+      result.tokens.primary,
+      result.tokens.accent,
+      result.tokens.secondary,
+      result.tokens.background,
+      result.tokens.darkBackground,
+    ];
+    expect(semantic.every((hex): hex is string => typeof hex === 'string' && /^#[0-9a-f]{6}$/.test(hex))).toBe(true);
+    expect(new Set(semantic).size).toBe(5);
+    expect(result.tokens.secondary).not.toBe(result.tokens.darkBackground);
+    expect(result.tokens.primary).toBe('#012f33');
+    expect(result.tokens.accent).toBe('#ffe148');
+    expect(result.tokens.background).toBe('#ffffff');
+  });
+
+  test('classifies portraits before product and prevents "charting" from triggering chart product role', async () => {
+    const fetchFn = mockFetch({
+      'https://care.example/': {
+        body: `<html><head><title>CareAI</title></head><body><main>
+          <h1>Clinical AI that reduces documentation burnout.</h1>
+          <p>Built for home health agencies and clinicians across every visit.</p>
+          <img src="/img/owner-quote.jpg" alt="&quot;75% less charting every week&quot; — Maria Lopez, Owner" width="600" height="600" />
+          <img src="/img/nurse-sarah.webp" alt="Sarah Johnson, Home Health Nurse" width="600" height="600" />
+          <img src="/img/dr-lee.avif" alt="Dr. Marcus Lee, CEO &amp; Founder Portrait" width="600" height="600" />
+          <img src="/img/clinician-charting.jpg" alt="Clinician spending 75% less charting time with patients" width="800" height="500" />
+          <img src="/img/analytics-chart.png" alt="Live analytics chart view" width="800" height="500" />
+        </main></body></html>`,
+      },
+    });
+
+    const result = await crawlSite('https://care.example/', { maxPages: 1, fetchFn });
+    const byUrl = new Map(result.images.map((img) => [img.url, img.role]));
+
+    expect(byUrl.get('https://care.example/img/owner-quote.jpg')).toBe('client.avatar');
+    expect(byUrl.get('https://care.example/img/nurse-sarah.webp')).toBe('client.avatar');
+    expect(byUrl.get('https://care.example/img/dr-lee.avif')).toBe('employee.avatar');
+    expect(byUrl.get('https://care.example/img/clinician-charting.jpg')).toBe('lifestyle');
+    expect(byUrl.get('https://care.example/img/analytics-chart.png')).toBe('product');
+    expect(MEDIA_ROLE_DESCRIPTIONS.decoration).toMatch(/\.png.*bg-color.*under text/i);
+  });
+
+  test('pairs figure/blockquote testimonials with figcaption/cite authors and rejects short standalone author lines', async () => {
+    const fetchFn = mockFetch({
+      'https://proof.example/': {
+        body: `<html><head><title>ProofCo</title></head><body><main>
+          <h1>Trusted clinical proof</h1>
+          <figure>
+            <blockquote>&ldquo;ProofCo cut our clinicians&rsquo; charting time by 75% within the first two weeks.&rdquo;</blockquote>
+            <figcaption>Sarah Johnson, Home Health Nurse</figcaption>
+          </figure>
+          <blockquote>
+            <p>Our agency recovered twelve hours per clinician every week without disrupting EHR workflows.</p>
+            <cite>Dr. Marcus Lee, Owner</cite>
+          </blockquote>
+          <figcaption>Sarah Johnson Home Health Nurse</figcaption>
+          <blockquote>Too short quote here.</blockquote>
+        </main></body></html>`,
+      },
+    });
+
+    const result = await crawlSite('https://proof.example/', { maxPages: 1, fetchFn });
+    const testimonials = result.business.testimonials ?? [];
+
+    expect(testimonials).toHaveLength(2);
+    expect(testimonials[0]).toEqual({
+      quote: '“ProofCo cut our clinicians’ charting time by 75% within the first two weeks.”',
+      author: 'Sarah Johnson, Home Health Nurse',
+    });
+    expect(testimonials[1]).toEqual({
+      quote: 'Our agency recovered twelve hours per clinician every week without disrupting EHR workflows.',
+      author: 'Dr. Marcus Lee, Owner',
+    });
+    expect(testimonials.some((t) => t.quote === 'Sarah Johnson Home Health Nurse')).toBe(false);
+    expect(testimonials.every((t) => t.quote.length >= 40)).toBe(true);
   });
 });

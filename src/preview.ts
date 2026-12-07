@@ -55,6 +55,26 @@ async function show(page: Page, html: string, size: { width: number; height: num
   await page.evaluate(() => (document as any).fonts.ready);
 }
 
+// Self-contained live HTML for isolated <iframe> previews in /review (zero Playwright overhead).
+export function renderHtml(root: string, jobId: string, hash: string, kitDir = activeKitDir()): { html: string; size: { width: number; height: number } | null; family: string } {
+  const { spec, html } = load(root, jobId, hash, kitDir);
+  return { html, size: spec.size ?? null, family: spec.family };
+}
+
+// Single 1-based carousel slide as self-contained HTML for live <iframe> preview.
+export function renderSlideHtml(root: string, jobId: string, hash: string, n: number, kitDir = activeKitDir()): string | null {
+  if (!Number.isSafeInteger(n) || n < 1) return null;
+  const { spec, html } = load(root, jobId, hash, kitDir);
+  if (spec.family !== 'carousel') return null;
+  const slides = [...html.matchAll(/<section class="slide\b[\s\S]*?<\/section>/g)].map((m) => m[0]);
+  if (n > slides.length) return null;
+  // Replace all slides with only the requested slide so the iframe renders exactly one canvas.
+  const firstIdx = html.indexOf(slides[0]);
+  const lastSlide = slides[slides.length - 1];
+  const lastEnd = html.lastIndexOf(lastSlide) + lastSlide.length;
+  return `${html.slice(0, firstIdx)}${slides[n - 1]}${html.slice(lastEnd)}`;
+}
+
 // PNG of the whole asset (a carousel shows its slides stacked). Text assets return their markdown.
 export async function renderPreview(root: string, jobId: string, hash: string, kitDir = activeKitDir()): Promise<Uint8Array> {
   const { spec, html } = load(root, jobId, hash, kitDir);

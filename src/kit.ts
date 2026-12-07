@@ -2,10 +2,29 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export type Family = 'post-card' | 'carousel' | 'og-card' | 'text' | 'banner';
+export type MediaRole = 'product' | 'lifestyle' | 'decoration' | 'client.logo' | 'employee.avatar' | 'og:image';
+export type SurfaceName = 'alabaster' | 'night' | 'cream' | 'white';
+export type BackdropKind = 'none' | 'wave' | 'gradient' | 'photo-bleed';
+
+export type LayoutMeta = {
+  requiresMedia?: MediaRole[];
+  defaultSurface?: SurfaceName;
+  backdrop?: BackdropKind;
+  description?: string;
+};
+
+export type LayerConfig = {
+  surfaces?: SurfaceName[];
+  defaultSurface?: SurfaceName;
+  backdrop?: BackdropKind;
+};
+
 export type SlotDef = {
   name: string;
   // image: "default:<key>", a file in the kit's assets/defaults/.
-  kind: 'free' | 'quote-id' | 'number-id' | 'brand-stat' | 'url' | 'image';
+  kind: 'free' | 'quote-id' | 'number-id' | 'brand-stat' | 'url' | 'image' | 'enum';
+  values?: string[];
+  mediaRoles?: MediaRole[];
   maxLen?: number;
   maxLenByChannel?: Record<string, number>;
   required?: boolean;
@@ -25,6 +44,8 @@ export type FamilyDef = {
   sizes: Record<string, Size>;
   // Layout -> channels it may be used on. A layout not listed here is allowed on every channel.
   combos?: Record<string, string[]>;
+  layers?: LayerConfig;
+  layoutMeta?: Record<string, LayoutMeta>;
 };
 
 export const sizeFor = (def: FamilyDef, layout: string, channel: string): Size | null =>
@@ -57,8 +78,8 @@ export type Kit = {
 export const SAMPLE_KIT_DIR = join(import.meta.dir, '..', 'brand-kit', 'sample');
 export const KITS_DIR = process.env.DIALED_BRAND_KITS_DIR ? resolve(process.env.DIALED_BRAND_KITS_DIR) : join(import.meta.dir, '..', 'brand-kit');
 
-// DIALED_KIT is a kit name or folder. Without it: the one installed brand kit, else the sample.
-export function resolveKitDir(choice = process.env.DIALED_KIT, kitsDir = KITS_DIR): string {
+// DIALED_KIT / MAGNETIZE_KIT is a kit name or folder. Without it: the one installed brand kit, else the sample.
+export function resolveKitDir(choice = process.env.MAGNETIZE_KIT || process.env.DIALED_KIT, kitsDir = KITS_DIR): string {
   if (choice) return choice.includes('/') ? resolve(choice) : join(kitsDir, choice);
   if (!existsSync(kitsDir)) return join(kitsDir, 'sample');
   const brands = readdirSync(kitsDir).filter((n) => n !== 'sample' && existsSync(join(kitsDir, n, 'kit.json'))).sort();
@@ -66,11 +87,48 @@ export function resolveKitDir(choice = process.env.DIALED_KIT, kitsDir = KITS_DI
   return join(kitsDir, brands[0] ?? 'sample');
 }
 
-export const DEFAULT_KIT_DIR = resolveKitDir();
+export const DEFAULT_KIT_DIR = (() => {
+  try {
+    return resolveKitDir();
+  } catch {
+    const brands = readdirSync(KITS_DIR)
+      .filter((n) => n !== 'sample' && existsSync(join(KITS_DIR, n, 'kit.json')))
+      .sort();
+    return join(KITS_DIR, brands[0] ?? 'sample');
+  }
+})();
 
 export function activeKitDir(): string {
-  const override = process.env.MAGNETIZE_BRAND_KIT || process.env.DIALED_BRAND_KIT;
-  return override ? resolve(override) : DEFAULT_KIT_DIR;
+  const slugOrPath =
+    process.env.MAGNETIZE_BRAND_KIT ||
+    process.env.MAGNETIZE_KIT ||
+    process.env.DIALED_BRAND_KIT ||
+    process.env.DIALED_KIT;
+  if (slugOrPath) {
+    return slugOrPath.includes('/') ? resolve(slugOrPath) : join(KITS_DIR, slugOrPath);
+  }
+  return DEFAULT_KIT_DIR;
+}
+
+// Resolve a campaign's bound brand kit from stories/<storyId>/brief.json, falling back to activeKitDir().
+export function storyKitDir(root: string, storyId: string): string {
+  const briefPath = join(root, 'stories', storyId, 'brief.json');
+  if (existsSync(briefPath)) {
+    try {
+      const brief = JSON.parse(readFileSync(briefPath, 'utf8')) as { kit?: unknown };
+      const slug = typeof brief.kit === 'string' ? brief.kit.trim().toLowerCase() : '';
+      if (slug && /^[a-z0-9][a-z0-9-]*$/.test(slug)) {
+        const kitsRoot = process.env.MAGNETIZE_HOME
+          ? join(process.env.MAGNETIZE_HOME, 'brand-kit')
+          : process.env.DIALED_BRAND_KITS_DIR || KITS_DIR;
+        const candidate = join(kitsRoot, slug);
+        if (existsSync(join(candidate, 'kit.json'))) return candidate;
+      }
+    } catch {
+      // ignore invalid brief.json
+    }
+  }
+  return activeKitDir();
 }
 
 export function playbooks(dir: string): Playbook[] {
@@ -118,10 +176,48 @@ export function slotsFor(kit: Kit, family: Family, layout: string, channel: stri
   );
 }
 
-const DEFAULT_IMAGE = /^([a-z0-9-]+)\.(svg|png|jpe?g|webp)$/;
+const DEFAULT_IMAGE = /^([a-z0-9-]+)\.(svg|png|jpe?g|webp|avif)$/;
 // Keys of the images the kit ships for image slots: assets/defaults/<key>.<ext>.
 export function defaultImages(kit: Kit): Record<string, string> {
   const folder = join(kit.dir, 'assets', 'defaults');
   if (!existsSync(folder)) return {};
   return Object.fromEntries(readdirSync(folder).sort().flatMap((n) => { const m = DEFAULT_IMAGE.exec(n); return m ? [[m[1], n]] : []; }));
+}
+
+export function inferMediaRole(key: string): MediaRole {
+  const lower = key.toLowerCase();
+  if (lower.startsWith('product-')) return 'product';
+  if (lower.startsWith('lifestyle-')) return 'lifestyle';
+  if (lower.startsWith('client-logo-')) return 'client.logo';
+  if (lower.startsWith('og-image-')) return 'og:image';
+  if (lower.startsWith('avatar-') || lower.startsWith('employee-avatar-')) return 'employee.avatar';
+  return 'decoration';
+}
+
+export function availableMediaRoles(kit: Kit): Set<MediaRole> {
+  const roles = new Set<MediaRole>();
+  for (const key of Object.keys(defaultImages(kit))) {
+    roles.add(inferMediaRole(key));
+  }
+  return roles;
+}
+
+export function defaultImagesByRoles(kit: Kit, roles?: MediaRole[]): Record<string, string> {
+  const all = defaultImages(kit);
+  if (!roles || !roles.length) return all;
+  const allow = new Set<MediaRole>(roles);
+  return Object.fromEntries(Object.entries(all).filter(([key]) => allow.has(inferMediaRole(key))));
+}
+
+export function unlockedLayouts(kit: Kit, family: Family): string[] {
+  const def = kit.families[family];
+  if (!def) return [];
+  const meta = def.layoutMeta;
+  if (!meta) return [...def.layouts];
+  const have = availableMediaRoles(kit);
+  return def.layouts.filter((layout) => {
+    const req = meta[layout]?.requiresMedia;
+    if (!req || !req.length) return true;
+    return req.every((role) => have.has(role));
+  });
 }

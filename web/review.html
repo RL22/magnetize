@@ -7,134 +7,632 @@
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@0.3.2/dist/basecoat.cdn.min.css" />
   <style>
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    :root {
+      --aa-ink: #18181b;
+      --aa-muted: #52525b;
+      --aa-surface: #ffffff;
+      --aa-subtle: #f4f4f5;
+      --aa-border: #d4d4d8;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    a:focus-visible, button:focus-visible, summary:focus-visible,
+    input:focus-visible, textarea:focus-visible, select:focus-visible {
+      outline: 2px solid var(--aa-ink);
+      outline-offset: 2px;
+    }
+    .btn-aa {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
+      padding: 0.42rem 0.82rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600;
+      background: var(--aa-surface); color: var(--aa-ink); border: 1px solid var(--aa-border);
+      cursor: pointer; transition: background 140ms, border-color 140ms;
+      min-height: 2.25rem;
+    }
+    .btn-aa:hover:not(:disabled) { background: var(--aa-subtle); border-color: #a1a1aa; }
+    .btn-aa:active:not(:disabled) { background: #e4e4e7; }
+    .btn-aa:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .slide-dot {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 1.75rem; height: 1.75rem; padding: 0 0.4rem;
+      border-radius: 999px; font-size: 0.72rem; font-weight: 600;
+      border: 1px solid var(--aa-border); background: var(--aa-surface); color: var(--aa-ink);
+      cursor: pointer; transition: background 140ms, border-color 140ms, color 140ms;
+    }
+    .slide-dot:hover { background: var(--aa-subtle); border-color: #71717a; }
+    .slide-dot[aria-current="true"] {
+      background: var(--aa-ink); color: #ffffff; border-color: var(--aa-ink);
+    }
+
+    details .drawer-chevron { transition: transform 150ms ease; }
+    details[open] .drawer-chevron { transform: rotate(180deg); }
+
+    .busy-spinner {
+      display: inline-block; width: 0.85rem; height: 0.85rem;
+      border: 2px solid currentColor; border-right-color: transparent;
+      border-radius: 999px; animation: mag-spin 0.65s linear infinite;
+    }
+    @keyframes mag-spin { to { transform: rotate(360deg); } }
+
+    .live-iframe-stage {
+      position: relative; width: 100%; overflow: hidden;
+      border-radius: 0.5rem; border: 1px solid var(--aa-border); background: #ffffff;
+    }
+    .live-iframe-stage iframe {
+      position: absolute; top: 0; left: 0; border: 0;
+      transform-origin: top left; display: block; pointer-events: none;
+    }
+
+    .step-pill {
+      display: inline-flex; align-items: center; gap: 0.375rem;
+      padding: 0.35rem 0.72rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+      border: 1px solid var(--aa-border); background: var(--aa-surface); color: var(--aa-muted);
+      cursor: pointer; transition: background 140ms, border-color 140ms, color 140ms;
+    }
+    .step-pill:hover { background: var(--aa-subtle); color: var(--aa-ink); }
+    .step-pill.active { background: var(--aa-ink); color: #ffffff; border-color: var(--aa-ink); }
+    .step-pill.done { border-color: #86efac; background: #f0fdf4; color: #166534; }
+
+    .rail-item {
+      width: 100%; text-align: left; padding: 0.65rem 0.75rem; border-radius: 0.5rem;
+      border: 1px solid transparent; background: transparent; cursor: pointer;
+      transition: background 120ms, border-color 120ms;
+    }
+    .rail-item:hover { background: var(--aa-subtle); }
+    .rail-item.selected { background: var(--aa-subtle); border-color: var(--aa-ink); }
+
+    @media (pointer: coarse) {
+      button, a.btn-aa, a.btn, .slide-dot { min-height: 44px; min-width: 44px; }
+    }
   </style>
 </head>
 <body class="bg-background text-foreground min-h-screen antialiased">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 btn-aa">Skip to main content</a>
+
   <header class="border-b bg-card">
-    <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-      <div class="flex items-center gap-3">
+    <div class="max-w-6xl mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-5">
         <span class="font-semibold tracking-tight text-lg">Magnetize</span>
-        <span class="badge-secondary">Step 2 · Review &amp; Export</span>
+        <nav aria-label="Primary navigation" class="flex items-center gap-1">
+          <a href="/onboarding" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">Brand Setup</a>
+          <a href="/review" aria-current="page" class="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-zinc-900 text-white">Campaigns</a>
+        </nav>
       </div>
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2.5">
+        <label for="kit-select" class="sr-only">Active Brand Kit</label>
+        <select id="kit-select" class="select h-9 text-xs w-44 hidden" aria-label="Switch brand kit"></select>
         <span id="kit-badge" class="badge-outline">Loading brand kit…</span>
-        <a href="/onboarding" class="btn-outline btn-sm">Brand Setup</a>
       </div>
     </div>
   </header>
 
-  <main class="max-w-6xl mx-auto px-6 py-8 space-y-8">
-    <!-- Phase 2 Intake: Collapsible once campaigns exist so Review stays above the fold -->
-    <details id="intake-drawer" open class="card">
-      <summary class="cursor-pointer font-semibold text-base list-none flex items-center justify-between">
-        <span>+ New Campaign Brief</span>
-        <span class="text-xs font-normal text-muted-foreground">Paste source material, pick audience &amp; goal</span>
+  <main id="main-content" class="max-w-6xl mx-auto px-6 py-5 space-y-5">
+    <!-- Matching 4-Step Macro Stepper (mirrors /onboarding's stepper skeleton) -->
+    <nav id="review-stepper" class="flex flex-wrap items-center justify-between gap-2" aria-label="Campaign workflow progress">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="stage-pill-brief" type="button" class="step-pill" data-stage="brief">1. Brief</button>
+        <button id="stage-pill-plan" type="button" class="step-pill" data-stage="plan">2. Plan</button>
+        <button id="stage-pill-review" type="button" class="step-pill active" data-stage="review">3. Review &amp; Edit</button>
+        <button id="stage-pill-export" type="button" class="step-pill" data-stage="export">4. Export</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="review-progress-pill" class="badge-outline text-xs">0/0 approved</span>
+      </div>
+    </nav>
+
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h1 class="text-xl font-semibold tracking-tight">Campaign Review &amp; Approval</h1>
+      <p class="text-xs text-muted-foreground">Inspect every asset and slide before approving for export.</p>
+    </div>
+
+    <!-- Section-level assertive error banner for all fetch / 409 recovery -->
+    <div id="review-error" role="alert" aria-live="assertive" class="hidden card border-destructive/50 bg-destructive/5 p-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p id="review-error-text" class="text-sm font-medium text-destructive"></p>
+        <div class="flex items-center gap-2">
+          <button id="review-error-retry" type="button" class="btn-aa">Refresh Campaign</button>
+          <button id="review-error-dismiss" type="button" class="btn-aa" aria-label="Dismiss error">Dismiss</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bridge Mode Handoff Card (shown only after bridge submit when server shuts down) -->
+    <section id="bridge-handoff-card" class="hidden card border-primary/40 bg-muted/30 p-5 space-y-2" role="status" aria-live="polite">
+      <h2 class="font-semibold text-base">Sent to your assistant</h2>
+      <p id="bridge-handoff-text" class="text-sm text-muted-foreground">Return to your desktop app — Magnetize will reopen <code>/review</code> automatically when your plan or assets are ready.</p>
+    </section>
+
+    <!-- Phase 2 Intake: Focused in Create New mode; collapsible once reviewing a campaign -->
+    <details id="intake-drawer" open class="card border-2 border-dashed border-zinc-300/90 bg-muted/15 open:border-solid open:border-border open:bg-card transition-colors">
+      <summary class="cursor-pointer list-none flex flex-wrap items-center justify-between gap-3 rounded-md hover:bg-muted/40 transition-colors p-2 -m-2">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-md bg-zinc-900 text-white text-base font-bold leading-none shrink-0" aria-hidden="true">+</span>
+          <div>
+            <h2 class="font-semibold text-base leading-tight">New Campaign Brief</h2>
+            <p class="text-xs font-normal text-muted-foreground">Paste source material, pick audience &amp; goal to generate on-brand assets</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="intake-toggle-pill" class="btn-aa text-xs py-1 px-2.5 pointer-events-none">+ New Brief</span>
+          <button id="back-to-campaigns-btn" type="button" class="hidden btn-aa text-xs py-1 px-2.5">← Existing Campaigns</button>
+        </div>
       </summary>
-      <section class="space-y-4 pt-4">
+      <form id="intake-form" novalidate class="space-y-4 pt-4">
+        <p class="text-xs text-muted-foreground">Fields marked <span class="text-destructive font-semibold">*</span> are required.</p>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="space-y-1.5">
             <label for="audience-select" class="label">Audience</label>
-            <select id="audience-select" class="select">
+            <select id="audience-select" class="select" aria-describedby="audience-helper">
               <option value="Clinical Ops & Home Health Leaders">Clinical Ops &amp; Home Health Leaders</option>
               <option value="Founders & Executives">Founders &amp; Executives</option>
               <option value="Marketing & Growth Teams">Marketing &amp; Growth Teams</option>
               <option value="General Buyers">General Buyers</option>
             </select>
+            <p id="audience-helper" class="text-xs text-muted-foreground">Who is the primary reader for this campaign?</p>
           </div>
           <div class="space-y-1.5">
             <label for="goal-input" class="label">Goal <span class="text-xs text-muted-foreground font-normal">(optional)</span></label>
-            <input id="goal-input" type="text" class="input" placeholder="e.g. Book 15-minute product demos" />
-            <p class="text-xs text-muted-foreground">What action should readers take after seeing this campaign?</p>
+            <input id="goal-input" type="text" class="input" aria-describedby="goal-helper" placeholder="e.g. Book 15-minute product demos" />
+            <p id="goal-helper" class="text-xs text-muted-foreground">What action should readers take after seeing this campaign?</p>
           </div>
         </div>
         <div class="space-y-1.5">
-          <label for="source-text" class="label">Source Material</label>
-          <textarea id="source-text" class="textarea min-h-32" aria-describedby="source-helper" placeholder="Paste customer story, transcript, launch brief, or email…"></textarea>
+          <label for="source-text" class="label">Source Material<abbr title="Required" class="no-underline text-destructive ml-0.5">*</abbr></label>
+          <textarea id="source-text" class="textarea min-h-32" required aria-required="true" aria-describedby="source-helper source-validation" placeholder="e.g. Q3 pilot: 42 home health nurses cut daily charting time from 90 min to 38 min…"></textarea>
           <p id="source-helper" class="text-xs text-muted-foreground">Every stat and quote in your assets comes strictly from this source.</p>
+          <p id="source-validation" role="alert" class="hidden text-xs text-destructive"></p>
         </div>
-        <div class="flex items-center gap-3">
-          <button id="submit-intake-btn" type="button" class="btn" disabled>Generate On-Brand Assets</button>
-          <span id="intake-status" role="alert" class="text-sm text-muted-foreground"></span>
+        <div id="unlocked-formats-strip" class="hidden rounded-md border bg-muted/25 px-3 py-2 text-xs space-y-1"></div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="submit-intake-btn" type="submit" class="btn" disabled>Generate On-Brand Assets</button>
+          <button id="starter-brief-btn" type="button" class="hidden btn-aa">Use my brand positioning as a test brief</button>
+          <span id="intake-status" role="status" aria-live="polite" class="text-sm text-muted-foreground"></span>
+          <span id="intake-error" role="alert" class="hidden text-sm text-destructive font-medium"></span>
         </div>
-      </section>
+      </form>
     </details>
 
     <!-- Active Sources & Asset Review -->
-    <section class="space-y-4">
+    <section id="campaign-review-section" aria-labelledby="assets-heading" class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h2 id="assets-heading" class="sr-only">Campaign Assets</h2>
           <label for="story-select" class="label">Campaign</label>
-          <select id="story-select" class="select w-64"></select>
+          <select id="story-select" class="select w-60"></select>
+          <button id="new-campaign-btn" type="button" class="btn-aa">+ New Campaign</button>
         </div>
-        <div class="flex items-center gap-2">
-          <button id="approve-clean-btn" type="button" class="btn-outline btn-sm" disabled>Approve All Ready</button>
-          <button id="export-btn" type="button" class="btn btn-sm" disabled>Export Approved Bundle</button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="second-opinion-btn" type="button" class="hidden btn-aa">Run Second Opinion</button>
+          <button id="approve-clean-btn" type="button" class="btn-aa" disabled>Approve All Ready (0)</button>
+          <button id="export-btn" type="button" class="btn-aa" disabled>Export Approved Bundle (0/0)</button>
         </div>
       </div>
 
-      <div id="review-status" class="text-sm text-muted-foreground"></div>
-      <div id="critic-banner" class="hidden card bg-muted/40"></div>
-      <div id="assets-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+      <div id="campaign-summary" class="text-xs text-muted-foreground"></div>
+      <div id="run-progress-banner" role="status" aria-live="polite" class="hidden card bg-muted/30 p-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-sm">
+          <span class="busy-spinner" aria-hidden="true"></span>
+          <span id="run-progress-text">Drafting campaign…</span>
+        </div>
+        <button id="cancel-run-btn" type="button" class="btn-aa text-xs">Cancel Run</button>
+      </div>
+      <div id="review-status" role="status" aria-live="polite" class="text-sm text-foreground"></div>
+      <div id="plan-gate-panel" class="hidden space-y-3"></div>
+      <div id="critic-banner" class="hidden"></div>
+      <div id="blocked-assets-panel" class="hidden space-y-3"></div>
+      <!-- Stage 3: Master-Detail Split Workspace -->
+      <div id="master-detail-wrap" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <aside id="variant-rail-wrap" class="hidden lg:col-span-4 card p-3 space-y-2.5 lg:sticky lg:top-4" aria-label="Campaign variants">
+          <div class="flex items-center justify-between gap-2 px-1">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Assets</h3>
+            <span id="rail-count" class="text-[11px] text-muted-foreground tabular-nums">0</span>
+          </div>
+          <div id="rail-filters" class="flex flex-wrap gap-1" role="group" aria-label="Filter assets by status">
+            <button type="button" class="step-pill text-[11px] py-0.5 px-2 active" data-filter="all">All</button>
+            <button type="button" class="step-pill text-[11px] py-0.5 px-2" data-filter="blocked">Needs Fix</button>
+            <button type="button" class="step-pill text-[11px] py-0.5 px-2" data-filter="ready">Ready</button>
+            <button type="button" class="step-pill text-[11px] py-0.5 px-2" data-filter="approved">Approved</button>
+          </div>
+          <div id="variant-rail" class="space-y-1 max-h-[65vh] overflow-y-auto pr-0.5"></div>
+        </aside>
+        <div id="assets-grid" class="lg:col-span-8 space-y-4"></div>
+      </div>
     </section>
 
     <!-- Ask Agent to Revise (Bridge Round-Trip) -->
-    <section id="revise-card" class="card hidden">
+    <section id="revise-card" class="card hidden" aria-labelledby="revise-heading">
       <header>
-        <h2>Request a Full Rewrite</h2>
-        <p>Want a different angle across the set? Send feedback back to your assistant.</p>
+        <h2 id="revise-heading" class="font-semibold text-base">Request a Full Rewrite</h2>
+        <p class="text-sm text-muted-foreground">Want a different angle across the set? Send feedback back to your assistant.</p>
       </header>
-      <section class="space-y-3">
+      <form id="revise-form" novalidate class="space-y-3">
+        <div id="revise-agent-wrap" class="hidden space-y-1.5">
+          <label for="revise-agent" class="label">Assistant</label>
+          <select id="revise-agent" class="select w-48"></select>
+        </div>
         <div class="space-y-1.5">
-          <label for="revise-notes" class="label">Revision Feedback</label>
-          <textarea id="revise-notes" class="textarea min-h-24" placeholder="e.g. Make the LinkedIn hook punchier and focus on charting time saved."></textarea>
-          <p class="text-xs text-muted-foreground">Applies across the campaign set while keeping layout locked.</p>
+          <label for="revise-notes" class="label">Revision Feedback<abbr title="Required" class="no-underline text-destructive ml-0.5">*</abbr></label>
+          <textarea id="revise-notes" class="textarea min-h-24" required aria-required="true" aria-describedby="revise-helper" placeholder="e.g. Make the LinkedIn hook punchier and focus on charting time saved."></textarea>
+          <p id="revise-helper" class="text-xs text-muted-foreground">Applies across the campaign set while keeping layout locked.</p>
         </div>
-        <div class="flex items-center gap-3">
-          <button id="send-revise-btn" type="button" class="btn-outline" disabled>Send Feedback to Assistant</button>
-          <span id="revise-status" role="alert" class="text-sm text-muted-foreground"></span>
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="send-revise-btn" type="submit" class="btn-aa" disabled>Send Feedback to Assistant</button>
+          <span id="revise-status" role="status" aria-live="polite" class="text-sm text-muted-foreground"></span>
+          <span id="revise-error" role="alert" class="hidden text-sm text-destructive font-medium"></span>
         </div>
-      </section>
+      </form>
     </section>
   </main>
 
   <script type="module">
     const headers = { 'content-type': 'application/json', 'x-magnetize': 'page' };
     const $ = (id) => document.getElementById(id);
-    let currentStoryId = new URLSearchParams(location.search).get('story') || '';
+    const params = new URLSearchParams(location.search);
+    let creatingNew = params.get('new') === '1';
+    let activeStage = creatingNew ? 'brief' : 'review';
+    let activeKitSlug = params.get('kit') || '';
+    let serverMode = 'serve';
+    let currentStoryId = params.get('story') || '';
     let currentView = null;
+    let selectedJobId = '';
+    let railFilter = 'all';
+    let cachedStories = [];
+    let activeRetryFn = null;
+    let pollTimer = null;
+    let activeRunId = '';
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-    async function loadBrandKit() {
-      const res = await fetch('/api/brand-kit');
-      if (!res.ok) return;
-      const kit = await res.json();
-      $('kit-badge').textContent = kit.brandName + (kit.isSample ? ' (sample)' : '');
-      if (Array.isArray(kit.audiences) && kit.audiences.length) {
-        $('audience-select').innerHTML = kit.audiences
-          .map((a) => `<option value="${esc(a)}">${esc(a)}</option>`)
-          .join('');
+    async function apiFetch(url, opts = {}) {
+      let res;
+      try {
+        res = await fetch(url, opts);
+      } catch (err) {
+        const msg = err && err.message ? err.message : 'Network request failed';
+        const error = new Error(`Connection error: ${msg}`);
+        error.status = 0;
+        throw error;
+      }
+      let data = null;
+      const ct = res.headers.get('content-type') || '';
+      if (ct.includes('application/json')) {
+        try { data = await res.json(); } catch {}
+      } else {
+        try {
+          const text = await res.text();
+          if (text) data = { error: text };
+        } catch {}
+      }
+      if (!res.ok) {
+        const msg = (data && (data.error || data.message)) || res.statusText || `Request failed (${res.status})`;
+        const error = new Error(msg);
+        error.status = res.status;
+        error.data = data;
+        throw error;
+      }
+      return data;
+    }
+
+    function showReviewError(message, { retryLabel = 'Refresh Campaign', retryFn = null } = {}) {
+      const box = $('review-error');
+      const txt = $('review-error-text');
+      const retryBtn = $('review-error-retry');
+      txt.textContent = `✗ ${message}`;
+      activeRetryFn = retryFn || (() => loadStoryView(currentStoryId));
+      retryBtn.textContent = retryLabel;
+      retryBtn.classList.toggle('hidden', !activeRetryFn);
+      box.classList.remove('hidden');
+    }
+
+    function clearReviewError() {
+      $('review-error').classList.add('hidden');
+      $('review-error-text').textContent = '';
+      activeRetryFn = null;
+    }
+
+    $('review-error-dismiss').addEventListener('click', clearReviewError);
+    $('review-error-retry').addEventListener('click', async () => {
+      const fn = activeRetryFn;
+      clearReviewError();
+      if (fn) await fn();
+    });
+
+    async function runButtonAction(btn, busyText, fn) {
+      if (!btn || btn.disabled) return;
+      const originalHtml = btn.innerHTML;
+      const wasDisabled = btn.disabled;
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+      btn.innerHTML = `<span class="busy-spinner" aria-hidden="true"></span><span>${esc(busyText)}</span>`;
+      try {
+        return await fn();
+      } finally {
+        btn.removeAttribute('aria-busy');
+        btn.innerHTML = originalHtml;
+        btn.disabled = wasDisabled;
       }
     }
 
+    function isAssetReady(a) {
+      return Boolean(
+        a.hash
+        && !a.approved
+        && !a.changesRequested
+        && !(a.findings || []).some((f) => f.sev === 'BLOCK' || f.sev === 'REVIEW')
+      );
+    }
+
+    function updateUrlParams({ kit = activeKitSlug, story = currentStoryId, isNew = creatingNew } = {}) {
+      try {
+        const next = new URL(location.href);
+        if (kit) next.searchParams.set('kit', kit);
+        if (isNew) {
+          next.searchParams.set('new', '1');
+          next.searchParams.delete('story');
+        } else {
+          next.searchParams.delete('new');
+          if (story) next.searchParams.set('story', story);
+        }
+        history.replaceState(null, '', next.pathname + next.search);
+      } catch {}
+    }
+
+    function syncIntakeToggleLabel() {
+      const pill = $('intake-toggle-pill');
+      if (!pill) return;
+      const isOpen = $('intake-drawer').open;
+      pill.textContent = isOpen ? 'Hide Brief' : '+ New Brief';
+    }
+    $('intake-drawer').addEventListener('toggle', syncIntakeToggleLabel);
+
+    function setStage(stage) {
+      activeStage = stage;
+      creatingNew = stage === 'brief';
+      applyCreateNewLayout();
+    }
+
+    document.querySelectorAll('#review-stepper .step-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const nextStage = pill.dataset.stage;
+        if (!nextStage) return;
+        setStage(nextStage);
+        if (nextStage === 'brief') {
+          updateUrlParams({ kit: activeKitSlug, isNew: true });
+          $('source-text').focus();
+        } else if (currentStoryId) {
+          updateUrlParams({ kit: activeKitSlug, story: currentStoryId, isNew: false });
+          if (currentView && nextStage === 'review') scaleLiveIframes($('assets-grid'));
+        }
+      });
+    });
+
+    function syncStepperPills() {
+      const assets = currentView?.assets || [];
+      const hasPendingPlan = (currentView?.agents || []).some((ag) => ag.plan && !ag.accepted);
+      const approvedCount = assets.filter((a) => a.approved).length;
+      const stages = ['brief', 'plan', 'review', 'export'];
+      for (const s of stages) {
+        const el = $(`stage-pill-${s}`);
+        if (!el) continue;
+        el.classList.toggle('active', activeStage === s);
+        const isDone =
+          (s === 'brief' && Boolean(currentStoryId) && activeStage !== 'brief')
+          || (s === 'plan' && Boolean(currentView) && !hasPendingPlan && assets.length > 0 && activeStage !== 'plan')
+          || (s === 'review' && assets.length > 0 && approvedCount === assets.length && activeStage !== 'review');
+        el.classList.toggle('done', isDone);
+      }
+      const prog = $('review-progress-pill');
+      if (prog) {
+        prog.textContent = `${approvedCount}/${assets.length} approved`;
+      }
+    }
+
+    function applyCreateNewLayout() {
+      const intakeDrawer = $('intake-drawer');
+      const reviewSection = $('campaign-review-section');
+      const backBtn = $('back-to-campaigns-btn');
+      const planPanel = $('plan-gate-panel');
+      const masterDetail = $('master-detail-wrap');
+      const blockedPanel = $('blocked-assets-panel');
+      const reviseCard = $('revise-card');
+      const hasAssets = Boolean(currentView?.assets?.length);
+
+      if (activeStage === 'brief') {
+        intakeDrawer.classList.remove('hidden');
+        intakeDrawer.open = true;
+        reviewSection.classList.add('hidden');
+        reviseCard.classList.add('hidden');
+        backBtn.classList.toggle('hidden', cachedStories.length === 0);
+      } else {
+        intakeDrawer.classList.add('hidden');
+        intakeDrawer.open = false;
+        reviewSection.classList.remove('hidden');
+        backBtn.classList.add('hidden');
+
+        if (activeStage === 'plan') {
+          masterDetail.classList.add('hidden');
+          blockedPanel.classList.add('hidden');
+          reviseCard.classList.add('hidden');
+        } else if (activeStage === 'review') {
+          masterDetail.classList.remove('hidden');
+          reviseCard.classList.add('hidden');
+        } else if (activeStage === 'export') {
+          masterDetail.classList.add('hidden');
+          blockedPanel.classList.add('hidden');
+          reviseCard.classList.toggle('hidden', !hasAssets);
+        }
+        // Keep planPanel visible on 'plan' stage if it has content
+        if (activeStage !== 'plan' && !planPanel.innerHTML.trim()) {
+          planPanel.classList.add('hidden');
+        }
+      }
+      syncIntakeToggleLabel();
+      syncStepperPills();
+    }
+
+    function stopPolling() {
+      if (pollTimer) {
+        clearTimeout(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    function setCtaHierarchy(readyCount, approvedCount, total) {
+      const approveBtn = $('approve-clean-btn');
+      const exportBtn = $('export-btn');
+      approveBtn.textContent = `Approve All Ready (${readyCount})`;
+      exportBtn.textContent = `Export Approved Bundle (${approvedCount}/${total})`;
+      approveBtn.disabled = readyCount === 0;
+      exportBtn.disabled = approvedCount === 0;
+
+      if (approvedCount > 0) {
+        exportBtn.className = 'btn btn-sm';
+        approveBtn.className = 'btn-aa';
+      } else if (readyCount > 0) {
+        approveBtn.className = 'btn btn-sm';
+        exportBtn.className = 'btn-aa';
+      } else {
+        approveBtn.className = 'btn-aa';
+        exportBtn.className = 'btn-aa';
+      }
+    }
+
+    function renderSkeletons() {
+      $('assets-grid').innerHTML = [1, 2].map(() => `
+        <article class="card animate-pulse space-y-3" aria-hidden="true">
+          <div class="h-4 w-1/3 rounded bg-muted"></div>
+          <div class="h-48 w-full rounded bg-muted"></div>
+          <div class="flex gap-2">
+            <div class="h-9 w-24 rounded bg-muted"></div>
+            <div class="h-9 w-24 rounded bg-muted"></div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    async function loadBrandKit(requestedSlug = activeKitSlug) {
+      try {
+        const qs = requestedSlug ? `?kit=${encodeURIComponent(requestedSlug)}` : '';
+        const kit = await apiFetch(`/api/brand-kit${qs}`);
+        activeKitSlug = kit.slug || activeKitSlug;
+        serverMode = kit.mode || 'serve';
+        $('kit-badge').textContent = kit.brandName + (kit.isSample ? ' (sample)' : '');
+
+        if (Array.isArray(kit.kits) && kit.kits.length > 1) {
+          const kitSel = $('kit-select');
+          kitSel.innerHTML = kit.kits
+            .map((k) => `<option value="${esc(k.slug)}">${esc(k.brandName)}${k.isSample ? ' (sample)' : ''}</option>`)
+            .join('');
+          kitSel.value = activeKitSlug;
+          kitSel.classList.remove('hidden');
+          $('kit-badge').classList.add('hidden');
+        } else {
+          $('kit-select').classList.add('hidden');
+          $('kit-badge').classList.remove('hidden');
+        }
+
+        if (Array.isArray(kit.audiences) && kit.audiences.length) {
+          $('audience-select').innerHTML = kit.audiences
+            .map((a) => `<option value="${esc(a)}">${esc(a)}</option>`)
+            .join('');
+        }
+        const starterBtn = $('starter-brief-btn');
+        if (kit.oneLiner || (Array.isArray(kit.offerings) && kit.offerings.length)) {
+          starterBtn.classList.remove('hidden');
+          starterBtn.onclick = () => {
+            const lines = [
+              `Brand: ${kit.brandName}`,
+              kit.oneLiner ? `Positioning: ${kit.oneLiner}` : '',
+              Array.isArray(kit.offerings) && kit.offerings.length ? `Core offerings: ${kit.offerings.slice(0, 5).join(', ')}` : '',
+            ].filter(Boolean);
+            $('source-text').value = lines.join('\n');
+            $('source-text').dispatchEvent(new Event('input'));
+            $('intake-drawer').open = true;
+          };
+        } else {
+          starterBtn.classList.add('hidden');
+        }
+        const strip = $('unlocked-formats-strip');
+        if (strip && kit.unlockedLayouts && typeof kit.unlockedLayouts === 'object') {
+          const rows = Object.entries(kit.unlockedLayouts)
+            .filter(([, layouts]) => Array.isArray(layouts) && layouts.length)
+            .map(([fam, layouts]) => `<span class="inline-flex items-center gap-1 mr-3"><strong class="text-foreground">${esc(fam)}:</strong> <span class="text-muted-foreground">${esc(layouts.join(', '))}</span></span>`)
+            .join('');
+          strip.innerHTML = `<div class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Unlocked Layouts for ${esc(kit.brandName)}</div><div class="flex flex-wrap gap-y-1">${rows}</div>`;
+          strip.classList.remove('hidden');
+        }
+        applyCreateNewLayout();
+      } catch (err) {
+        $('kit-badge').textContent = 'Brand kit unavailable';
+        showReviewError(`Could not load brand kit: ${err.message}`, {
+          retryLabel: 'Retry Brand Kit',
+          retryFn: () => loadBrandKit(requestedSlug),
+        });
+      }
+    }
+
+    $('kit-select').addEventListener('change', async (e) => {
+      const nextSlug = e.target.value;
+      if (!nextSlug || nextSlug === activeKitSlug) return;
+      activeKitSlug = nextSlug;
+      stopPolling();
+      setStage('brief');
+      updateUrlParams({ kit: activeKitSlug, isNew: true });
+      await loadBrandKit(activeKitSlug);
+    });
+
+    $('new-campaign-btn').addEventListener('click', () => {
+      stopPolling();
+      setStage('brief');
+      updateUrlParams({ kit: activeKitSlug, isNew: true });
+      $('source-text').focus();
+    });
+
+    $('back-to-campaigns-btn').addEventListener('click', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setStage('review');
+      if (currentStoryId) {
+        updateUrlParams({ kit: activeKitSlug, story: currentStoryId, isNew: false });
+        await loadStoryView(currentStoryId);
+      } else {
+        await loadStories();
+      }
+    });
+
     async function loadStories() {
-      const res = await fetch('/api/stories');
-      const stories = await res.json();
-      const select = $('story-select');
-      if (!stories.length) {
-        select.innerHTML = '<option value="">No campaigns yet</option>';
-        $('assets-grid').innerHTML = '';
-        $('intake-drawer').open = true;
-        return;
+      try {
+        const stories = await apiFetch('/api/stories');
+        cachedStories = Array.isArray(stories) ? stories : [];
+        const select = $('story-select');
+        if (!cachedStories.length) {
+          select.innerHTML = '<option value="">No campaigns yet</option>';
+          $('assets-grid').innerHTML = '<p class="text-sm text-muted-foreground">Create your first campaign brief above to generate on-brand assets.</p>';
+          $('campaign-summary').textContent = '';
+          setCtaHierarchy(0, 0, 0);
+          $('revise-card').classList.add('hidden');
+          creatingNew = true;
+          applyCreateNewLayout();
+          return;
+        }
+        select.innerHTML = cachedStories.map((s) => `<option value="${esc(s.storyId)}">${esc(s.storyId)}${s.kit ? ` (${esc(s.kit)})` : ''}</option>`).join('');
+        if (!currentStoryId || !cachedStories.some((s) => s.storyId === currentStoryId)) {
+          currentStoryId = cachedStories[0].storyId;
+        }
+        select.value = currentStoryId;
+        if (creatingNew) {
+          applyCreateNewLayout();
+          return;
+        }
+        $('intake-drawer').open = false;
+        applyCreateNewLayout();
+        await loadStoryView(currentStoryId);
+      } catch (err) {
+        $('story-select').innerHTML = '<option value="">Failed to load campaigns</option>';
+        showReviewError(`Could not load campaigns: ${err.message}`, {
+          retryLabel: 'Retry Campaigns',
+          retryFn: loadStories,
+        });
       }
-      $('intake-drawer').open = false;
-      select.innerHTML = stories.map((s) => `<option value="${s.storyId}">${s.storyId}</option>`).join('');
-      if (!currentStoryId || !stories.some((s) => s.storyId === currentStoryId)) {
-        currentStoryId = stories[0].storyId;
-      }
-      select.value = currentStoryId;
-      await loadStoryView(currentStoryId);
     }
 
     function renderFormattedText(values) {
@@ -144,164 +642,1037 @@
         .join('');
     }
 
-    async function loadStoryView(storyId) {
-      if (!storyId) return;
-      const res = await fetch(`/api/stories/${storyId}`);
-      if (!res.ok) return;
-      currentView = await res.json();
-      $('approve-clean-btn').disabled = !currentView.assets.length;
-      $('export-btn').disabled = !currentView.assets.some((a) => a.approved);
-      $('revise-card').classList.remove('hidden');
-
-      // Show advisory critic suggestions if available
-      const allCriticNotes = (currentView.agents || [])
-        .flatMap((ag) => (ag.review?.findings || []).map((f) => ({ ...f, agent: ag.agent })));
-      if (allCriticNotes.length) {
-        $('critic-banner').classList.remove('hidden');
-        $('critic-banner').innerHTML = `
-          <header><h3>Second Opinion (Suggestions, you decide)</h3></header>
-          <section><ul class="text-xs space-y-1">${allCriticNotes.slice(0, 6).map((n) => `<li><strong>${esc(n.jobId)} · ${esc(n.slot)}</strong> (${esc(n.kind)}): ${esc(n.message)}</li>`).join('')}</ul></section>
-        `;
-      } else {
-        $('critic-banner').classList.add('hidden');
+    function formatCopyPrefill(a) {
+      if (a.family === 'text' && a.text && typeof a.text === 'object') {
+        const lines = Object.entries(a.text)
+          .filter(([, v]) => v && String(v).trim())
+          .map(([k, v]) => `${k}: ${String(v).trim()}`);
+        if (lines.length) return `## ${a.jobId}\n${lines.join('\n')}`;
       }
+      return '';
+    }
 
-      const grid = $('assets-grid');
-      if (!currentView.assets.length) {
-        grid.innerHTML = '<p class="text-sm text-muted-foreground">No rendered assets yet for this campaign.</p>';
+    function renderCriticBanner(allCriticNotes) {
+      const banner = $('critic-banner');
+      if (!allCriticNotes.length) {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+        return;
+      }
+      const initialLimit = 6;
+      const renderItems = (items) => items
+        .map((n) => `<li><strong>${esc(n.jobId)} · ${esc(n.slot)}</strong> (${esc(n.kind)}): ${esc(n.message)}</li>`)
+        .join('');
+      const hasMore = allCriticNotes.length > initialLimit;
+      banner.classList.remove('hidden');
+      banner.innerHTML = `
+        <details open class="card bg-muted/40">
+          <summary class="cursor-pointer list-none flex items-center justify-between gap-2">
+            <h3 class="font-semibold text-sm">Second Opinion — ${allCriticNotes.length} advisory ${allCriticNotes.length === 1 ? 'suggestion' : 'suggestions'} (you decide)</h3>
+            <svg class="drawer-chevron w-4 h-4 shrink-0 text-muted-foreground" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+            </svg>
+          </summary>
+          <section class="pt-3 space-y-2">
+            <ul id="critic-list" class="text-xs space-y-1">${renderItems(allCriticNotes.slice(0, initialLimit))}</ul>
+            ${hasMore ? `<button id="critic-show-all" type="button" class="btn-aa text-xs">Show all ${allCriticNotes.length}</button>` : ''}
+          </section>
+        </details>
+      `;
+      const showAllBtn = $('critic-show-all');
+      if (showAllBtn) {
+        let expanded = false;
+        showAllBtn.addEventListener('click', () => {
+          expanded = !expanded;
+          $('critic-list').innerHTML = renderItems(expanded ? allCriticNotes : allCriticNotes.slice(0, initialLimit));
+          showAllBtn.textContent = expanded ? 'Show fewer' : `Show all ${allCriticNotes.length}`;
+        });
+      }
+    }
+
+    function configureReviseAgents(assets) {
+      const agents = [...new Set(assets.map((a) => a.agent).filter(Boolean))];
+      const wrap = $('revise-agent-wrap');
+      const select = $('revise-agent');
+      if (agents.length > 1) {
+        select.innerHTML = agents.map((ag) => `<option value="${esc(ag)}">${esc(ag)}</option>`).join('');
+        wrap.classList.remove('hidden');
+      } else {
+        select.innerHTML = `<option value="${esc(agents[0] || 'claude')}">${esc(agents[0] || 'claude')}</option>`;
+        wrap.classList.add('hidden');
+      }
+    }
+
+    function defaultSizeForFamily(family) {
+      if (family === 'og-card') return { width: 1200, height: 630 };
+      if (family === 'banner') return { width: 1200, height: 400 };
+      return { width: 1080, height: 1350 };
+    }
+
+    function renderPreview(a) {
+      if (a.family === 'text' && a.text) {
+        return `<div class="p-4 bg-muted/50 rounded-md space-y-3 border">${renderFormattedText(a.text)}</div>`;
+      }
+      if (!a.hash) {
+        return '<p class="text-xs text-muted-foreground">No preview yet</p>';
+      }
+      const sz = (a.size && a.size.width && a.size.height) ? a.size : defaultSizeForFamily(a.family);
+      if (a.family === 'carousel' && a.slides > 1) {
+        const dots = Array.from({ length: a.slides }, (_, idx) => {
+          const n = idx + 1;
+          return `<button type="button" class="slide-dot" data-slide-target="${n}" aria-label="Slide ${n} of ${a.slides}" aria-current="${n === 1 ? 'true' : 'false'}">${n}</button>`;
+        }).join('');
+        return `
+          <div class="carousel-viewer space-y-2" data-job="${esc(a.jobId)}" data-hash="${esc(a.hash)}" data-total="${a.slides}" data-slide="1" data-channel="${esc(a.channel)}" data-family="${esc(a.family)}">
+            <div class="preview-frame live-iframe-stage" data-w="${sz.width}" data-h="${sz.height}">
+              <iframe
+                src="/api/jobs/${esc(a.jobId)}/html/${esc(a.hash)}/slide/1"
+                title="${esc(a.channel)} ${esc(a.family)} preview for ${esc(a.jobId)} — Slide 1 of ${a.slides}"
+                sandbox="allow-same-origin"
+                loading="lazy"
+                class="carousel-img live-preview-frame"
+                style="width:${sz.width}px;height:${sz.height}px;"
+              ></iframe>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button type="button" class="btn-aa carousel-prev" aria-label="Previous slide" disabled>Prev</button>
+              <span class="carousel-counter text-xs font-medium tabular-nums text-muted-foreground" aria-live="polite">Slide 1 of ${a.slides}</span>
+              <button type="button" class="btn-aa carousel-next" aria-label="Next slide">Next</button>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Carousel slide selector">
+              ${dots}
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="preview-frame live-iframe-stage" data-w="${sz.width}" data-h="${sz.height}">
+          <iframe
+            src="/api/jobs/${esc(a.jobId)}/html/${esc(a.hash)}"
+            title="${esc(a.channel)} ${esc(a.family)} preview for ${esc(a.jobId)}"
+            sandbox="allow-same-origin"
+            loading="lazy"
+            class="single-preview-img live-preview-frame"
+            style="width:${sz.width}px;height:${sz.height}px;"
+          ></iframe>
+        </div>
+      `;
+    }
+
+    function renderFindings(findings) {
+      if (!findings || !findings.length) return '';
+      return `
+        <ul class="text-xs space-y-1.5">
+          ${findings.map((f) => {
+            const allowedHtml = Array.isArray(f.allowed) && f.allowed.length
+              ? `<div class="mt-1 text-[11px] font-normal text-muted-foreground break-words"><strong>Allowed:</strong> ${f.allowed.slice(0, 6).map(esc).join(' · ')}</div>`
+              : '';
+            if (f.sev === 'BLOCK') {
+              return `<li class="text-destructive bg-destructive/5 border border-destructive/25 rounded px-2.5 py-2 font-medium break-words">✗ Blocker (${esc(f.slot || 'copy')}): ${esc(f.message)}${allowedHtml}</li>`;
+            }
+            return `<li class="text-amber-800 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5 break-words">⚠ Review (${esc(f.slot || 'copy')}): ${esc(f.message)} <span class="text-muted-foreground">(you can still approve)</span>${allowedHtml}</li>`;
+          }).join('')}
+        </ul>
+      `;
+    }
+
+    let iframeScaleObserver = null;
+    function scaleLiveIframes(container) {
+      if (iframeScaleObserver) iframeScaleObserver.disconnect();
+      const applyScale = (stage) => {
+        const w = Number(stage.dataset.w || 1200);
+        const h = Number(stage.dataset.h || 630);
+        const frame = stage.querySelector('iframe');
+        if (!frame || !w || !h) return;
+        const avail = stage.clientWidth;
+        if (!avail) return;
+        const scale = avail / w;
+        frame.style.transform = `scale(${scale})`;
+        stage.style.height = `${Math.max(120, Math.round(h * scale))}px`;
+      };
+      const stages = Array.from(container.querySelectorAll('.live-iframe-stage'));
+      stages.forEach(applyScale);
+      if (typeof ResizeObserver !== 'undefined' && stages.length) {
+        iframeScaleObserver = new ResizeObserver((entries) => {
+          for (const entry of entries) applyScale(entry.target);
+        });
+        stages.forEach((st) => iframeScaleObserver.observe(st));
+      }
+    }
+
+    function wireImageFallbacks(container) {
+      scaleLiveIframes(container);
+    }
+
+    function wireCarousels(container) {
+      container.querySelectorAll('.carousel-viewer').forEach((viewer) => {
+        const jobId = viewer.dataset.job;
+        const hash = viewer.dataset.hash;
+        const total = Number(viewer.dataset.total || 1);
+        const channel = viewer.dataset.channel || '';
+        const family = viewer.dataset.family || 'carousel';
+        const frame = viewer.querySelector('.carousel-img');
+        const counter = viewer.querySelector('.carousel-counter');
+        const prevBtn = viewer.querySelector('.carousel-prev');
+        const nextBtn = viewer.querySelector('.carousel-next');
+        const dots = Array.from(viewer.querySelectorAll('.slide-dot'));
+
+        const goTo = (n) => {
+          const clamped = Math.max(1, Math.min(total, n));
+          viewer.dataset.slide = String(clamped);
+          frame.src = `/api/jobs/${encodeURIComponent(jobId)}/html/${encodeURIComponent(hash)}/slide/${clamped}`;
+          frame.title = `${channel} ${family} preview for ${jobId} — Slide ${clamped} of ${total}`;
+          counter.textContent = `Slide ${clamped} of ${total}`;
+          prevBtn.disabled = clamped <= 1;
+          nextBtn.disabled = clamped >= total;
+          dots.forEach((dot) => {
+            const active = Number(dot.dataset.slideTarget) === clamped;
+            dot.setAttribute('aria-current', active ? 'true' : 'false');
+          });
+        };
+
+        prevBtn.addEventListener('click', () => goTo(Number(viewer.dataset.slide || 1) - 1));
+        nextBtn.addEventListener('click', () => goTo(Number(viewer.dataset.slide || 1) + 1));
+        dots.forEach((dot) => {
+          dot.addEventListener('click', () => goTo(Number(dot.dataset.slideTarget || 1)));
+        });
+      });
+    }
+
+    function renderPlanGate(view) {
+      const panel = $('plan-gate-panel');
+      const pendingPlans = (view.agents || []).filter((ag) => ag.plan && !ag.accepted);
+      if (!pendingPlans.length) {
+        panel.classList.add('hidden');
+        panel.innerHTML = '';
+        return;
+      }
+      panel.classList.remove('hidden');
+      panel.innerHTML = pendingPlans.map((ag) => {
+        const items = ag.plan.items || [];
+        const errors = ag.plan.errors || [];
+        const rows = items.map((it) => `
+          <tr class="border-t">
+            <td class="py-1.5 pr-3 font-mono text-[11px]">${esc(it.jobId)}</td>
+            <td class="py-1.5 pr-3 text-xs">${esc(it.family)}</td>
+            <td class="py-1.5 pr-3 text-xs">${esc(it.channel)}</td>
+            <td class="py-1.5 pr-3 text-xs text-muted-foreground">${esc(it.layout || 'default')}</td>
+            <td class="py-1.5 text-xs">${it.set ? `<span class="badge-secondary text-[10px]">set:${esc(it.set)}</span>` : '—'}</td>
+          </tr>
+        `).join('');
+        return `
+          <section class="card space-y-3 border-primary/40" aria-label="Proposed campaign plan for ${esc(ag.agent)}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-semibold text-sm">Proposed Asset Plan · ${esc(ag.agent)} (${items.length} ${items.length === 1 ? 'variant' : 'variants'})</h3>
+                <p class="text-xs text-muted-foreground">Accept this plan to generate copy and render previews, or request changes.</p>
+              </div>
+              <span class="badge-outline text-[11px]">Plan Gate</span>
+            </div>
+            ${errors.length ? `<ul class="text-xs text-destructive space-y-1 bg-destructive/5 border border-destructive/30 rounded p-2.5">${errors.map((e) => `<li>✗ Line ${e.line}: ${esc(e.message)}</li>`).join('')}</ul>` : ''}
+            ${items.length ? `
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead><tr class="text-[11px] uppercase tracking-wide text-muted-foreground">
+                    <th class="pb-1.5 pr-3">Asset ID</th><th class="pb-1.5 pr-3">Family</th><th class="pb-1.5 pr-3">Channel</th><th class="pb-1.5 pr-3">Layout</th><th class="pb-1.5">Linked Set</th>
+                  </tr></thead>
+                  <tbody>${rows}</tbody>
+                </table>
+              </div>
+            ` : '<p class="text-xs text-muted-foreground">No asset lines found in plan.md yet.</p>'}
+            <div class="flex flex-wrap items-center gap-2.5 pt-1">
+              <button type="button" class="btn btn-sm accept-plan-btn" data-agent="${esc(ag.agent)}" data-plan-hash="${esc(ag.plan.hash)}" ${errors.length || !items.length ? 'disabled' : ''}>Accept Plan &amp; Write Copy</button>
+              <button type="button" class="btn-aa toggle-plan-revise-btn" data-agent="${esc(ag.agent)}" aria-expanded="false" aria-controls="plan-revise-${esc(ag.agent)}">Request Plan Changes</button>
+            </div>
+            <div id="plan-revise-${esc(ag.agent)}" class="hidden space-y-2 pt-2 border-t">
+              <label for="plan-revise-text-${esc(ag.agent)}" class="label text-xs">Plan Revision Feedback</label>
+              <textarea id="plan-revise-text-${esc(ag.agent)}" class="textarea text-xs min-h-16" placeholder="e.g. Swap banner for a 4-slide LinkedIn carousel focused on ROI…"></textarea>
+              <div class="flex items-center gap-2">
+                <button type="button" class="btn btn-sm send-plan-revise-btn" data-agent="${esc(ag.agent)}">Send Plan Feedback</button>
+                <button type="button" class="btn-aa cancel-plan-revise-btn" data-agent="${esc(ag.agent)}">Cancel</button>
+              </div>
+            </div>
+          </section>
+        `;
+      }).join('');
+
+      panel.querySelectorAll('.accept-plan-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          clearReviewError();
+          await runButtonAction(btn, 'Accepting Plan…', async () => {
+            try {
+              await apiFetch(`/api/stories/${encodeURIComponent(currentStoryId)}/agents/${encodeURIComponent(btn.dataset.agent)}/plan/accept`, {
+                method: 'POST', headers, body: JSON.stringify({ planHash: btn.dataset.planHash }),
+              });
+              $('review-status').textContent = `Plan accepted for ${btn.dataset.agent}. Writing copy and rendering assets…`;
+              await loadStoryView(currentStoryId);
+            } catch (err) {
+              showReviewError(`Could not accept plan: ${err.message}`, {
+                retryLabel: 'Refresh Campaign',
+                retryFn: () => loadStoryView(currentStoryId),
+              });
+            }
+          });
+        });
+      });
+
+      panel.querySelectorAll('.toggle-plan-revise-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const box = document.getElementById(`plan-revise-${btn.dataset.agent}`);
+          if (!box) return;
+          const open = !box.classList.toggle('hidden');
+          btn.setAttribute('aria-expanded', String(open));
+          if (open) box.querySelector('textarea')?.focus();
+        });
+      });
+
+      panel.querySelectorAll('.cancel-plan-revise-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const box = document.getElementById(`plan-revise-${btn.dataset.agent}`);
+          box?.classList.add('hidden');
+          const toggle = panel.querySelector(`.toggle-plan-revise-btn[data-agent="${CSS.escape(btn.dataset.agent)}"]`);
+          toggle?.setAttribute('aria-expanded', 'false');
+        });
+      });
+
+      panel.querySelectorAll('.send-plan-revise-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const agent = btn.dataset.agent;
+          const text = document.getElementById(`plan-revise-text-${agent}`)?.value.trim() || '';
+          if (!text) return;
+          clearReviewError();
+          await runButtonAction(btn, 'Sending…', async () => {
+            try {
+              if (serverMode === 'bridge') {
+                await apiFetch('/api/bridge/submit', {
+                  method: 'POST', headers, body: JSON.stringify({ kind: 'review.revise', storyId: currentStoryId, agent, feedback: `Plan revision: ${text}` }),
+                });
+                showBridgeHandoff(`Plan feedback for ${currentStoryId} sent to your assistant.`);
+                return;
+              }
+              await apiFetch(`/api/stories/${encodeURIComponent(currentStoryId)}/agents/${encodeURIComponent(agent)}/plan/revise`, {
+                method: 'POST', headers, body: JSON.stringify({ text }),
+              });
+              $('review-status').textContent = `Plan revision requested for ${agent}.`;
+              await loadStoryView(currentStoryId);
+            } catch (err) {
+              showReviewError(`Plan revision failed: ${err.message}`);
+            }
+          });
+        });
+      });
+    }
+
+    function showBridgeHandoff(message) {
+      stopPolling();
+      $('bridge-handoff-text').textContent = `${message} Return to your desktop app — Magnetize will reopen /review when your plan or assets are ready.`;
+      $('bridge-handoff-card').classList.remove('hidden');
+      $('intake-drawer').open = false;
+      $('campaign-review-section').classList.add('hidden');
+      $('revise-card').classList.add('hidden');
+    }
+
+    function updateRunProgress(view) {
+      const banner = $('run-progress-banner');
+      const activeRuns = (view.agents || [])
+        .map((ag) => ag.run)
+        .filter((r) => r && (r.state === 'running' || r.state === 'queued'));
+      if (!activeRuns.length) {
+        activeRunId = '';
+        banner.classList.add('hidden');
+        stopPolling();
+        return;
+      }
+      activeRunId = activeRuns[0].id || '';
+      const agentsLabel = activeRuns.map((r) => r.agent).join(', ');
+      const anyAccepted = (view.agents || []).some((ag) => ag.accepted);
+      $('run-progress-text').textContent = anyAccepted
+        ? `Writing copy and rendering previews (${agentsLabel})…`
+        : `Drafting campaign plan (${agentsLabel})…`;
+      banner.classList.remove('hidden');
+      stopPolling();
+      pollTimer = setTimeout(() => loadStoryView(currentStoryId, { silent: true }), 2000);
+    }
+
+    $('cancel-run-btn').addEventListener('click', async () => {
+      if (!activeRunId) return;
+      try {
+        await apiFetch(`/api/runs/${encodeURIComponent(activeRunId)}/cancel`, { method: 'POST', headers, body: JSON.stringify({}) });
+        $('review-status').textContent = 'Run cancelled.';
+        stopPolling();
+        await loadStoryView(currentStoryId);
+      } catch (err) {
+        showReviewError(`Could not cancel run: ${err.message}`);
+      }
+    });
+
+    async function refreshSecondOpinionAvailability(view) {
+      const btn = $('second-opinion-btn');
+      const assets = view?.assets || [];
+      if (!assets.length) {
+        btn.classList.add('hidden');
+        return;
+      }
+      try {
+        const rev = await apiFetch('/api/reviewer');
+        const primaryAgent = assets[0].agent;
+        const pair = rev?.pairs?.[primaryAgent];
+        if (pair) {
+          btn.dataset.agent = primaryAgent;
+          btn.textContent = `Run Second Opinion (${pair.reviewer || pair.provider || 'critic'})`;
+          btn.classList.remove('hidden');
+        } else {
+          btn.classList.add('hidden');
+        }
+      } catch {
+        btn.classList.add('hidden');
+      }
+    }
+
+    $('second-opinion-btn').addEventListener('click', async () => {
+      const btn = $('second-opinion-btn');
+      const agent = btn.dataset.agent || currentView?.assets?.[0]?.agent || 'claude';
+      clearReviewError();
+      await runButtonAction(btn, 'Running Critic…', async () => {
+        try {
+          await apiFetch(`/api/stories/${encodeURIComponent(currentStoryId)}/agents/${encodeURIComponent(agent)}/review`, {
+            method: 'POST', headers, body: JSON.stringify({}),
+          });
+          $('review-status').textContent = `Second opinion started for ${agent}. Refresh in a few seconds to view notes.`;
+          setTimeout(() => loadStoryView(currentStoryId, { silent: true }), 3000);
+        } catch (err) {
+          showReviewError(`Could not run second opinion: ${err.message}`);
+        }
+      });
+    });
+
+    async function loadStoryView(storyId, { silent = false } = {}) {
+      if (!storyId) return;
+      if (!silent) {
+        clearReviewError();
+        renderSkeletons();
+      }
+      try {
+        currentView = await apiFetch(`/api/stories/${encodeURIComponent(storyId)}`);
+      } catch (err) {
+        $('assets-grid').innerHTML = '';
+        $('campaign-summary').textContent = '';
+        setCtaHierarchy(0, 0, 0);
+        showReviewError(`Could not load campaign ${storyId}: ${err.message}`, {
+          retryLabel: 'Retry Load',
+          retryFn: () => loadStoryView(storyId),
+        });
         return;
       }
 
-      grid.innerHTML = currentView.assets.map((a) => {
-        const blocked = a.findings.some((f) => f.sev === 'BLOCK');
-        const hasWarn = a.findings.length > 0 && !blocked;
+      // Sync kit if story's recorded kit differs from current URL kit
+      if (currentView.brandKitSlug && activeKitSlug && currentView.brandKitSlug !== activeKitSlug) {
+        const prevKit = activeKitSlug;
+        activeKitSlug = currentView.brandKitSlug;
+        updateUrlParams({ kit: activeKitSlug, story: storyId, isNew: false });
+        await loadBrandKit(activeKitSlug);
+        $('review-status').textContent = `Switched brand kit from ${prevKit} to ${activeKitSlug} for campaign ${storyId}.`;
+      }
+
+      updateRunProgress(currentView);
+      renderPlanGate(currentView);
+      refreshSecondOpinionAvailability(currentView);
+
+      const assets = currentView.assets || [];
+      const readyAssets = assets.filter(isAssetReady);
+      const approvedCount = assets.filter((a) => a.approved).length;
+      const blockedCount = assets.filter((a) => !a.approved && (a.findings || []).some((f) => f.sev === 'BLOCK')).length;
+      const reviewCount = assets.filter((a) => !a.approved && !(a.findings || []).some((f) => f.sev === 'BLOCK') && (a.findings || []).length > 0).length;
+
+      setCtaHierarchy(readyAssets.length, approvedCount, assets.length);
+
+      if (assets.length > 0) {
+        const parts = [`${approvedCount} of ${assets.length} approved`, `${readyAssets.length} ready`];
+        if (reviewCount > 0) parts.push(`${reviewCount} needs review`);
+        if (blockedCount > 0) parts.push(`${blockedCount} needs fix`);
+        $('campaign-summary').textContent = parts.join(' · ');
+        $('revise-card').classList.remove('hidden');
+        configureReviseAgents(assets);
+      } else {
+        $('campaign-summary').textContent = '0 rendered assets yet';
+        $('revise-card').classList.add('hidden');
+      }
+
+      const allCriticNotes = (currentView.agents || [])
+        .flatMap((ag) => (ag.review?.findings || []).map((f) => ({ ...f, agent: ag.agent })));
+      renderCriticBanner(allCriticNotes);
+
+      const blockedPanel = $('blocked-assets-panel');
+      const railWrap = $('variant-rail-wrap');
+      const railEl = $('variant-rail');
+      const grid = $('assets-grid');
+      const hasPendingPlan = (currentView.agents || []).some((ag) => ag.plan && !ag.accepted);
+
+      if (hasPendingPlan && !assets.length && activeStage !== 'brief') {
+        activeStage = 'plan';
+      } else if (assets.length > 0 && activeStage === 'plan' && !hasPendingPlan) {
+        activeStage = 'review';
+      }
+      applyCreateNewLayout();
+
+      if (!assets.length) {
+        blockedPanel.classList.add('hidden');
+        blockedPanel.innerHTML = '';
+        railWrap.classList.add('hidden');
+        grid.className = 'lg:col-span-12 space-y-4';
+        grid.innerHTML = hasPendingPlan
+          ? ''
+          : `
+          <div class="card p-6 space-y-3 bg-muted/30">
+            <h3 class="font-medium text-sm">Waiting for assets for ${esc(storyId)}…</h3>
+            <p class="text-xs text-muted-foreground">${serverMode === 'bridge' ? 'Your assistant is working in your desktop app. Refresh once previews are rendered.' : 'Generation is running locally — this view refreshes automatically.'}</p>
+            <div>
+              <button id="refresh-empty-btn" type="button" class="btn-aa">Refresh Assets</button>
+            </div>
+          </div>
+        `;
+        $('refresh-empty-btn')?.addEventListener('click', () => loadStoryView(currentStoryId));
+        return;
+      }
+
+      const agentPlanHash = Object.fromEntries(
+        (currentView.agents || []).map((ag) => [ag.agent, ag.plan?.hash || '']),
+      );
+
+      const renderAssetCard = (a, isCompactBlocked) => {
+        const findings = a.findings || [];
+        const blocked = findings.some((f) => f.sev === 'BLOCK');
+        const hasWarn = findings.length > 0 && !blocked;
         const badge = a.approved
-          ? '<span class="badge">Approved</span>'
+          ? '<span class="badge bg-emerald-100 text-emerald-900 border-emerald-200">✓ Approved</span>'
           : blocked
             ? '<span class="badge-destructive">Needs Fix</span>'
             : hasWarn
               ? '<span class="badge-outline">Needs Review</span>'
               : '<span class="badge-secondary">Ready</span>';
-        const preview = a.family === 'text' && a.text
-          ? `<div class="p-4 bg-muted/50 rounded-md space-y-3 border">${renderFormattedText(a.text)}</div>`
-          : a.hash
-            ? `<img src="/api/jobs/${a.jobId}/preview/${a.hash}" alt="${esc(a.jobId)}" class="w-full rounded border bg-white" />`
-            : '<p class="text-xs text-muted-foreground">No preview yet</p>';
-        const findingsHtml = a.findings.length
-          ? `<ul class="text-xs space-y-1 text-destructive">${a.findings.map((f) => `<li>[${esc(f.sev)}] ${esc(f.message)}</li>`).join('')}</ul>`
-          : '';
+        const familyMeta = a.family === 'carousel' && a.slides > 1
+          ? `${a.family} (${a.slides} slides)`
+          : a.family;
+        const subtitle = [a.channel, familyMeta, a.agent].filter(Boolean).join(' · ');
+        const slots = Array.isArray(a.slots) ? a.slots : [];
+        const hasLinkedSlots = Boolean(a.set && slots.some((s) => s.provenance === 'linked'));
+        const planHash = agentPlanHash[a.agent] || '';
+        const canQuickEdit = Boolean(a.hash || slots.length > 0);
+        const canRequestChanges = Boolean(a.hash || blocked);
+
+        const slotFieldsHtml = slots.length
+          ? slots.map((s) => {
+              const fieldId = `edit-text-${esc(a.jobId)}-${esc(s.name)}`;
+              const provBadge = s.locked
+                ? '<span class="badge-outline text-[10px]">Locked</span>'
+                : s.provenance === 'linked'
+                  ? `<span class="badge-secondary text-[10px]">Shared · set:${esc(a.set)}</span>`
+                  : s.provenance === 'overridden'
+                    ? '<span class="badge-outline text-[10px]">Override</span>'
+                    : '';
+              const isMultiline = (s.value && s.value.length > 80) || (s.maxLen && s.maxLen > 120) || s.name === 'body';
+              const options = Array.isArray(s.options) && s.options.length
+                ? s.options
+                : (Array.isArray(s.values) && s.values.length ? s.values.map((v) => ({ value: v, label: v })) : null);
+              const controlHtml = options
+                ? `<select id="${fieldId}" data-slot="${esc(s.name)}" class="select h-8 text-xs slot-input" ${s.locked ? 'disabled' : ''}>
+                    ${s.required ? '' : `<option value="">(none / default)</option>`}
+                    ${!options.some((o) => o.value === s.value) && s.value ? `<option value="${esc(s.value)}" selected>${esc(s.value)} (invalid — pick below)</option>` : ''}
+                    ${options.map((opt) => `<option value="${esc(opt.value)}" ${s.value === opt.value ? 'selected' : ''}>${esc(opt.label)}</option>`).join('')}
+                  </select>`
+                : isMultiline
+                  ? `<textarea id="${fieldId}" data-slot="${esc(s.name)}" class="textarea text-xs min-h-16 slot-input" ${s.locked ? 'readonly disabled' : ''}>${esc(s.value)}</textarea>`
+                  : `<input id="${fieldId}" data-slot="${esc(s.name)}" type="text" class="input h-8 text-xs slot-input" value="${esc(s.value)}" ${s.locked ? 'readonly disabled' : ''} />`;
+              return `
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <label for="${fieldId}" class="label text-xs">${esc(s.name)}${s.maxLen ? ` <span class="text-[10px] text-muted-foreground font-normal">(max ${s.maxLen})</span>` : ''}</label>
+                    ${provBadge}
+                  </div>
+                  ${controlHtml}
+                </div>
+              `;
+            }).join('')
+          : `<label for="edit-text-${esc(a.jobId)}" class="label text-xs">No editable slots available for ${esc(a.jobId)}</label>`;
+
+        const cardTone = a.approved
+          ? 'border-emerald-200/80 bg-emerald-50/20'
+          : isCompactBlocked
+            ? 'border-destructive/40 bg-destructive/[0.02]'
+            : '';
+
         return `
-          <article class="card">
-            <header class="flex items-center justify-between">
+          <article class="card flex h-full flex-col ${cardTone}">
+            <header class="flex items-start justify-between gap-3">
               <div>
-                <h3 class="font-medium text-sm">${esc(a.jobId)}</h3>
-                <p class="text-xs text-muted-foreground">${esc(a.family)} · ${esc(a.channel)}</p>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <h3 class="font-medium text-sm">${esc(a.jobId)}</h3>
+                  ${a.set ? `<span class="badge-secondary text-[10px]">set:${esc(a.set)}</span>` : ''}
+                </div>
+                <p class="text-xs text-muted-foreground">${esc(subtitle)}</p>
               </div>
               ${badge}
             </header>
-            <section class="space-y-3">
-              ${preview}
-              ${findingsHtml}
-              <div class="flex items-center gap-2">
-                <button type="button" class="btn btn-sm approve-one-btn" data-job="${a.jobId}" data-hash="${a.hash || ''}" ${a.approved || blocked || !a.hash ? 'disabled' : ''}>Approve</button>
-                <button type="button" class="btn-outline btn-sm quick-edit-btn" data-job="${a.jobId}" data-agent="${a.agent}">Quick Edit</button>
+            <section class="flex-1 flex flex-col gap-3">
+              ${isCompactBlocked ? '' : renderPreview(a)}
+              ${renderFindings(findings)}
+              <div class="mt-auto pt-3 border-t flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    class="${isCompactBlocked && canQuickEdit ? 'btn btn-sm' : 'btn-aa'} quick-edit-btn"
+                    data-job="${esc(a.jobId)}"
+                    data-agent="${esc(a.agent)}"
+                    aria-expanded="false"
+                    aria-controls="edit-${esc(a.jobId)}"
+                    ${canQuickEdit ? '' : 'disabled'}
+                  >${isCompactBlocked ? 'Fix in Quick Edit' : 'Quick Edit'}</button>
+                  <button
+                    type="button"
+                    class="btn-aa request-changes-btn"
+                    data-job="${esc(a.jobId)}"
+                    data-hash="${esc(a.hash || '')}"
+                    data-agent="${esc(a.agent)}"
+                    aria-expanded="false"
+                    aria-controls="changes-${esc(a.jobId)}"
+                    ${canRequestChanges ? '' : 'disabled'}
+                  >Request Changes</button>
+                </div>
+                <div class="flex items-center gap-2">
+                  ${isCompactBlocked ? `<span id="approve-hint-${esc(a.jobId)}" class="text-[11px] text-muted-foreground">Resolve blocker to enable approval</span>` : ''}
+                  <button
+                    type="button"
+                    class="btn-aa approve-one-btn"
+                    data-job="${esc(a.jobId)}"
+                    data-hash="${esc(a.hash || '')}"
+                    ${isCompactBlocked ? `aria-describedby="approve-hint-${esc(a.jobId)}"` : ''}
+                    ${a.approved || blocked || !a.hash ? 'disabled' : ''}
+                  >${a.approved ? '✓ Approved' : 'Approve'}</button>
+                </div>
               </div>
-              <div id="edit-${a.jobId}" class="hidden space-y-2 pt-2 border-t">
-                <textarea class="textarea text-xs min-h-20" placeholder="Paste updated copy block for ${esc(a.jobId)}…"></textarea>
-                <button type="button" class="btn btn-sm save-inline-btn" data-job="${a.jobId}" data-agent="${a.agent}">Save &amp; Re-Render</button>
+              <div id="edit-${esc(a.jobId)}" class="hidden space-y-2.5 pt-3 border-t">
+                ${a.set ? `
+                  <fieldset class="space-y-1 border-0 p-0 m-0">
+                    <legend class="text-[11px] font-semibold text-muted-foreground">Edit scope for set:${esc(a.set)}</legend>
+                    <div class="flex flex-wrap gap-3 text-xs">
+                      <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input type="radio" name="scope-${esc(a.jobId)}" value="set" ${hasLinkedSlots ? 'checked' : ''} />
+                        <span>Update shared set (<code>set:${esc(a.set)}</code>)</span>
+                      </label>
+                      <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input type="radio" name="scope-${esc(a.jobId)}" value="variant" ${hasLinkedSlots ? '' : 'checked'} />
+                        <span>Override this variant only</span>
+                      </label>
+                    </div>
+                  </fieldset>
+                ` : ''}
+                <div class="space-y-2">${slotFieldsHtml}</div>
+                <p id="edit-error-${esc(a.jobId)}" role="alert" class="hidden text-xs text-destructive"></p>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" class="btn btn-sm save-inline-btn" data-job="${esc(a.jobId)}" data-agent="${esc(a.agent)}" data-hash="${esc(a.hash || '')}" data-plan-hash="${esc(planHash)}">Save &amp; Re-Render</button>
+                  <button type="button" class="btn-aa cancel-inline-btn" data-job="${esc(a.jobId)}">Cancel</button>
+                </div>
+              </div>
+              <div id="changes-${esc(a.jobId)}" class="hidden space-y-2 pt-3 border-t">
+                <label for="changes-text-${esc(a.jobId)}" class="label text-xs">What should change on ${esc(a.jobId)}?</label>
+                <textarea id="changes-text-${esc(a.jobId)}" class="textarea text-xs min-h-16" placeholder="e.g. Shorten headline to under 6 words and lead with the customer stat…"></textarea>
+                <p id="changes-error-${esc(a.jobId)}" role="alert" class="hidden text-xs text-destructive"></p>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" class="btn btn-sm send-changes-btn" data-job="${esc(a.jobId)}" data-hash="${esc(a.hash || '')}" data-agent="${esc(a.agent)}">Send Change Request</button>
+                  <button type="button" class="btn-aa cancel-changes-btn" data-job="${esc(a.jobId)}">Cancel</button>
+                </div>
               </div>
             </section>
           </article>
         `;
-      }).join('');
+      };
 
-      grid.querySelectorAll('.approve-one-btn').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const res = await fetch(`/api/jobs/${btn.dataset.job}/approve`, {
-            method: 'POST', headers, body: JSON.stringify({ hash: btn.dataset.hash }),
-          });
-          if (res.ok) await loadStoryView(currentStoryId);
-        });
+      const assetStatus = (a) => {
+        if (a.approved) return 'approved';
+        if ((a.findings || []).some((f) => f.sev === 'BLOCK')) return 'blocked';
+        return 'ready';
+      };
+
+      const filteredAssets = assets.filter((a) => railFilter === 'all' || assetStatus(a) === railFilter);
+      if (!selectedJobId || !filteredAssets.some((a) => a.jobId === selectedJobId)) {
+        // Default selection: first blocked asset so user can fix immediately, else first asset
+        const firstBlocked = filteredAssets.find((a) => assetStatus(a) === 'blocked');
+        selectedJobId = (firstBlocked || filteredAssets[0] || assets[0])?.jobId || '';
+      }
+
+      blockedPanel.classList.add('hidden');
+      blockedPanel.innerHTML = '';
+      railWrap.classList.remove('hidden');
+      grid.className = 'lg:col-span-8 space-y-4';
+      $('rail-count').textContent = `${filteredAssets.length} of ${assets.length}`;
+
+      document.querySelectorAll('#rail-filters button').forEach((fBtn) => {
+        fBtn.classList.toggle('active', fBtn.dataset.filter === railFilter);
+        fBtn.onclick = () => {
+          railFilter = fBtn.dataset.filter || 'all';
+          loadStoryView(currentStoryId, { silent: true });
+        };
       });
 
-      grid.querySelectorAll('.quick-edit-btn').forEach((btn) => {
+      railEl.innerHTML = filteredAssets.length
+        ? filteredAssets.map((a) => {
+            const st = assetStatus(a);
+            const dot = st === 'approved'
+              ? '<span class="w-2 h-2 rounded-full bg-emerald-600 shrink-0" aria-hidden="true"></span>'
+              : st === 'blocked'
+                ? '<span class="w-2 h-2 rounded-full bg-destructive shrink-0" aria-hidden="true"></span>'
+                : '<span class="w-2 h-2 rounded-full bg-zinc-400 shrink-0" aria-hidden="true"></span>';
+            const stLabel = st === 'approved' ? 'Approved' : st === 'blocked' ? 'Needs Fix' : 'Ready';
+            const isSel = a.jobId === selectedJobId;
+            return `
+              <button type="button" class="rail-item ${isSel ? 'selected' : ''}" data-select-job="${esc(a.jobId)}" aria-current="${isSel ? 'true' : 'false'}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-2 min-w-0">
+                    ${dot}
+                    <span class="font-medium text-xs truncate">${esc(a.jobId)}</span>
+                  </span>
+                  <span class="text-[10px] font-medium ${st === 'blocked' ? 'text-destructive' : st === 'approved' ? 'text-emerald-800' : 'text-muted-foreground'} shrink-0">${stLabel}</span>
+                </div>
+                <div class="text-[11px] text-muted-foreground truncate pl-4 mt-0.5">${esc(a.channel)} · ${esc(a.family)}${a.set ? ` · set:${esc(a.set)}` : ''}</div>
+              </button>
+            `;
+          }).join('')
+        : '<p class="text-xs text-muted-foreground px-2 py-3">No assets match this filter.</p>';
+
+      railEl.querySelectorAll('[data-select-job]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          document.getElementById(`edit-${btn.dataset.job}`)?.classList.toggle('hidden');
+          selectedJobId = btn.dataset.selectJob;
+          loadStoryView(currentStoryId, { silent: true });
         });
       });
 
-      grid.querySelectorAll('.save-inline-btn').forEach((btn) => {
+      const selectedAsset = assets.find((a) => a.jobId === selectedJobId) || assets[0];
+      const isSelectedBlocked = Boolean(selectedAsset && !selectedAsset.hash && (selectedAsset.findings || []).some((f) => f.sev === 'BLOCK'));
+      grid.innerHTML = selectedAsset ? renderAssetCard(selectedAsset, isSelectedBlocked) : '';
+
+      const wireContainer = $('campaign-review-section');
+      wireImageFallbacks(grid);
+      wireCarousels(grid);
+
+      wireContainer.querySelectorAll('.approve-one-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
-          const box = document.getElementById(`edit-${btn.dataset.job}`);
-          const copy = box?.querySelector('textarea')?.value || '';
-          if (!copy.trim()) return;
-          const res = await fetch(`/api/stories/${currentStoryId}/agents/${btn.dataset.agent}/copy-inline`, {
-            method: 'POST', headers, body: JSON.stringify({ copy }),
+          clearReviewError();
+          await runButtonAction(btn, 'Approving…', async () => {
+            try {
+              await apiFetch(`/api/jobs/${encodeURIComponent(btn.dataset.job)}/approve`, {
+                method: 'POST', headers, body: JSON.stringify({ hash: btn.dataset.hash }),
+              });
+              $('review-status').textContent = `Approved ${btn.dataset.job}.`;
+              await loadStoryView(currentStoryId);
+            } catch (err) {
+              showReviewError(`Could not approve ${btn.dataset.job}: ${err.message}`, {
+                retryLabel: 'Refresh Campaign',
+                retryFn: () => loadStoryView(currentStoryId),
+              });
+            }
           });
-          if (res.ok) await loadStoryView(currentStoryId);
+        });
+      });
+
+      wireContainer.querySelectorAll('.quick-edit-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const panel = document.getElementById(`edit-${btn.dataset.job}`);
+          if (!panel) return;
+          const isOpen = !panel.classList.toggle('hidden');
+          btn.setAttribute('aria-expanded', String(isOpen));
+          if (isOpen) {
+            panel.querySelector('.slot-input:not(:disabled)')?.focus();
+          }
+        });
+      });
+
+      wireContainer.querySelectorAll('.cancel-inline-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const jobId = btn.dataset.job;
+          const panel = document.getElementById(`edit-${jobId}`);
+          const errEl = document.getElementById(`edit-error-${jobId}`);
+          const toggleBtn = wireContainer.querySelector(`.quick-edit-btn[data-job="${CSS.escape(jobId)}"]`);
+          panel?.classList.add('hidden');
+          if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+          if (toggleBtn) {
+            toggleBtn.setAttribute('aria-expanded', 'false');
+            toggleBtn.focus();
+          }
+        });
+      });
+
+      wireContainer.querySelectorAll('.save-inline-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const jobId = btn.dataset.job;
+          const box = document.getElementById(`edit-${jobId}`);
+          const errEl = document.getElementById(`edit-error-${jobId}`);
+          if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+          const slots = {};
+          box?.querySelectorAll('.slot-input:not(:disabled)').forEach((el) => {
+            if (el.dataset.slot) slots[el.dataset.slot] = el.value;
+          });
+          if (!Object.keys(slots).length) {
+            if (errEl) {
+              errEl.textContent = 'No editable slots to save.';
+              errEl.classList.remove('hidden');
+            }
+            return;
+          }
+          const scopeEl = box?.querySelector(`input[name="scope-${CSS.escape(jobId)}"]:checked`);
+          const scope = scopeEl ? scopeEl.value : 'variant';
+          await runButtonAction(btn, 'Saving & Re-Rendering…', async () => {
+            try {
+              const data = await apiFetch(`/api/jobs/${encodeURIComponent(jobId)}/slots`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                  hash: btn.dataset.hash || null,
+                  planHash: btn.dataset.planHash,
+                  scope,
+                  slots,
+                }),
+              });
+              if (data && data.ok === false) {
+                const detail = (data.out && String(data.out).trim()) || `Re-render failed (exit ${data.exit})`;
+                if (errEl) {
+                  errEl.textContent = detail;
+                  errEl.classList.remove('hidden');
+                }
+                return;
+              }
+              $('review-status').textContent = `Updated ${scope === 'set' ? 'shared set' : jobId} and re-rendered previews.`;
+              await loadStoryView(currentStoryId);
+            } catch (err) {
+              if (err.status === 409) {
+                showReviewError(err.message, {
+                  retryLabel: 'Refresh Campaign',
+                  retryFn: () => loadStoryView(currentStoryId),
+                });
+              } else if (errEl) {
+                errEl.textContent = err.message;
+                errEl.classList.remove('hidden');
+              } else {
+                showReviewError(`Quick edit failed: ${err.message}`);
+              }
+            }
+          });
+        });
+      });
+
+      wireContainer.querySelectorAll('.request-changes-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const panel = document.getElementById(`changes-${btn.dataset.job}`);
+          if (!panel) return;
+          const isOpen = !panel.classList.toggle('hidden');
+          btn.setAttribute('aria-expanded', String(isOpen));
+          if (isOpen) panel.querySelector('textarea')?.focus();
+        });
+      });
+
+      wireContainer.querySelectorAll('.cancel-changes-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const jobId = btn.dataset.job;
+          const panel = document.getElementById(`changes-${jobId}`);
+          panel?.classList.add('hidden');
+          const toggle = wireContainer.querySelector(`.request-changes-btn[data-job="${CSS.escape(jobId)}"]`);
+          toggle?.setAttribute('aria-expanded', 'false');
+        });
+      });
+
+      wireContainer.querySelectorAll('.send-changes-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const jobId = btn.dataset.job;
+          const hash = btn.dataset.hash || null;
+          const agent = btn.dataset.agent;
+          const text = document.getElementById(`changes-text-${jobId}`)?.value.trim() || '';
+          const errEl = document.getElementById(`changes-error-${jobId}`);
+          if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+          if (!text) {
+            if (errEl) { errEl.textContent = 'Describe what should change first.'; errEl.classList.remove('hidden'); }
+            return;
+          }
+          await runButtonAction(btn, 'Sending…', async () => {
+            try {
+              if (serverMode === 'bridge') {
+                await apiFetch('/api/bridge/submit', {
+                  method: 'POST', headers, body: JSON.stringify({ kind: 'review.revise', storyId: currentStoryId, agent, feedback: `Changes for ${jobId}: ${text}` }),
+                });
+                showBridgeHandoff(`Change request for ${jobId} sent to your assistant.`);
+                return;
+              }
+              await apiFetch(`/api/jobs/${encodeURIComponent(jobId)}/changes`, {
+                method: 'POST', headers, body: JSON.stringify({ hash, text }),
+              });
+              $('review-status').textContent = `Requested changes on ${jobId}. Re-generating…`;
+              await loadStoryView(currentStoryId);
+            } catch (err) {
+              if (err.status === 409) {
+                showReviewError(err.message, { retryLabel: 'Refresh Campaign', retryFn: () => loadStoryView(currentStoryId) });
+              } else if (errEl) {
+                errEl.textContent = err.message;
+                errEl.classList.remove('hidden');
+              }
+            }
+          });
         });
       });
     }
 
     $('story-select').addEventListener('change', (e) => {
       currentStoryId = e.target.value;
+      creatingNew = false;
+      updateUrlParams({ kit: activeKitSlug, story: currentStoryId, isNew: false });
+      applyCreateNewLayout();
       loadStoryView(currentStoryId);
     });
 
     $('source-text').addEventListener('input', () => {
-      $('submit-intake-btn').disabled = !$('source-text').value.trim();
+      const hasText = Boolean($('source-text').value.trim());
+      $('submit-intake-btn').disabled = !hasText;
+      if (hasText) {
+        $('source-validation').textContent = '';
+        $('source-validation').classList.add('hidden');
+      }
     });
+
+    $('source-text').addEventListener('blur', () => {
+      if (!$('source-text').value.trim()) {
+        $('source-validation').textContent = 'Paste source material to enable campaign generation.';
+        $('source-validation').classList.remove('hidden');
+      }
+    });
+
     $('revise-notes').addEventListener('input', () => {
       $('send-revise-btn').disabled = !$('revise-notes').value.trim();
     });
 
-    $('submit-intake-btn').addEventListener('click', async () => {
+    $('intake-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('submit-intake-btn');
       const text = $('source-text').value.trim();
       const audience = $('audience-select').value;
       const goal = $('goal-input').value.trim() || 'Drive engagement';
-      if (!text) { $('intake-status').textContent = 'Paste source material first.'; return; }
+      $('intake-error').textContent = '';
+      $('intake-error').classList.add('hidden');
+      if (!text) {
+        $('source-validation').textContent = 'Paste source material first.';
+        $('source-validation').classList.remove('hidden');
+        $('source-text').focus();
+        return;
+      }
       $('intake-status').textContent = 'Saving brief…';
-      const res = await fetch('/api/stories', {
-        method: 'POST', headers, body: JSON.stringify({ stories: [text], audience, goal }),
+      await runButtonAction(btn, 'Generating…', async () => {
+        try {
+          const data = await apiFetch('/api/stories', {
+            method: 'POST', headers, body: JSON.stringify({ stories: [text], audience, goal, kit: activeKitSlug || undefined }),
+          });
+          currentStoryId = data[0].storyId;
+          $('source-text').value = '';
+          $('submit-intake-btn').disabled = true;
+          $('intake-status').textContent = '';
+
+          if (serverMode === 'bridge') {
+            await apiFetch('/api/bridge/submit', {
+              method: 'POST', headers, body: JSON.stringify({ kind: 'review.intake', storyId: currentStoryId, audience, goal }),
+            });
+            showBridgeHandoff(`Campaign ${currentStoryId} created and sent to your assistant.`);
+            return;
+          }
+
+          // Standalone serve mode: trigger generation immediately and poll live status
+          await apiFetch(`/api/stories/${encodeURIComponent(currentStoryId)}/confirm`, {
+            method: 'POST', headers, body: JSON.stringify({}),
+          });
+          creatingNew = false;
+          $('intake-drawer').open = false;
+          applyCreateNewLayout();
+          updateUrlParams({ kit: activeKitSlug, story: currentStoryId, isNew: false });
+          $('review-status').textContent = `Campaign ${currentStoryId} created — drafting plan…`;
+          await loadStories();
+        } catch (err) {
+          $('intake-status').textContent = '';
+          $('intake-error').textContent = `✗ ${err.message}`;
+          $('intake-error').classList.remove('hidden');
+        }
       });
-      const data = await res.json();
-      if (!res.ok) { $('intake-status').textContent = data.error || 'Could not save brief'; return; }
-      currentStoryId = data[0].storyId;
-      await fetch('/api/bridge/submit', {
-        method: 'POST', headers, body: JSON.stringify({ kind: 'review.intake', storyId: currentStoryId, audience, goal }),
-      });
-      $('intake-status').textContent = `Campaign ${currentStoryId} created and sent to your assistant.`;
-      await loadStories();
     });
 
     $('approve-clean-btn').addEventListener('click', async () => {
       if (!currentView) return;
-      const res = await fetch(`/api/stories/${currentStoryId}/approve-clean`, {
-        method: 'POST', headers, body: JSON.stringify({ assets: currentView.assets }),
+      clearReviewError();
+      const btn = $('approve-clean-btn');
+      await runButtonAction(btn, 'Approving…', async () => {
+        try {
+          const result = await apiFetch(`/api/stories/${encodeURIComponent(currentStoryId)}/approve-clean`, {
+            method: 'POST', headers, body: JSON.stringify({ assets: currentView.assets }),
+          });
+          const count = Array.isArray(result?.approved) ? result.approved.length : 0;
+          const stale = Array.isArray(result?.skippedStale) ? result.skippedStale.length : 0;
+          if (stale > 0) {
+            showReviewError(`Approved ${count} asset(s), but ${stale} changed since you viewed them. Refresh to review the latest version.`, {
+              retryLabel: 'Refresh Campaign',
+              retryFn: () => loadStoryView(currentStoryId),
+            });
+          } else {
+            $('review-status').textContent = count > 0
+              ? `Approved ${count} ready ${count === 1 ? 'asset' : 'assets'}.`
+              : 'No additional ready assets were eligible for approval.';
+          }
+          await loadStoryView(currentStoryId);
+        } catch (err) {
+          showReviewError(`Bulk approval failed: ${err.message}`, {
+            retryLabel: 'Refresh Campaign',
+            retryFn: () => loadStoryView(currentStoryId),
+          });
+        }
       });
-      if (res.ok) await loadStoryView(currentStoryId);
     });
 
     $('export-btn').addEventListener('click', async () => {
-      const res = await fetch(`/api/stories/${currentStoryId}/export`, {
-        method: 'POST', headers, body: JSON.stringify({}),
+      if (!currentStoryId) return;
+      clearReviewError();
+      const btn = $('export-btn');
+      await runButtonAction(btn, 'Exporting…', async () => {
+        try {
+          const data = await apiFetch(`/api/stories/${encodeURIComponent(currentStoryId)}/export`, {
+            method: 'POST', headers, body: JSON.stringify({}),
+          });
+          $('review-status').textContent = `Exported ready-to-post bundle to ${data.dir || 'Downloads'}`;
+          try {
+            await apiFetch('/api/bridge/submit', {
+              method: 'POST', headers, body: JSON.stringify({ kind: 'review.approved', storyId: currentStoryId, exported: true }),
+            });
+          } catch {}
+        } catch (err) {
+          showReviewError(`Export failed: ${err.message}`, {
+            retryLabel: 'Refresh Campaign',
+            retryFn: () => loadStoryView(currentStoryId),
+          });
+        }
       });
-      const data = await res.json();
-      if (res.ok) {
-        $('review-status').textContent = `Exported ready-to-post bundle to ${data.dir || 'Downloads'}`;
-        await fetch('/api/bridge/submit', {
-          method: 'POST', headers, body: JSON.stringify({ kind: 'review.approved', storyId: currentStoryId, exported: true }),
-        });
-      }
     });
 
-    $('send-revise-btn').addEventListener('click', async () => {
+    $('revise-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
       const feedback = $('revise-notes').value.trim();
+      const btn = $('send-revise-btn');
+      $('revise-error').textContent = '';
+      $('revise-error').classList.add('hidden');
       if (!feedback || !currentStoryId) return;
-      const res = await fetch('/api/bridge/submit', {
-        method: 'POST', headers, body: JSON.stringify({ kind: 'review.revise', storyId: currentStoryId, agent: 'claude', feedback }),
+      const agent = $('revise-agent').value || currentView?.assets?.[0]?.agent || 'claude';
+      await runButtonAction(btn, 'Sending…', async () => {
+        try {
+          await apiFetch('/api/bridge/submit', {
+            method: 'POST', headers, body: JSON.stringify({ kind: 'review.revise', storyId: currentStoryId, agent, feedback }),
+          });
+          $('revise-status').textContent = `Feedback sent back to ${agent}.`;
+          $('revise-notes').value = '';
+          $('send-revise-btn').disabled = true;
+        } catch (err) {
+          $('revise-error').textContent = `✗ ${err.message}`;
+          $('revise-error').classList.remove('hidden');
+        }
       });
-      if (res.ok) $('revise-status').textContent = 'Feedback sent back to your assistant.';
     });
 
     loadBrandKit();

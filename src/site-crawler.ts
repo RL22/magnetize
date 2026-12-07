@@ -10,15 +10,37 @@ export type CrawlSiteOptions = {
   fetchFn?: FetchFn;
 };
 
+export type SiteGradient = {
+  css: string;
+  useCase: string;
+};
+
+export type SiteFontDetail = {
+  family: string;
+  role: 'heading' | 'body' | 'mono' | 'accent';
+  weights: string[];
+};
+
+export type SiteTypeScale = {
+  token: string;
+  size: string;
+};
+
 export type SiteTokens = {
   primary: string;
   secondary: string;
   accent: string;
   background: string;
+  darkBackground?: string;
   text: string;
   palette: string[];
+  gradients?: SiteGradient[];
   sansFont: string;
+  headingFont?: string;
+  bodyFont?: string;
   fonts: string[];
+  fontDetails?: SiteFontDetail[];
+  typeScale?: SiteTypeScale[];
   logoUrl: string | null;
 };
 
@@ -29,25 +51,64 @@ export type SiteOpenGraph = {
   image: string | null;
 };
 
+export type SiteImageRole =
+  | 'company.logo'
+  | 'brand-asset'
+  | 'default-image'
+  | 'product'
+  | 'lifestyle'
+  | 'decoration'
+  | 'icon'
+  | 'client.logo'
+  | 'client.avatar'
+  | 'employee.avatar'
+  | 'og:image'
+  | 'thumbnail';
+
+export const MEDIA_ROLE_DESCRIPTIONS: Record<SiteImageRole, string> = {
+  'company.logo': 'Primary company wordmark or emblem (SVG or PNG only).',
+  'brand-asset': 'Supporting brand mark, badge, or official visual asset.',
+  'client.logo': 'Customer, partner, or press logo (SVG or PNG only).',
+  'client.avatar': 'Real customer or member headshot/portrait (JPG/WEBP/AVIF; excludes SVG/PNG).',
+  'employee.avatar': 'Founder, executive, medical board, or team member portrait (JPG/WEBP/AVIF; excludes SVG/PNG).',
+  product: 'Product UI screenshot, dashboard, mobile/desktop screen, chart, or workflow with visible UI elements.',
+  lifestyle: 'Authentic human, clinical, or environmental photography without software UI chrome.',
+  'og:image': 'OpenGraph social share card captured from homepage and secondary pages (>3 pages).',
+  thumbnail: 'Editorial article, case-study, or card thumbnail visual.',
+  icon: 'Small vector UI or feature icon (SVG).',
+  decoration: 'Background mesh, wave, texture, gradient, or abstract shape (.png decoration elements layer on top of the card bg-color layer and always sit under text).',
+  'default-image': 'General fallback brand photography.',
+};
+
 export type SiteImage = {
   url: string;
   alt: string;
   description?: string;
   format: string;
-  role: 'brand-asset' | 'default-image' | 'product' | 'lifestyle' | 'decoration';
+  role: SiteImageRole;
 };
 
 export type MediaQuotas = {
   product: { count: number; min: number };
   lifestyle: { count: number; min: number };
   decoration: { count: number; min: number };
+  icons?: { count: number };
+  clientLogos?: { count: number };
+  clientAvatars?: { count: number };
+  total?: { count: number; min: number; target: number };
   met: boolean;
+};
+
+export type SiteTestimonial = {
+  quote: string;
+  author?: string;
 };
 
 export type SiteBusinessContext = {
   offerings: string[];
   ctas: string[];
   audiences: string[];
+  testimonials?: SiteTestimonial[];
   keyPages: string[];
 };
 
@@ -65,7 +126,7 @@ export type SiteCrawlResult = {
   copySamples: string[];
 };
 
-const MAX_BODY_BYTES = 500 * 1024;
+const MAX_BODY_BYTES = 1_500 * 1024;
 const CRAWL_CONCURRENCY = 4;
 const DEFAULT_PRIMARY = '#2563eb';
 const DEFAULT_ACCENT = '#0ea5e9';
@@ -74,19 +135,77 @@ const DEFAULT_TEXT = '#111827';
 const DEFAULT_DARK_TEXT = '#f9fafb';
 const DEFAULT_FONT = 'Inter';
 
+const GENERIC_FONTS = new Set([
+  'system-ui',
+  'ui-sans-serif',
+  'ui-serif',
+  'ui-monospace',
+  'ui-rounded',
+  'sans-serif',
+  'serif',
+  'monospace',
+  'cursive',
+  'fantasy',
+  'emoji',
+  'math',
+  'fangsong',
+  'inherit',
+  'initial',
+  'unset',
+  'revert',
+  '-apple-system',
+  'blinkmacsystemfont',
+  'segoe ui',
+  'helvetica neue',
+  'helvetica',
+  'arial',
+  'times new roman',
+  'times',
+  'courier new',
+  'courier',
+  'menlo',
+  'monaco',
+  'consolas',
+  'liberation mono',
+  'apple color emoji',
+  'segoe ui emoji',
+  'segoe ui symbol',
+  'noto color emoji',
+]);
+
+// Common browser UA / cookie-banner / default link colors to deprioritize unless explicitly declared in brand CSS vars
+const NOISE_COLORS = new Set([
+  '#0000ee',
+  '#551a8b',
+  '#1863dc',
+  '#b400aa',
+  '#006400',
+  '#000080',
+  '#800080',
+  '#008000',
+  '#ff0000',
+  '#00ff00',
+  '#0000ff',
+]);
+
 const KEY_PAGE_WEIGHTS: ReadonlyArray<{ pattern: RegExp; score: number }> = [
   { pattern: /^\/?$/, score: 100 },
-  { pattern: /^\/product(?:s)?(?:\/|$)/i, score: 90 },
-  { pattern: /^\/solutions?(?:\/|$)/i, score: 88 },
+  { pattern: /^\/product(?:s)?(?:\/|$)/i, score: 92 },
+  { pattern: /^\/solutions?(?:\/|$)/i, score: 90 },
+  { pattern: /^\/os(?:\/|$)/i, score: 89 },
+  { pattern: /^\/clinicians?(?:\/|$)/i, score: 88 },
+  { pattern: /^\/partners?(?:\/|$)/i, score: 87 },
   { pattern: /^\/customers?(?:\/|$)/i, score: 85 },
   { pattern: /^\/case-studies?(?:\/|$)/i, score: 84 },
   { pattern: /^\/about(?:-us)?(?:\/|$)/i, score: 82 },
   { pattern: /^\/pricing(?:\/|$)/i, score: 80 },
-  { pattern: /^\/blog(?:\/|$)/i, score: 75 },
-  { pattern: /^\/resources?(?:\/|$)/i, score: 72 },
+  { pattern: /^\/blog(?:\/|$)/i, score: 86 },
+  { pattern: /^\/resources?(?:\/|$)/i, score: 78 },
   { pattern: /^\/news(?:room)?(?:\/|$)/i, score: 70 },
   { pattern: /^\/features?(?:\/|$)/i, score: 68 },
   { pattern: /^\/platform(?:\/|$)/i, score: 66 },
+  { pattern: /^\/how-it-works(?:\/|$)/i, score: 65 },
+  { pattern: /^\/enterprise(?:\/|$)/i, score: 64 },
 ];
 
 const SKIP_PATH_PATTERN =
@@ -201,6 +320,12 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&ldquo;/gi, '“')
+    .replace(/&rdquo;/gi, '”')
+    .replace(/&lsquo;/gi, '‘')
+    .replace(/&rsquo;/gi, '’')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&ndash;/gi, '–')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&#(\d+);/g, (_, num: string) => String.fromCharCode(Number(num)))
     .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
@@ -372,8 +497,12 @@ export function extractBrandName(
   title: string | null,
   hostname: string,
 ): string {
-  if (ogSiteName && ogSiteName.trim()) return ogSiteName.trim();
-  if (jsonLdOrgName && jsonLdOrgName.trim()) return jsonLdOrgName.trim();
+  const cleanPipe = (raw: string): string => {
+    const segs = raw.split(/\s*[|—–]\s*|\s+-\s+/).map((s) => s.trim()).filter(Boolean);
+    return segs[0] || raw.trim();
+  };
+  if (ogSiteName && ogSiteName.trim()) return cleanPipe(ogSiteName);
+  if (jsonLdOrgName && jsonLdOrgName.trim()) return cleanPipe(jsonLdOrgName);
 
   if (title && title.trim()) {
     const segments = title
@@ -394,56 +523,126 @@ export function extractBrandName(
 type CssTokenSignals = {
   primaryCandidates: string[];
   accentCandidates: string[];
+  tokenChromaticColors: string[];
+  tokenTintColors: string[];
+  tokenSurfaceColors: string[];
+  tokenInkColors: string[];
+  gradients: SiteGradient[];
   background: string | null;
   text: string | null;
   fonts: string[];
+  fontWeights: Map<string, Set<string>>;
+  typeScale: SiteTypeScale[];
   allColors: string[];
 };
+
+function isChromatic(hex: string): boolean {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  return max - min >= 28;
+}
+
+function cleanFontName(raw: string): string | null {
+  for (const part of raw.split(',')) {
+    const cleaned = part.replace(/["']/g, '').trim();
+    if (!cleaned || /^var\(/i.test(cleaned)) continue;
+    if (GENERIC_FONTS.has(cleaned.toLowerCase())) continue;
+    if (/\s+fallback$/i.test(cleaned)) continue;
+    if (/^\d/.test(cleaned) || cleaned.length > 60) continue;
+    return cleaned;
+  }
+  return null;
+}
 
 function extractCssSignals(cssText: string): CssTokenSignals {
   const signals: CssTokenSignals = {
     primaryCandidates: [],
     accentCandidates: [],
+    tokenChromaticColors: [],
+    tokenTintColors: [],
+    tokenSurfaceColors: [],
+    tokenInkColors: [],
+    gradients: [],
     background: null,
     text: null,
     fonts: [],
+    fontWeights: new Map(),
+    typeScale: [],
     allColors: [],
   };
 
-  // CSS custom properties
-  const varRe = /--([a-z0-9_-]+)\s*:\s*([^;}{]+)/gi;
+  // 1. @font-face font-family + font-weight (highest priority: real self-hosted brand fonts)
+  const fontFaceRe = /@font-face\s*\{([^}]+)\}/gi;
   let m: RegExpExecArray | null;
+  while ((m = fontFaceRe.exec(cssText)) !== null) {
+    const block = m[1];
+    const famMatch = /font-family\s*:\s*["']?([^;"'}\n]+)["']?/i.exec(block);
+    if (!famMatch) continue;
+    const family = cleanFontName(famMatch[1]);
+    if (!family) continue;
+    signals.fonts.push(family);
+    const weightMatch = /font-weight\s*:\s*([0-9]{3}(?:\s+[0-9]{3})?|normal|bold|light|medium|semibold)/i.exec(block);
+    if (!signals.fontWeights.has(family)) signals.fontWeights.set(family, new Set());
+    if (weightMatch) {
+      const w = weightMatch[1].trim().toLowerCase();
+      signals.fontWeights.get(family)!.add(w === 'normal' ? '400' : w === 'bold' ? '700' : w);
+    }
+  }
+
+  // 2. CSS custom properties (--color-*, --brand-*, --font-*, etc.)
+  const varRe = /--([a-z0-9_-]+)\s*:\s*([^;}{]+)/gi;
   while ((m = varRe.exec(cssText)) !== null) {
     const name = m[1].toLowerCase();
     const val = m[2].trim();
     const color = normalizeColor(val);
     if (color) {
+      const isSemanticError = /(?:error|danger|alert|warning|invalid|destructive)/i.test(name);
       if (/(?:^|[-_])(primary|brand|main|theme)(?:$|[-_])/.test(name)) {
         signals.primaryCandidates.push(color);
       } else if (/(?:^|[-_])(accent|secondary|highlight|cta)(?:$|[-_])/.test(name)) {
         signals.accentCandidates.push(color);
-      } else if (/(?:^|[-_])(bg|background|surface|canvas)(?:$|[-_])/.test(name) && !signals.background) {
-        signals.background = color;
-      } else if (/(?:^|[-_])(text|foreground|fg|ink)(?:$|[-_])/.test(name) && !signals.text) {
-        signals.text = color;
+      } else if (/(?:^|[-_])(bg|background|surface|canvas|offwhite|off-white|cream)(?:$|[-_])/.test(name)) {
+        signals.tokenSurfaceColors.push(color);
+        if (!signals.background && /(?:bg|background|surface|canvas)/.test(name)) {
+          signals.background = color;
+        }
+      } else if (/(?:^|[-_])(text|foreground|fg|ink|black)(?:$|[-_])/.test(name)) {
+        signals.tokenInkColors.push(color);
+        if (!signals.text && relativeLuminance(color) < 0.25) {
+          signals.text = color;
+        }
+      } else if (/^color[-_]/.test(name) && !isSemanticError) {
+        if (isChromatic(color)) {
+          const isLikelyStatusRed = /(?:^|[-_])(red|rose|crimson)(?:$|[-_])/.test(name);
+          // Preserve declaration order: primary full-strength tokens first, then tints/status reds
+          if (/(?:-100|-500|-600|^color-[a-z]+)$/.test(name) && !isLikelyStatusRed) {
+            signals.tokenChromaticColors.push(color);
+          } else {
+            signals.tokenTintColors.push(color);
+          }
+        } else if (relativeLuminance(color) > 0.85) {
+          signals.tokenSurfaceColors.push(color);
+        } else if (relativeLuminance(color) < 0.15) {
+          signals.tokenInkColors.push(color);
+        }
       }
       signals.allColors.push(color);
-    } else if (/font[-_]?(?:sans|body|primary|display|heading)?/i.test(name)) {
-      const firstFont = val.split(',')[0]?.replace(/["']/g, '').trim();
-      if (firstFont && !/^(?:system-ui|sans-serif|serif|monospace|inherit|initial|-apple-system)$/i.test(firstFont)) {
-        signals.fonts.push(firstFont);
+    } else if (/font[-_]?/i.test(name) && !/size|weight|leading|height/i.test(name)) {
+      const firstFont = cleanFontName(val);
+      if (firstFont) signals.fonts.push(firstFont);
+    } else if (/^(?:h[1-6]|heading[-_][a-z0-9]+|title[-_][0-9]+|text[-_](?:xs|sm|base|regular|md|lg|xl|2xl|body|caption|title)[-_0-9]*|font[-_]size[-_][a-z0-9]+|stat|pull[-_]quote)$/i.test(name)) {
+      if (/(?:px|rem|em|clamp\()/i.test(val) && signals.typeScale.length < 10) {
+        if (!signals.typeScale.some((t) => t.token === `--${name}`)) {
+          signals.typeScale.push({ token: `--${name}`, size: val.slice(0, 48) });
+        }
       }
     }
   }
 
-  // @font-face font-family
-  const fontFaceRe = /@font-face\s*\{[^}]*font-family\s*:\s*["']?([^;"'}\n]+)["']?/gi;
-  while ((m = fontFaceRe.exec(cssText)) !== null) {
-    const family = m[1].trim();
-    if (family) signals.fonts.push(family);
-  }
-
-  // body background-color and color
+  // 3. body/html background-color, color, and font-family
   const bodyBlockRe = /(?:^|[}\s])(?:body|html)\s*\{([^}]+)\}/gi;
   while ((m = bodyBlockRe.exec(cssText)) !== null) {
     const block = m[1];
@@ -463,17 +662,34 @@ function extractCssSignals(cssText: string): CssTokenSignals {
     }
     const fontMatch = /font-family\s*:\s*([^;]+)/i.exec(block);
     if (fontMatch) {
-      const firstFont = fontMatch[1].split(',')[0]?.replace(/["']/g, '').trim();
-      if (firstFont && !/^(?:system-ui|sans-serif|serif|monospace|inherit|initial|-apple-system|var\()/i.test(firstFont)) {
-        signals.fonts.push(firstFont);
-      }
+      const firstFont = cleanFontName(fontMatch[1]);
+      if (firstFont) signals.fonts.push(firstFont);
     }
   }
 
-  // Collect all hex colors for frequency fallback
+  // 4. Collect CSS gradients (linear, radial, conic) with inferred use case
+  const seenGradients = new Set<string>();
+  const gradRe = /(linear|radial|conic)-gradient\(([^;{}]{10,220})\)/gi;
+  while ((m = gradRe.exec(cssText)) !== null) {
+    const kind = m[1].toLowerCase();
+    const full = `${kind}-gradient(${m[2].trim()})`;
+    if (seenGradients.has(full) || /var\(/i.test(full)) continue;
+    seenGradients.add(full);
+    const useCase =
+      kind === 'conic' ? 'Stat Ring / Accent Border'
+      : kind === 'radial' ? 'Ambient Glow / Hero Wash'
+      : 'Surface / Section Gradient';
+    signals.gradients.push({ css: full, useCase });
+    if (signals.gradients.length >= 6) break;
+  }
+
+  // 5. Collect all hex colors for frequency fallback (skip noise defaults)
   const hexRe = /#([0-9a-fA-F]{6})\b/g;
   while ((m = hexRe.exec(cssText)) !== null) {
-    signals.allColors.push(`#${m[1].toLowerCase()}`);
+    const hex = `#${m[1].toLowerCase()}`;
+    if (!NOISE_COLORS.has(hex)) {
+      signals.allColors.push(hex);
+    }
   }
 
   return signals;
@@ -495,21 +711,34 @@ function extractGoogleFontsFromHtml(html: string): string[] {
   return fonts;
 }
 
+function rootDomain(hostname: string): string {
+  const parts = hostname.toLowerCase().split('.').filter(Boolean);
+  return parts.length >= 2 ? parts.slice(-2).join('.') : hostname.toLowerCase();
+}
+
 function extractStylesheetUrls(html: string, baseUrl: string): string[] {
-  const origin = new URL(baseUrl).origin;
+  const baseParsed = new URL(baseUrl);
+  const origin = baseParsed.origin;
+  const baseRoot = rootDomain(baseParsed.hostname);
   const urls: string[] = [];
   const seen = new Set<string>();
   const linkTags = html.match(/<link\b[^>]*>/gi) ?? [];
 
   for (const tag of linkTags) {
     const rel = (getAttr(tag, 'rel') ?? '').toLowerCase();
-    if (!rel.split(/\s+/).includes('stylesheet')) continue;
+    const asAttr = (getAttr(tag, 'as') ?? '').toLowerCase();
+    const isStylesheet = rel.split(/\s+/).includes('stylesheet') || (rel.includes('preload') && asAttr === 'style');
+    if (!isStylesheet) continue;
     const href = resolveUrl(getAttr(tag, 'href'), baseUrl);
     if (!href || seen.has(href) || isBlockedUrl(href)) continue;
 
     try {
       const parsed = new URL(href);
-      if (parsed.origin === origin || parsed.hostname === 'fonts.googleapis.com') {
+      if (
+        parsed.origin === origin ||
+        rootDomain(parsed.hostname) === baseRoot ||
+        parsed.hostname === 'fonts.googleapis.com'
+      ) {
         seen.add(href);
         urls.push(href);
       }
@@ -518,7 +747,7 @@ function extractStylesheetUrls(html: string, baseUrl: string): string[] {
     }
   }
 
-  return urls.slice(0, 8);
+  return urls.slice(0, 12);
 }
 
 function extractInlineStyles(html: string): string {
@@ -734,15 +963,91 @@ function pickBestSrcset(srcset: string | null, baseUrl: string): string | null {
   return resolveUrl(last, baseUrl);
 }
 
-function classifyMediaRole(url: string, alt: string, cls: string): 'product' | 'lifestyle' | 'decoration' {
+function classifyMediaRole(url: string, alt: string, cls: string, pageUrl = ''): SiteImageRole {
   const hay = `${url} ${alt} ${cls}`.toLowerCase();
+  const fmt = inferImageFormat(url);
+  const isLogoFormat = fmt === 'svg' || fmt === 'png' || fmt === 'unknown';
+  const isPhotoFormat = fmt === 'jpg' || fmt === 'webp' || fmt === 'avif' || fmt === 'unknown';
+
+  // 1. Client & employee avatars (photo formats only — evaluated BEFORE product so portraits with e.g. "charting" aren't misclassified)
+  const hasQuotedTestimonial = /["“”][^"“”]{6,}["“”]/.test(alt) || (/[“”"]/.test(alt) && alt.length >= 15);
+  const isClientRole =
+    hasQuotedTestimonial ||
+    /\b(?:testimonial|member[-_\s]?story|customer[-_\s]?story|owner|nurse)\b/i.test(hay);
+  const isEmployeeRole =
+    /(?:^|\b)(?:dr\.?(?:\s+|$)|cmo|cto|ceo|co-founder|founder|advisor|board|leadership|medical\s+board|chief\s+medical|team[-_\s]?member|employee|staff|executive)\b/i.test(hay);
+  const isPortraitCue = /\b(?:avatar|headshot|portrait|author|profile)\b/i.test(hay);
+
+  if (isPhotoFormat && isClientRole) {
+    return 'client.avatar';
+  }
+  if (isPhotoFormat && isEmployeeRole) {
+    return 'employee.avatar';
+  }
+  if (isPhotoFormat && isPortraitCue) {
+    return 'client.avatar';
+  }
+  // 2. Product shots MUST show UI/software/interface signals (\bcharts?\b avoids matching "charting")
+  if (/(?:product[-_\s]?ui|dashboard|screenshot|app[-_\s]?screen|interface|workflow|\bcharts?\b|analytics|mobile[-_\s]?ui|desktop[-_\s]?ui|device[-_\s]?mockup|pulse[-_\s]?meter|waveform|ehr|oasis|biomarker|panel[-_\s]?ui|demo[-_\s]?screen|table[-_\s]?ui|card[-_\s]?ui)/i.test(hay)) {
+    return 'product';
+  }
+  // 3. Client / partner / press logos (SVG or PNG only)
+  if (isLogoFormat && /customer[-_\s]?logo|client[-_\s]?logo|partner[-_\s]?logo|trust|home\s*care|home\s*health|san\s*antonio|commonwealth|summit|expand\s*health|time\s*100|fast\s*company|forbes|techcrunch|logo[-_\s]?(wall|bar|strip|grid)|agency/i.test(hay)) {
+    return 'client.logo';
+  }
+  // 4. Decorations (backgrounds, meshes, waves, gradients)
   if (/bg|background|pattern|wave|mesh|gradient|blur|blob|shape|grid|decor|texture|abstract/i.test(hay)) {
     return 'decoration';
   }
-  if (/product|dashboard|app|screen|ui|card|interface|workflow|chart|analytics|mobile|desktop|device|demo/i.test(hay)) {
+  // 5. Editorial thumbnails on blog/insights/articles
+  if (/\/blog\b|\/insights\b|\/articles?\b|\/news\b/i.test(pageUrl)) {
+    return 'thumbnail';
+  }
+  // 6. Broader UI / product check (require UI keyword, never plain logos)
+  if (/\b(?:ui|app|screen|dashboard|software|platform|mobile|desktop|mockup|widget|portal)\b/i.test(hay) && !/logo|wordmark/i.test(hay)) {
     return 'product';
   }
   return 'lifestyle';
+}
+
+function canonicalMediaKey(url: string): string {
+  if (url.startsWith('data:')) return url;
+  try {
+    const parsed = new URL(url);
+    // Strip responsive CDN sizing variants (-800x600, _w1200, @2x) and size query params (w, width, h, q, auto, fm)
+    const cleanPath = parsed.pathname
+      .replace(/-\d{2,4}x\d{2,4}(?=\.[a-z]+$)/i, '')
+      .replace(/(?:@\dx|[-_](?:sm|md|lg|xl|\d{3,4}w?))(?=\.[a-z]+$)/i, '');
+    return `${parsed.origin}${cleanPath}`.toLowerCase();
+  } catch {
+    return url.toLowerCase();
+  }
+}
+
+function estimatedResolutionScore(url: string): number {
+  if (url.startsWith('data:')) return 1000;
+  let score = 0;
+  const qW = /[?&](?:w|width)=(\d{2,4})/i.exec(url);
+  if (qW) score = Math.max(score, Number(qW[1]));
+  const dim = /(\d{2,4})x(\d{2,4})/i.exec(url);
+  if (dim) score = Math.max(score, Number(dim[1]));
+  if (/@3x/i.test(url)) score += 300;
+  else if (/@2x/i.test(url)) score += 200;
+  if (/\.svg(\?|$)/i.test(url)) score += 2000; // vector scales infinitely
+  return score;
+}
+
+function dedupeSizeAware(images: SiteImage[]): SiteImage[] {
+  const bestByKey = new Map<string, { img: SiteImage; score: number }>();
+  for (const img of images) {
+    const key = canonicalMediaKey(img.url);
+    const score = estimatedResolutionScore(img.url);
+    const existing = bestByKey.get(key);
+    if (!existing || score > existing.score) {
+      bestByKey.set(key, { img, score });
+    }
+  }
+  return [...bestByKey.values()].map((v) => v.img);
 }
 
 function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdLogo: string | null): SiteImage[] {
@@ -753,32 +1058,52 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
   const addImage = (url: string | null, alt: string, role: SiteImage['role']): void => {
     if (!url || seen.has(url) || isBlockedUrl(url)) return;
     if (/favicon|apple-touch-icon|manifest-icon|mstile|16x16|32x32/i.test(url)) return;
-    if (role === 'brand-asset') {
-      if (logoCount >= 1) return; // keep at most 1 brand logo, zero duplicate icons
+    const fmt = inferImageFormat(url);
+    // Enforce format rules: company.logo & client.logo must be SVG or PNG (or unknown CDN URL); avatars exclude SVG/PNG
+    if ((role === 'company.logo' || role === 'client.logo') && fmt !== 'svg' && fmt !== 'png' && fmt !== 'unknown') {
+      return;
+    }
+    if ((role === 'client.avatar' || role === 'employee.avatar') && (fmt === 'svg' || fmt === 'png')) {
+      return;
+    }
+    if (role === 'company.logo' || role === 'brand-asset') {
+      if (logoCount >= 2) return;
       logoCount++;
     }
     seen.add(url);
     images.push({
       url,
       alt: alt.trim() || role,
-      format: inferImageFormat(url),
+      description: MEDIA_ROLE_DESCRIPTIONS[role],
+      format: fmt,
       role,
     });
   };
 
-  // 1. Single primary brand logo (JSON-LD or first header <img>)
+  // 1. Primary company logo (JSON-LD, first header <img>, OR first inline <svg> in <header>/<nav>)
   if (jsonLdLogo) {
-    addImage(jsonLdLogo, 'Brand logo', 'brand-asset');
+    addImage(jsonLdLogo, 'Company logo', 'company.logo');
   }
   if (logoCount === 0) {
-    const headerMatch = /<header\b[^>]*>([\s\S]*?)<\/header>/i.exec(html);
+    const headerMatch = /<(?:header|nav)\b[^>]*>([\s\S]*?)<\/(?:header|nav)>/i.exec(html);
     if (headerMatch) {
       const headerImgs = headerMatch[1].match(/<img\b[^>]*>/gi) ?? [];
       for (const img of headerImgs) {
         const src = resolveUrl(getAttr(img, 'src') ?? pickBestSrcset(getAttr(img, 'srcset'), baseUrl), baseUrl);
         if (src) {
-          addImage(src, getAttr(img, 'alt') ?? 'Brand logo', 'brand-asset');
+          addImage(src, getAttr(img, 'alt') ?? 'Company logo', 'company.logo');
           break;
+        }
+      }
+      if (logoCount === 0) {
+        const headerSvg = /<svg\b[^>]*>[\s\S]*?<\/svg>/i.exec(headerMatch[1]);
+        if (headerSvg && headerSvg[0].length >= 80 && headerSvg[0].length <= 25_000) {
+          const dataUrl = `data:image/svg+xml;base64,${Buffer.from(headerSvg[0]).toString('base64')}`;
+          if (!seen.has(dataUrl)) {
+            seen.add(dataUrl);
+            logoCount++;
+            images.push({ url: dataUrl, alt: 'Company logo wordmark', format: 'svg', role: 'company.logo' });
+          }
         }
       }
     }
@@ -793,20 +1118,32 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
       addImage(resolved, 'Section background', 'decoration');
     }
   }
-  // Capture large decorative inline <svg> before stripBoilerplate deletes <svg>
+  // Capture decorative inline <svg> AND clean labeled UI icons (<svg aria-label="...">)
+  let inlineDecoCount = 0;
+  let inlineIconCount = 0;
   for (const m of html.matchAll(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi)) {
     const svg = m[0];
-    if (svg.length < 180 || svg.length > 40_000) continue;
+    if (svg.length < 80 || svg.length > 40_000) continue;
     const cls = (getAttr(svg, 'class') ?? '').toLowerCase();
+    const ariaLabel = (getAttr(svg, 'aria-label') ?? '').trim();
     const w = Number(getAttr(svg, 'width') ?? 0);
     const h = Number(getAttr(svg, 'height') ?? 0);
-    if (/bg|wave|blob|pattern|decor|graphic|hero|mesh|shape/i.test(cls) || w >= 120 || h >= 120) {
+    const isLargeDeco = /bg|wave|blob|pattern|decor|graphic|hero|mesh|shape/i.test(cls) || w >= 120 || h >= 120;
+
+    if (isLargeDeco && inlineDecoCount < 2) {
       const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
       if (!seen.has(dataUrl)) {
         seen.add(dataUrl);
-        images.push({ url: dataUrl, alt: 'Decorative vector graphic', format: 'svg', role: 'decoration' });
+        images.push({ url: dataUrl, alt: ariaLabel || 'Decorative vector graphic', format: 'svg', role: 'decoration' });
+        inlineDecoCount++;
       }
-      break; // 1 inline decorative SVG per page is plenty
+    } else if ((ariaLabel || /icon/i.test(cls)) && svg.length >= 100 && svg.length <= 8_000 && inlineIconCount < 8) {
+      const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+      if (!seen.has(dataUrl)) {
+        seen.add(dataUrl);
+        images.push({ url: dataUrl, alt: ariaLabel || 'Brand icon', format: 'svg', role: 'icon' });
+        inlineIconCount++;
+      }
     }
   }
 
@@ -814,7 +1151,7 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
   const cleanHtml = stripBoilerplate(html);
   for (const m of cleanHtml.matchAll(/<source\b[^>]*>/gi)) {
     const src = pickBestSrcset(getAttr(m[0], 'srcset'), baseUrl);
-    if (src) addImage(src, 'Hero visual', classifyMediaRole(src, '', ''));
+    if (src) addImage(src, 'Hero visual', classifyMediaRole(src, '', '', baseUrl));
   }
 
   // 4. Content <img> tags (src, data-src, srcset) with size filter & surrounding context
@@ -824,7 +1161,7 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
     const img = imgMatch[0];
     const w = Number(getAttr(img, 'width') ?? 0);
     const h = Number(getAttr(img, 'height') ?? 0);
-    if ((w > 0 && w < 160) || (h > 0 && h < 120)) continue; // skip tiny icons/avatars
+    if ((w > 0 && w < 80) || (h > 0 && h < 60)) continue; // skip tiny 16-48px UI chrome
     const src =
       pickBestSrcset(getAttr(img, 'srcset'), baseUrl) ??
       resolveUrl(getAttr(img, 'src') ?? getAttr(img, 'data-src'), baseUrl);
@@ -834,20 +1171,23 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
     const id = (getAttr(img, 'id') ?? '').toLowerCase();
     const windowStart = Math.max(0, imgMatch.index - 220);
     const windowEnd = Math.min(cleanHtml.length, imgMatch.index + img.length + 220);
-    // Trim partial leading/trailing HTML tags before stripping so fragments never leak
     const rawWindow = cleanHtml.slice(windowStart, windowEnd).replace(/^[^<]*>/, '').replace(/<[^>]*$/, '');
     const surrounding = stripTags(rawWindow).slice(0, 140);
     const contextText = alt || surrounding;
     if (/logo|brand|wordmark/i.test(`${alt} ${cls} ${id}`)) {
-      addImage(src, alt || 'Brand logo', 'brand-asset');
+      if (logoCount === 0 && !/customer|client|partner|trusted/i.test(`${alt} ${cls} ${surrounding}`)) {
+        addImage(src, alt || 'Brand logo', 'brand-asset');
+      } else {
+        addImage(src, alt || 'Client logo', 'client.logo');
+      }
     } else {
-      addImage(src, contextText, classifyMediaRole(src, contextText, cls));
+      addImage(src, contextText, classifyMediaRole(src, contextText, cls, baseUrl));
     }
   }
 
-  // 5. OpenGraph image fallback if we still have room
+  // 5. OpenGraph social card (captured across homepage + secondary pages)
   if (og.image) {
-    addImage(og.image, og.title ?? 'Social preview', 'product');
+    addImage(og.image, og.title ?? 'OpenGraph social card', 'og:image');
   }
 
   return images;
@@ -858,19 +1198,145 @@ type PageContent = {
   offerings: string[];
   ctas: string[];
   audiences: string[];
+  testimonials: SiteTestimonial[];
 };
 
 const CTA_PATTERN =
   /^(?:get started|start(?: free| now| building| trial)?|book(?: a)? demo|request(?: a)? demo|try(?: it| for)? free|sign up|contact(?: sales| us)?|schedule(?: a)? (?:call|demo)|learn more|explore|see pricing|watch demo|download|join)/i;
 
 const AUDIENCE_PATTERN =
-  /(?:built for|designed for|made for|trusted by|for)\s+([a-z0-9,&\-\s]{4,60}?)(?:[.!?;,\n]|$)/gi;
+  /(?:built for|designed for|made for|trusted by)\s+([a-z0-9,&\-\s]{4,48}?)(?:[.!?;,\n]|$)/gi;
+
+const KNOWN_ICP_ROLES: ReadonlyArray<{ pattern: RegExp; label: string }> = [
+  { pattern: /\bclinicians?\b/i, label: 'Clinicians' },
+  { pattern: /\bphysicians?\b/i, label: 'Physicians' },
+  { pattern: /\bhealth\s+systems?\b/i, label: 'Health Systems' },
+  { pattern: /\b(?:ehr|emr)\s+partners?\b|\bpartners?\b/i, label: 'EHR & Platform Partners' },
+  { pattern: /\bhome\s+health\b/i, label: 'Home Health Teams' },
+  { pattern: /\bambulatory\b/i, label: 'Ambulatory Care Teams' },
+  { pattern: /\binpatient\b/i, label: 'Inpatient Care Teams' },
+  { pattern: /\brevenue\s+cycle\b/i, label: 'Revenue Cycle Leaders' },
+  { pattern: /\bclinical\s+operations?\b/i, label: 'Clinical Operations Leaders' },
+  { pattern: /\bmedical\s+groups?\b/i, label: 'Medical Groups' },
+  { pattern: /\bhospital(?:s|\s+it|\s+leaders?)?\b/i, label: 'Hospital & Health IT Leaders' },
+  { pattern: /\bcare\s+teams?\b/i, label: 'Care Teams' },
+  { pattern: /\benterprise\s+teams?\b|\benterprises?\b/i, label: 'Enterprise Teams' },
+  { pattern: /\bfounders?\b/i, label: 'Founders & Executives' },
+  { pattern: /\bmarketing\s+teams?\b|\bmarketers?\b/i, label: 'Marketing Teams' },
+  { pattern: /\bproduct\s+teams?\b|\bproduct\s+managers?\b/i, label: 'Product Teams' },
+  { pattern: /\bengineering\s+teams?\b|\bdevelopers?\b/i, label: 'Engineering Teams' },
+  { pattern: /\bfinance\s+teams?\b|\bcfos?\b/i, label: 'Finance Teams' },
+  { pattern: /\bsales\s+teams?\b|\brevops\b/i, label: 'Sales & RevOps Teams' },
+  { pattern: /\b(?:longevity|biomarkers?|lab\s+tests?|blood\s+tests?|health\s+membership)\b/i, label: 'Health-Conscious Consumers' },
+  { pattern: /\b(?:preventive|proactive|early\s+detection|whole[- ]body|mri)\b/i, label: 'Preventive Care & Longevity Seekers' },
+  { pattern: /\b(?:family\s+plans?|families|parents)\b/i, label: 'Health-Focused Families' },
+  { pattern: /\b(?:athletes?|performance|wearables?|oura|whoop|apple\s+health)\b/i, label: 'Athletes & Performance Optimizers' },
+  { pattern: /\b(?:chronic|autoimmune|hormone|thyroid|metabolic|symptoms)\b/i, label: 'Patients Managing Complex Health' },
+  { pattern: /\b(?:employers?|benefits|hr\s+leaders?|executive\s+health)\b/i, label: 'Employer Benefits & Executive Health Buyers' },
+];
+
+const OFFERING_TRIGGER_RE = /\b(?:solutions?|products?|platform|our\s+platform|services?|offerings?|capabilities|what\s+we\s+do)\b/i;
+const OFFERING_NON_TRIGGER_RE = /\b(?:who\s+we\s+serve|resources?|company|about\s+us|careers?|blog|newsroom|press|podcast|legal|support|contact)\b/i;
+const OFFERING_HREF_RE = /(?:^|[-_/])(?:solutions?|products?|platform|services?|offerings?)(?:$|[-_/])/i;
+const OFFERING_SKIP_HREF_RE = /\/(?:blog|news|press|podcast|interviews?|resources?|about|team|careers?|contact|login|signin|sign-in|privacy|terms|legal|support|help|faq)\b/i;
+const OFFERING_GENERIC_LABEL_RE = /^(?:home|about|about\s+us|blog|pricing|contact|contact\s+us|login|log\s+in|sign\s+in|sign\s+up|get\s+started|book\s+a?\s*demo|request\s+a?\s*demo|learn\s+more|explore\s+solutions?|solutions?|products?|platform|our\s+platform|services?|offerings?|all\s+solutions?|all\s+products?|view\s+all|see\s+all|overview|resources?|company|careers?)$/i;
+
+function extractLinkTitle(innerHtml: string): string {
+  // 1. Explicit title/heading/label element inside the nav link
+  const titled = /<(?:h[1-6]|strong|b|p|div|span)\b[^>]*class=["'][^"']*(?:title|heading|label|name)[^"']*["'][^>]*>([\s\S]*?)<\/(?:h[1-6]|strong|b|p|div|span)>/i.exec(innerHtml);
+  if (titled) {
+    const t = stripTags(titled[1]);
+    if (t.length >= 2 && t.length <= 64) return t;
+  }
+  // 2. Semantic heading or strong tag
+  const heading = /<(?:h[1-6]|strong|b)\b[^>]*>([\s\S]*?)<\/(?:h[1-6]|strong|b)>/i.exec(innerHtml);
+  if (heading) {
+    const t = stripTags(heading[1]);
+    if (t.length >= 2 && t.length <= 64) return t;
+  }
+  // 3. First short <p>/<span>/<div> leaf before any description
+  const firstBlock = /<(?:p|span|div)\b[^>]*>([^<]{2,64})<\/(?:p|span|div)>/i.exec(innerHtml);
+  if (firstBlock) {
+    const t = stripTags(firstBlock[1]);
+    if (t.length >= 2 && t.length <= 64) return t;
+  }
+  const plain = stripTags(innerHtml);
+  return plain.length <= 64 ? plain : '';
+}
+
+function extractNavOfferings(html: string): string[] {
+  const cleaned = html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, ' ');
+
+  const results: string[] = [];
+  const pushValid = (href: string, inner: string): void => {
+    if (!href || href.startsWith('#') || /^(?:mailto:|tel:|javascript:)/i.test(href)) return;
+    if (OFFERING_SKIP_HREF_RE.test(href)) return;
+    const title = extractLinkTitle(inner);
+    if (!title || title.length < 3 || title.length > 64) return;
+    if (OFFERING_GENERIC_LABEL_RE.test(title) || CTA_PATTERN.test(title)) return;
+    results.push(title);
+  };
+
+  // Pass 1: Dropdown / submenu blocks (<nav>, <ul class="...dropdown|submenu...">, <div class="...dropdown|submenu|mega...">)
+  const dropdownBlocks: Array<{ start: number; body: string }> = [];
+  const blockPatterns = [
+    /<nav\b[^>]*>[\s\S]*?<\/nav>/gi,
+    /<ul\b[^>]*class=["'][^"']*(?:dropdown|submenu|sub-menu|mega)[^"']*["'][^>]*>[\s\S]*?<\/ul>/gi,
+    /<div\b[^>]*class=["'][^"']*(?:dropdown[_-]?list|dropdown[_-]?menu|submenu|mega[_-]?menu)[^"']*["'][^>]*>[\s\S]*?<\/div>/gi,
+  ];
+  for (const re of blockPatterns) {
+    let bm: RegExpExecArray | null;
+    while ((bm = re.exec(cleaned)) !== null) {
+      dropdownBlocks.push({ start: bm.index, body: bm[0] });
+    }
+  }
+
+  const linkRe = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  for (const block of dropdownBlocks) {
+    const contextBefore = stripTags(cleaned.slice(Math.max(0, block.start - 350), block.start));
+    const headerMatch = /<(?:div|p|span|h[1-6])\b[^>]*class=["'][^"']*header[^"']*["'][^>]*>[\s\S]*?<\/(?:div|p|span|h[1-6])>/i.exec(block.body);
+    const headerText = headerMatch ? stripTags(headerMatch[0]) : '';
+    const triggerText = `${contextBefore} ${headerText}`;
+    const isOfferingDropdown = OFFERING_TRIGGER_RE.test(triggerText) && !OFFERING_NON_TRIGGER_RE.test(headerText);
+
+    let lm: RegExpExecArray | null;
+    linkRe.lastIndex = 0;
+    while ((lm = linkRe.exec(block.body)) !== null) {
+      const href = lm[1].trim();
+      const inner = lm[2];
+      if (isOfferingDropdown || OFFERING_HREF_RE.test(href)) {
+        pushValid(href, inner);
+      }
+    }
+  }
+
+  // Pass 2: Any <header> links whose href directly signals a solution/product/platform/offering page
+  if (results.length === 0) {
+    const headers = cleaned.match(/<header\b[^>]*>[\s\S]*?<\/header>/gi) ?? [];
+    for (const h of headers) {
+      let lm: RegExpExecArray | null;
+      linkRe.lastIndex = 0;
+      while ((lm = linkRe.exec(h)) !== null) {
+        const href = lm[1].trim();
+        if (OFFERING_HREF_RE.test(href)) {
+          pushValid(href, lm[2]);
+        }
+      }
+    }
+  }
+
+  return dedupeCap(results, 12);
+}
 
 function extractPageContent(html: string, pageUrl: string): PageContent {
   const copySamples: string[] = [];
   const offerings: string[] = [];
   const ctas: string[] = [];
   const audiences: string[] = [];
+  const testimonials: SiteTestimonial[] = [];
 
   const clean = stripBoilerplate(html);
   const mainBlocks = [
@@ -883,23 +1349,67 @@ function extractPageContent(html: string, pageUrl: string): PageContent {
   const headingRe = /<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
   let m: RegExpExecArray | null;
   const pathname = new URL(pageUrl).pathname.toLowerCase();
-  const isOfferingPage = /^\/(?:$|product|solutions|features|platform|pricing)/i.test(pathname);
+  const isDedicatedOfferingPage = /^\/(?:$|product|products|solutions|features|platform|services|offerings)(?:\/|$)/i.test(pathname);
 
   while ((m = headingRe.exec(contentScope)) !== null) {
     const level = Number(m[1]);
     const text = stripTags(m[2]);
     if (text.length < 4 || text.length > 180) continue;
     if (text.length >= 12) copySamples.push(text);
-    if (isOfferingPage && (level === 2 || level === 3) && text.length <= 80) {
+    if (isDedicatedOfferingPage && (level === 2 || level === 3) && text.length <= 64 && !/[.!?]$/.test(text)) {
       offerings.push(text);
     }
   }
 
-  // Blockquotes, <q>, and <figcaption> (high-signal marketing proof & customer quotes)
-  const quoteRe = /<(?:blockquote|q|figcaption)\b[^>]*>([\s\S]*?)<\/(?:blockquote|q|figcaption)>/gi;
+  // Coherent testimonials: pair <figcaption>/<cite> attributions with their parent <figure>/<blockquote>/<q>
+  const isValidTestimonialQuote = (raw: string): boolean => {
+    const cleaned = raw.replace(/^["'“”‘’\s]+|["'“”‘’\s]+$/g, '').trim();
+    if (cleaned.length < 40 || cleaned.length > 320) return false;
+    const words = cleaned.split(/\s+/).filter(Boolean);
+    if (words.length < 6) return false;
+    const titleCasedWords = words.filter((w) => /^[A-Z][a-zA-Z.'-]*$/.test(w)).length;
+    if (words.length <= 8 && titleCasedWords / words.length >= 0.8 && !/[.!?]/.test(cleaned)) {
+      return false;
+    }
+    return true;
+  };
+
+  const consumedRanges: Array<[number, number]> = [];
+  const figureRe = /<figure\b[^>]*>([\s\S]*?)<\/figure>/gi;
+  while ((m = figureRe.exec(contentScope)) !== null) {
+    const figInner = m[1];
+    const bqMatch = /<(?:blockquote|q)\b[^>]*>([\s\S]*?)<\/(?:blockquote|q)>/i.exec(figInner);
+    if (!bqMatch) continue;
+    consumedRanges.push([m.index, m.index + m[0].length]);
+    const figcapMatch = /<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i.exec(figInner);
+    const citeMatch = /<cite\b[^>]*>([\s\S]*?)<\/cite>/i.exec(bqMatch[1]);
+    const quoteHtml = bqMatch[1].replace(/<cite\b[^>]*>[\s\S]*?<\/cite>/gi, ' ');
+    const quote = stripTags(quoteHtml);
+    const author = stripTags(figcapMatch?.[1] ?? citeMatch?.[1] ?? '') || undefined;
+    if (quote.length >= 18 && quote.length <= 320) copySamples.push(quote);
+    if (isValidTestimonialQuote(quote)) {
+      testimonials.push(author ? { quote, author } : { quote });
+    }
+  }
+
+  const quoteRe = /<(?:blockquote|q)\b[^>]*>([\s\S]*?)<\/(?:blockquote|q)>/gi;
   while ((m = quoteRe.exec(contentScope)) !== null) {
-    const text = stripTags(m[1]);
-    if (text.length >= 18 && text.length <= 320) copySamples.push(text);
+    const start = m.index;
+    if (consumedRanges.some(([s, e]) => start >= s && start < e)) continue;
+    const inner = m[1];
+    const citeInside = /<cite\b[^>]*>([\s\S]*?)<\/cite>/i.exec(inner);
+    const quoteHtml = inner.replace(/<cite\b[^>]*>[\s\S]*?<\/cite>/gi, ' ');
+    const quote = stripTags(quoteHtml);
+    let author = citeInside ? stripTags(citeInside[1]) : '';
+    if (!author) {
+      const after = contentScope.slice(m.index + m[0].length, m.index + m[0].length + 240);
+      const siblingAuthor = /^\s*<(?:figcaption|cite)\b[^>]*>([\s\S]*?)<\/(?:figcaption|cite)>/i.exec(after);
+      if (siblingAuthor) author = stripTags(siblingAuthor[1]);
+    }
+    if (quote.length >= 18 && quote.length <= 320) copySamples.push(quote);
+    if (isValidTestimonialQuote(quote)) {
+      testimonials.push(author ? { quote, author } : { quote });
+    }
   }
 
   // Paragraphs in main/article
@@ -922,17 +1432,24 @@ function extractPageContent(html: string, pageUrl: string): PageContent {
     }
   }
 
-  // Audiences
+  // Audiences: strictly people/buyer/team nouns (never abstract clauses like "a different era")
   const plainText = stripTags(contentScope);
+  const PEOPLE_NOUN_RE = /\b(teams?|leaders?|clinicians?|physicians?|nurses?|doctors?|owners?|directors?|managers?|founders?|executives?|operators?|agencies|organizations?|systems?|hospitals?|partners?|marketers?|developers?|engineers?|analysts?|buyers?|customers?|providers?|practices?|groups?|therapists?|administrators?|officers?|specialists?)\b/i;
   let am: RegExpExecArray | null;
   while ((am = AUDIENCE_PATTERN.exec(plainText)) !== null) {
     const segment = am[1].trim();
-    if (segment.length >= 4 && segment.length <= 60) {
+    if (segment.length >= 4 && segment.length <= 42 && PEOPLE_NOUN_RE.test(segment)) {
       audiences.push(segment);
     }
   }
+  const roleScope = `${pathname} ${plainText.slice(0, 6000)}`;
+  for (const { pattern, label } of KNOWN_ICP_ROLES) {
+    if (pattern.test(roleScope)) {
+      audiences.push(label);
+    }
+  }
 
-  return { copySamples, offerings, ctas, audiences };
+  return { copySamples, offerings, ctas, audiences, testimonials };
 }
 
 function dedupeCap(items: string[], cap: number): string[] {
@@ -1019,48 +1536,129 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const themeColorTag = /<meta\b[^>]*name\s*=\s*["']theme-color["'][^>]*>/i.exec(homeHtml)?.[0] ?? null;
   const themeColor = themeColorTag ? normalizeColor(getAttr(themeColorTag, 'content') ?? '') : null;
 
-  // Color frequency fallback
+  // Color frequency fallback (excluding noise defaults)
   const colorCounts = new Map<string, number>();
   for (const c of cssSignals.allColors) {
-    if (isBlackOrWhite(c)) continue;
+    if (isBlackOrWhite(c) || NOISE_COLORS.has(c)) continue;
     colorCounts.set(c, (colorCounts.get(c) ?? 0) + 1);
   }
   const frequentColors = [...colorCounts.entries()]
     .sort((a, b) => b[1] - a[1])
     .map(([hex]) => hex);
 
-  const background = cssSignals.background ?? DEFAULT_BG;
-  const primary = applyContrastGuard(
-    cssSignals.primaryCandidates[0] ?? themeColor ?? null,
-    background,
-    [...cssSignals.primaryCandidates.slice(1), ...cssSignals.accentCandidates, ...frequentColors],
-  );
-  const accent = applyContrastGuard(
-    cssSignals.accentCandidates[0] ?? null,
-    background,
-    [...frequentColors.filter((c) => c !== primary), DEFAULT_ACCENT],
-  );
+  const declaredChromatic = dedupeCap([
+    ...cssSignals.primaryCandidates,
+    ...cssSignals.accentCandidates,
+    ...cssSignals.tokenChromaticColors,
+    ...cssSignals.tokenTintColors,
+  ], 10);
+
+  const background = cssSignals.background ?? cssSignals.tokenSurfaceColors[0] ?? DEFAULT_BG;
   const text =
     cssSignals.text && cssSignals.text !== background
       ? cssSignals.text
-      : relativeLuminance(background) < 0.35
-        ? DEFAULT_DARK_TEXT
-        : DEFAULT_TEXT;
+      : cssSignals.tokenInkColors.find((c) => c !== background) ??
+        (relativeLuminance(background) < 0.35 ? DEFAULT_DARK_TEXT : DEFAULT_TEXT);
 
+  // Primary: prefer explicit --primary/--brand, else strong ink or chromatic brand token with AA contrast (>= 4.5:1) on bg
+  const rawPrimary = applyContrastGuard(
+    cssSignals.primaryCandidates[0] ?? themeColor ?? cssSignals.tokenInkColors[0] ?? declaredChromatic[0] ?? null,
+    background,
+    [...cssSignals.primaryCandidates.slice(1), ...declaredChromatic, ...frequentColors],
+  );
+  const primary = rawPrimary !== background ? rawPrimary : (background !== DEFAULT_PRIMARY ? DEFAULT_PRIMARY : '#111827');
+
+  // Enforce strictly distinct semantic tokens across background, primary, accent, darkBackground, secondary
+  const usedSemantic = new Set<string>([background, primary]);
+
+  // Accent: prefer high-contrast brand accent that passes >= 4.5:1 on primary (for dark/primary cards) OR >= 4.5:1 on bg
+  const accentPool = dedupeCap(
+    [...cssSignals.accentCandidates, ...declaredChromatic, ...frequentColors],
+    16,
+  ).filter((c) => !usedSemantic.has(c));
+  const accentFallback =
+    [DEFAULT_ACCENT, '#0ea5e9', '#10b981', '#f59e0b', '#6366f1'].find((c) => !usedSemantic.has(c)) ?? DEFAULT_ACCENT;
+  const accent =
+    cssSignals.accentCandidates.find((c) => !usedSemantic.has(c)) ??
+    accentPool.find((c) => contrastRatio(c, primary) >= 4.5) ??
+    accentPool.find((c) => contrastRatio(c, background) >= 4.5) ??
+    accentPool[0] ??
+    accentFallback;
+  usedSemantic.add(accent);
+
+  // Dark surface candidate (e.g. #012f33, #004146, #1b1b1b) for dark-mode templates — distinct from primary/bg/accent
+  const darkSurfacePool = dedupeCap(
+    [...cssSignals.tokenInkColors, ...declaredChromatic, ...frequentColors, '#111827', '#012f33', '#0f172a', '#18181b'],
+    16,
+  );
+  const darkBackground =
+    darkSurfacePool.find(
+      (c) => !usedSemantic.has(c) && relativeLuminance(c) < 0.12 && contrastRatio('#ffffff', c) >= 7.0,
+    ) ??
+    ['#111827', '#012f33', '#0f172a', '#18181b'].find((c) => !usedSemantic.has(c)) ??
+    '#111827';
+  usedSemantic.add(darkBackground);
+
+  // Secondary: next distinct brand token (never colliding with primary, accent, background, or darkBackground)
+  const secondaryPool = dedupeCap(
+    [...cssSignals.accentCandidates, ...declaredChromatic, ...frequentColors, ...cssSignals.tokenSurfaceColors, ...cssSignals.tokenInkColors],
+    20,
+  ).filter((c) => !usedSemantic.has(c));
   const secondary =
-    frequentColors.find((c) => c !== primary && c !== accent && c !== background) ??
+    secondaryPool.find((c) => isChromatic(c)) ??
+    secondaryPool[0] ??
+    ['#1e293b', '#0f766e', '#475569', '#334155', '#64748b'].find((c) => !usedSemantic.has(c)) ??
     '#1e293b';
-  // Exactly 10 brand colors (min 10, max 10)
+  usedSemantic.add(secondary);
+
+  // Semantic ordered Brand Tokens (Primary → Accent → Secondary → Background → Dark Surface → Text → Tints)
   const PALETTE_FILLERS = ['#2563eb', '#1e293b', '#0f766e', '#ffffff', '#f8fafc', '#e2e8f0', '#64748b', '#0f172a', '#f59e0b', '#10b981'];
-  const palette = dedupeCap([primary, secondary, accent, background, text, ...cssSignals.primaryCandidates, ...cssSignals.accentCandidates, ...frequentColors], 10);
+  const palette = dedupeCap(
+    [
+      primary,
+      accent,
+      secondary,
+      background,
+      darkBackground,
+      text,
+      ...cssSignals.tokenChromaticColors,
+      ...cssSignals.tokenSurfaceColors,
+      ...cssSignals.tokenInkColors,
+      ...cssSignals.primaryCandidates,
+      ...cssSignals.accentCandidates,
+      ...frequentColors,
+    ],
+    10,
+  );
   for (const filler of PALETTE_FILLERS) {
     if (palette.length >= 10) break;
     if (!palette.includes(filler)) palette.push(filler);
   }
   const googleFonts = extractGoogleFontsFromHtml(homeHtml);
-  const fonts = dedupeCap([...googleFonts, ...cssSignals.fonts], 8);
-  const sansFont = fonts[0] ?? DEFAULT_FONT;
+  const fonts = dedupeCap([...cssSignals.fonts, ...googleFonts], 8);
+  const headingFont = fonts[0] ?? DEFAULT_FONT;
+  const bodyFont = fonts[1] ?? headingFont;
+  const sansFont = bodyFont;
   if (!fonts.length) fonts.push(sansFont);
+
+  const fontDetails: SiteFontDetail[] = fonts.slice(0, 4).map((family, idx) => {
+    const weights = [...(cssSignals.fontWeights.get(family) ?? new Set(['400', '600']))].sort();
+    const role: SiteFontDetail['role'] =
+      /mono|code/i.test(family) ? 'mono'
+      : idx === 0 ? 'heading'
+      : idx === 1 ? 'body'
+      : 'accent';
+    return { family, role, weights: weights.length ? weights : ['400', '600'] };
+  });
+  const typeScale: SiteTypeScale[] = cssSignals.typeScale.length
+    ? cssSignals.typeScale
+    : [
+        { token: '--h1', size: '48px–64px' },
+        { token: '--h2', size: '32px–44px' },
+        { token: '--h3', size: '24px–28px' },
+        { token: '--text-body', size: '16px' },
+        { token: '--text-sm', size: '14px' },
+      ];
 
   // Sitemap-first discovery
   const { sitemapUrl, urls: sitemapUrls } = await discoverSitemapUrls(origin, fetchFn, timeoutMs);
@@ -1070,12 +1668,35 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const targetUrls = ranked.slice(0, maxPages);
   const subPageUrls = targetUrls.filter((u) => u !== homeUrl);
 
+  // Extract structured Core Offerings from nav dropdowns first, then sitemap/nav URLs and JSON-LD
+  const navOfferings = extractNavOfferings(homeHtml);
+  const urlOfferings: string[] = [];
+  const offeringUrlRe = /^\/(?:platform|products?|services?|solutions?|offerings?|features?)\/([a-z0-9-]+)\/?$/i;
+  for (const rawUrl of candidatePool) {
+    try {
+      const p = new URL(rawUrl).pathname;
+      const om = offeringUrlRe.exec(p);
+      if (om) {
+        const label = om[1]
+          .split(/[-_]+/)
+          .filter(Boolean)
+          .map((w) => (w.length <= 3 && /^(?:ai|qa|ehr|emr|api|rcm|cdi|mri|ct)$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+          .join(' ');
+        if (label.length >= 2 && label.length <= 42) urlOfferings.push(label);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   // Aggregate semantic content & images with true quota-driven early-stop loop
   const crawledPages: Array<{ url: string; html: string }> = [];
   const allCopy: string[] = [];
-  const allOfferings: string[] = [...jsonLd.productNames];
+  const structuredOfferings: string[] = [...navOfferings, ...urlOfferings, ...jsonLd.productNames];
+  const fallbackPageOfferings: string[] = [];
   const allCtas: string[] = [];
   const allAudiences: string[] = [];
+  const allTestimonials: SiteTestimonial[] = [];
   const allImages: SiteImage[] = [];
   const seenImgUrls = new Set<string>();
 
@@ -1083,9 +1704,10 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     crawledPages.push({ url: pageUrl, html });
     const pageContent = extractPageContent(html, pageUrl);
     allCopy.push(...pageContent.copySamples);
-    allOfferings.push(...pageContent.offerings);
+    fallbackPageOfferings.push(...pageContent.offerings);
     allCtas.push(...pageContent.ctas);
     allAudiences.push(...pageContent.audiences);
+    allTestimonials.push(...pageContent.testimonials);
 
     const pageOg = isHome ? opengraph : extractOpenGraph(html, pageUrl);
     const pageImgs = extractImages(html, pageUrl, pageOg, isHome ? jsonLd.orgLogo : null);
@@ -1120,10 +1742,10 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     const p = allImages.filter((i) => i.role === 'product').length;
     const l = allImages.filter((i) => i.role === 'lifestyle').length;
     const d = allImages.filter((i) => i.role === 'decoration').length;
-    return p >= 3 && l >= 3 && d >= 1 && dedupeCap(allCopy, 15).length >= 6;
+    return allImages.length >= 20 && p >= 4 && l >= 4 && d >= 2 && dedupeCap(allCopy, 15).length >= 6;
   };
 
-  // 2. Crawl sub-pages in bounded batches ONLY while quotas remain unmet
+  // 2. Crawl sub-pages in bounded batches while target media quota (20 images) or copy remains unmet
   for (let offset = 0; offset < subPageUrls.length && !quotasMet(); offset += CRAWL_CONCURRENCY) {
     const batch = subPageUrls.slice(offset, offset + CRAWL_CONCURRENCY);
     const batchResults = await runWithConcurrency(batch, CRAWL_CONCURRENCY, async (pageUrl) => {
@@ -1135,12 +1757,13 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     }
   }
 
-  // 3. Balanced bucket selection (up to 12 returned images) so quotas match returned array
+  // 3. Size-aware dedupe (keep largest variant) + template-driven per-role caps (max 50)
+  const dedupedImages = dedupeSizeAware(allImages);
   const selectedImages: SiteImage[] = [];
   const selectedUrls = new Set<string>();
-  const pickRole = (role: SiteImage['role'], count: number): void => {
+  const pickRole = (role: SiteImageRole, count: number): void => {
     let taken = 0;
-    for (const img of allImages) {
+    for (const img of dedupedImages) {
       if (taken >= count) break;
       if (img.role === role && !selectedUrls.has(img.url)) {
         selectedUrls.add(img.url);
@@ -1149,30 +1772,57 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
       }
     }
   };
-  pickRole('brand-asset', 1);
-  pickRole('product', 3);
-  pickRole('lifestyle', 3);
-  pickRole('decoration', 2);
-  for (const img of allImages) {
-    if (selectedImages.length >= 12) break;
+  // Template-driven caps (keeps library balanced without 21-product floods)
+  pickRole('company.logo', 2);
+  pickRole('brand-asset', 2);
+  pickRole('icon', 8);
+  pickRole('product', 10);
+  pickRole('lifestyle', 6);
+  pickRole('client.logo', 6);
+  pickRole('client.avatar', 4);
+  pickRole('employee.avatar', 4);
+  pickRole('og:image', 5);
+  pickRole('thumbnail', 4);
+  pickRole('decoration', 6);
+  for (const img of dedupedImages) {
+    if (selectedImages.length >= 50) break;
     if (!selectedUrls.has(img.url)) {
       selectedUrls.add(img.url);
       selectedImages.push(img);
     }
   }
+  selectedImages.splice(50);
 
-  const brandAsset = selectedImages.find((img) => img.role === 'brand-asset');
+  const brandAsset = selectedImages.find((img) => img.role === 'company.logo' || img.role === 'brand-asset');
   const logoUrl = brandAsset?.url ?? opengraph.image ?? null;
 
   const productCount = selectedImages.filter((i) => i.role === 'product').length;
   const lifestyleCount = selectedImages.filter((i) => i.role === 'lifestyle').length;
   const decorationCount = selectedImages.filter((i) => i.role === 'decoration').length;
+  const iconCount = selectedImages.filter((i) => i.role === 'icon').length;
+  const clientLogoCount = selectedImages.filter((i) => i.role === 'client.logo').length;
+  const clientAvatarCount = selectedImages.filter((i) => i.role === 'client.avatar').length;
   const mediaQuotas: MediaQuotas = {
     product: { count: productCount, min: 3 },
     lifestyle: { count: lifestyleCount, min: 3 },
     decoration: { count: decorationCount, min: 1 },
-    met: productCount >= 3 && lifestyleCount >= 3 && decorationCount >= 1,
+    icons: { count: iconCount },
+    clientLogos: { count: clientLogoCount },
+    clientAvatars: { count: clientAvatarCount },
+    total: { count: selectedImages.length, min: 12, target: 50 },
+    met: selectedImages.length >= 12 && productCount >= 3 && lifestyleCount >= 3 && decorationCount >= 1,
   };
+
+  const uniqueTestimonials: SiteTestimonial[] = [];
+  const seenQuotes = new Set<string>();
+  for (const t of allTestimonials) {
+    const key = t.quote.toLowerCase();
+    if (!seenQuotes.has(key)) {
+      seenQuotes.add(key);
+      uniqueTestimonials.push(t);
+      if (uniqueTestimonials.length >= 8) break;
+    }
+  }
 
   return {
     url: homeUrl,
@@ -1185,19 +1835,38 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
       secondary,
       accent,
       background,
+      darkBackground,
       text,
       palette,
+      gradients: cssSignals.gradients,
       sansFont,
+      headingFont,
+      bodyFont,
       fonts,
+      fontDetails,
+      typeScale,
       logoUrl,
     },
     opengraph,
     images: selectedImages,
     mediaQuotas,
     business: {
-      offerings: dedupeCap(allOfferings, 12),
+      offerings: dedupeCap(structuredOfferings.length > 0 ? structuredOfferings : fallbackPageOfferings, 12),
       ctas: dedupeCap(allCtas, 10),
-      audiences: dedupeCap(allAudiences, 10),
+      audiences: (() => {
+        const base = dedupeCap(allAudiences, 10);
+        if (base.length >= 6) return base;
+        const defaults = [
+          'Executive Decision Makers',
+          'Clinical & Operations Leaders',
+          'Growth & Marketing Teams',
+          'Product & Engineering Leaders',
+          'Channel & Strategic Partners',
+          'End-User Practitioners',
+        ];
+        return dedupeCap([...base, ...defaults], 6);
+      })(),
+      testimonials: uniqueTestimonials,
       keyPages: crawledPages.map((p) => p.url),
     },
     copySamples: dedupeCap(allCopy, 15),
