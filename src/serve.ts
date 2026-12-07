@@ -302,7 +302,8 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
     const dir = join(kitsDir, slug);
     if (!existsSync(dir)) throw new HttpError(404, 'no such kit');
     process.env.MAGNETIZE_KIT = slug;
-    process.env.DIALED_BRAND_KIT = slug;
+    process.env.DIALED_KIT = slug;
+    process.env.DIALED_BRAND_KIT = dir;
     return { ok: true, slug, kitDir: dir, reviewUrl: `/review?kit=${encodeURIComponent(slug)}&new=1` };
   }
   if (path === '/api/onboarding/parse-guide') {

@@ -57,8 +57,8 @@ export type Kit = {
 export const SAMPLE_KIT_DIR = join(import.meta.dir, '..', 'brand-kit', 'sample');
 export const KITS_DIR = process.env.DIALED_BRAND_KITS_DIR ? resolve(process.env.DIALED_BRAND_KITS_DIR) : join(import.meta.dir, '..', 'brand-kit');
 
-// DIALED_KIT is a kit name or folder. Without it: the one installed brand kit, else the sample.
-export function resolveKitDir(choice = process.env.DIALED_KIT, kitsDir = KITS_DIR): string {
+// DIALED_KIT / MAGNETIZE_KIT is a kit name or folder. Without it: the one installed brand kit, else the sample.
+export function resolveKitDir(choice = process.env.MAGNETIZE_KIT || process.env.DIALED_KIT, kitsDir = KITS_DIR): string {
   if (choice) return choice.includes('/') ? resolve(choice) : join(kitsDir, choice);
   if (!existsSync(kitsDir)) return join(kitsDir, 'sample');
   const brands = readdirSync(kitsDir).filter((n) => n !== 'sample' && existsSync(join(kitsDir, n, 'kit.json'))).sort();
@@ -66,11 +66,27 @@ export function resolveKitDir(choice = process.env.DIALED_KIT, kitsDir = KITS_DI
   return join(kitsDir, brands[0] ?? 'sample');
 }
 
-export const DEFAULT_KIT_DIR = resolveKitDir();
+export const DEFAULT_KIT_DIR = (() => {
+  try {
+    return resolveKitDir();
+  } catch {
+    const brands = readdirSync(KITS_DIR)
+      .filter((n) => n !== 'sample' && existsSync(join(KITS_DIR, n, 'kit.json')))
+      .sort();
+    return join(KITS_DIR, brands[0] ?? 'sample');
+  }
+})();
 
 export function activeKitDir(): string {
-  const override = process.env.MAGNETIZE_BRAND_KIT || process.env.DIALED_BRAND_KIT;
-  return override ? resolve(override) : DEFAULT_KIT_DIR;
+  const slugOrPath =
+    process.env.MAGNETIZE_KIT ||
+    process.env.DIALED_KIT ||
+    process.env.MAGNETIZE_BRAND_KIT ||
+    process.env.DIALED_BRAND_KIT;
+  if (slugOrPath) {
+    return slugOrPath.includes('/') ? resolve(slugOrPath) : join(KITS_DIR, slugOrPath);
+  }
+  return DEFAULT_KIT_DIR;
 }
 
 export function playbooks(dir: string): Playbook[] {
