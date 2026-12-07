@@ -1,9 +1,22 @@
 {
   "slots": [
-    { "name": "body", "kind": "free", "required": true, "maxLenByChannel": { "linkedin": 3000, "email": 2000 } },
-    { "name": "subject", "kind": "free", "maxLen": 80, "required": true, "channels": ["email"] }
+    { "name": "body", "kind": "free", "required": true, "maxLenByChannel": { "linkedin": 3000, "email": 2000 }, "layouts": ["plain"] },
+    { "name": "subject", "kind": "free", "maxLen": 80, "required": true, "channels": ["email"] },
+    { "name": "headline", "kind": "free", "maxLen": 100, "required": true, "layouts": ["launch-release"] },
+    { "name": "summary", "kind": "free", "maxLen": 280, "required": true, "layouts": ["launch-release"] },
+    { "name": "bullets", "kind": "free", "maxLen": 600, "required": true, "layouts": ["launch-release"], "help": "3 concise verb-first release highlights." },
+    { "name": "releaseTag", "kind": "free", "maxLen": 40, "required": true, "layouts": ["changelog-digest"], "help": "Version or month label (e.g. Q4 Release)." },
+    { "name": "capability", "kind": "free", "maxLen": 120, "required": true, "layouts": ["changelog-digest"] },
+    { "name": "details", "kind": "free", "maxLen": 600, "required": true, "layouts": ["changelog-digest"] },
+    { "name": "availability", "kind": "free", "maxLen": 120, "required": true, "layouts": ["launch-release", "changelog-digest"] },
+    { "name": "hook", "kind": "free", "maxLen": 160, "required": true, "layouts": ["case-study"] },
+    { "name": "challenge", "kind": "free", "maxLen": 280, "required": true, "layouts": ["case-study"] },
+    { "name": "solution", "kind": "free", "maxLen": 280, "required": true, "layouts": ["case-study"] },
+    { "name": "stat", "kind": "number-id", "required": true, "layouts": ["case-study"] },
+    { "name": "quote", "kind": "quote-id", "required": true, "layouts": ["case-study"] },
+    { "name": "cta", "kind": "free", "maxLen": 80, "required": true, "layouts": ["launch-release", "case-study"] }
   ],
-  "layouts": ["plain"],
+  "layouts": ["plain", "launch-release", "changelog-digest", "case-study"],
   "channels": ["linkedin", "email"],
   "sizes": {}
 }

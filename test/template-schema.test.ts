@@ -11,8 +11,11 @@ import {
   unlockedLayouts,
 } from '../src/kit';
 import { checkSpec } from '../src/check';
+import { carousel } from '../src/families/carousel';
+import { banner } from '../src/families/banner';
 import { ogCard } from '../src/families/og-card';
 import { postCard } from '../src/families/post-card';
+import { text as textFamily } from '../src/families/text';
 import { layoutGuide } from '../src/plan';
 import type { Material } from '../src/source';
 
@@ -195,6 +198,72 @@ test('ogCard renders photo-split, product-split, and partner-lockup with surface
     );
     expect(quoteHtml).toContain('style-night');
     expect(quoteHtml).toContain('class="quote-avatar"');
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test('P1 templates: carousel (3 layouts), banner (3 layouts x 3 channels), and text (4 structured layouts)', () => {
+  const tmp = makeMediaKit();
+  try {
+    const kit = loadKit(tmp.dir);
+    expect(unlockedLayouts(kit, 'carousel')).toEqual(['story', 'product-walkthrough', 'customer-spotlight']);
+    expect(unlockedLayouts(kit, 'banner')).toEqual(['header', 'co-brand', 'product-strip']);
+    expect(unlockedLayouts(kit, 'text')).toEqual(['plain', 'launch-release', 'changelog-digest', 'case-study']);
+
+    const carHtml = carousel(
+      {
+        values: {
+          eyebrow: 'Walkthrough', title: 'Cut charting time in half', problem: 'Clinicians spend hours after shift.',
+          change: 'Ambient capture drafts notes live.', stat: '85%', statLabel: 'repeat transactions',
+          productImage: 'default:product-1', cta: 'See it live', altText: 'Product walkthrough', link: 'https://www.northstar.example',
+        },
+        agency: 'Northstar',
+      },
+      {
+        jobId: 'c1', storyId: 'test-01', agent: 'claude', family: 'carousel', channel: 'linkedin',
+        layout: 'product-walkthrough', size: { width: 1080, height: 1350 }, line: 1, lines: {}, slots: {},
+      },
+      kit,
+    );
+    expect((carHtml.match(/<section class="slide\b/g) ?? []).length).toBe(4);
+    expect(carHtml).toContain('data:image/');
+
+    const banHtml = banner(
+      {
+        values: {
+          headline: 'Built for health plans', surface: 'white', partnerLogo: 'default:client-logo-1',
+          altText: 'Co-brand banner', link: 'https://www.northstar.example',
+        },
+        agency: 'Northstar',
+      },
+      {
+        jobId: 'b1', storyId: 'test-01', agent: 'claude', family: 'banner', channel: 'linkedin',
+        layout: 'co-brand', size: { width: 1584, height: 396 }, line: 1, lines: {}, slots: {},
+      },
+      kit,
+    );
+    expect(banHtml).toContain('width: 1584px');
+    expect(banHtml).toContain('class="lockup"');
+    expect(banHtml).toContain('×');
+
+    const releaseMd = textFamily(
+      {
+        values: {
+          subject: 'New Release', headline: 'Instant Benefits Visibility', summary: 'Track utilization in real time.',
+          bullets: '- Monitor activation\n- Spot trends', availability: 'Available now for all plans', cta: 'Explore solutions',
+        },
+        agency: 'Northstar',
+      },
+      {
+        jobId: 't1', storyId: 'test-01', agent: 'claude', family: 'text', channel: 'email',
+        layout: 'launch-release', size: null, line: 1, lines: {}, slots: {},
+      },
+      kit,
+    );
+    expect(releaseMd).toContain('Subject: New Release');
+    expect(releaseMd).toContain('Instant Benefits Visibility');
+    expect(releaseMd).toContain('Availability: Available now for all plans');
   } finally {
     tmp.cleanup();
   }
