@@ -48,6 +48,7 @@ export async function downloadCapturedMedia(
   mkdirSync(defaultsDir, { recursive: true });
 
   const limits: Record<SiteImageRole, number> = {
+    'company.logo': 2,
     'brand-asset': 2,
     icon: 8,
     product: 10,
@@ -129,7 +130,7 @@ export async function downloadCapturedMedia(
     savedCounts[item.role] = count;
 
     const relPath =
-      item.role === 'brand-asset' && count === 1
+      (item.role === 'company.logo' || item.role === 'brand-asset') && count === 1
         ? `assets/logo.${item.ext}`
         : `assets/defaults/${prefixForRole(item.role)}-${count}.${item.ext}`;
 

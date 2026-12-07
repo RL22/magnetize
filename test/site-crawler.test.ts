@@ -169,7 +169,7 @@ describe('site-crawler', () => {
     expect(result.opengraph.image).toBe('https://acme.com/assets/og-card.png');
 
     expect(result.tokens.palette).toHaveLength(10);
-    expect(result.images.some((i) => i.role === 'brand-asset' && i.format === 'svg')).toBe(true);
+    expect(result.images.some((i) => (i.role === 'company.logo' || i.role === 'brand-asset') && i.format === 'svg')).toBe(true);
     expect(result.images.some((i) => ['product', 'lifestyle', 'decoration'].includes(i.role) && i.format === 'webp')).toBe(true);
 
     expect(result.business.offerings).toContain('Pipeline Forecasting');

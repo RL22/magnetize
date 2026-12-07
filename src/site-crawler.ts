@@ -52,6 +52,7 @@ export type SiteOpenGraph = {
 };
 
 export type SiteImageRole =
+  | 'company.logo'
   | 'brand-asset'
   | 'default-image'
   | 'product'
@@ -1011,8 +1012,8 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
   const addImage = (url: string | null, alt: string, role: SiteImage['role']): void => {
     if (!url || seen.has(url) || isBlockedUrl(url)) return;
     if (/favicon|apple-touch-icon|manifest-icon|mstile|16x16|32x32/i.test(url)) return;
-    if (role === 'brand-asset') {
-      if (logoCount >= 1) return; // keep at most 1 brand logo, zero duplicate icons
+    if (role === 'company.logo' || role === 'brand-asset') {
+      if (logoCount >= 2) return;
       logoCount++;
     }
     seen.add(url);
@@ -1024,19 +1025,30 @@ function extractImages(html: string, baseUrl: string, og: SiteOpenGraph, jsonLdL
     });
   };
 
-  // 1. Single primary brand logo (JSON-LD or first header <img>)
+  // 1. Primary company logo (JSON-LD, first header <img>, OR first inline <svg> in <header>/<nav>)
   if (jsonLdLogo) {
-    addImage(jsonLdLogo, 'Brand logo', 'brand-asset');
+    addImage(jsonLdLogo, 'Company logo', 'company.logo');
   }
   if (logoCount === 0) {
-    const headerMatch = /<header\b[^>]*>([\s\S]*?)<\/header>/i.exec(html);
+    const headerMatch = /<(?:header|nav)\b[^>]*>([\s\S]*?)<\/(?:header|nav)>/i.exec(html);
     if (headerMatch) {
       const headerImgs = headerMatch[1].match(/<img\b[^>]*>/gi) ?? [];
       for (const img of headerImgs) {
         const src = resolveUrl(getAttr(img, 'src') ?? pickBestSrcset(getAttr(img, 'srcset'), baseUrl), baseUrl);
         if (src) {
-          addImage(src, getAttr(img, 'alt') ?? 'Brand logo', 'brand-asset');
+          addImage(src, getAttr(img, 'alt') ?? 'Company logo', 'company.logo');
           break;
+        }
+      }
+      if (logoCount === 0) {
+        const headerSvg = /<svg\b[^>]*>[\s\S]*?<\/svg>/i.exec(headerMatch[1]);
+        if (headerSvg && headerSvg[0].length >= 80 && headerSvg[0].length <= 25_000) {
+          const dataUrl = `data:image/svg+xml;base64,${Buffer.from(headerSvg[0]).toString('base64')}`;
+          if (!seen.has(dataUrl)) {
+            seen.add(dataUrl);
+            logoCount++;
+            images.push({ url: dataUrl, alt: 'Company logo wordmark', format: 'svg', role: 'company.logo' });
+          }
         }
       }
     }
@@ -1525,6 +1537,7 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
     }
   };
   // Template-driven caps (keeps library balanced without 21-product floods)
+  pickRole('company.logo', 2);
   pickRole('brand-asset', 2);
   pickRole('icon', 8);
   pickRole('product', 10);
@@ -1543,7 +1556,7 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   }
   selectedImages.splice(50);
 
-  const brandAsset = selectedImages.find((img) => img.role === 'brand-asset');
+  const brandAsset = selectedImages.find((img) => img.role === 'company.logo' || img.role === 'brand-asset');
   const logoUrl = brandAsset?.url ?? opengraph.image ?? null;
 
   const productCount = selectedImages.filter((i) => i.role === 'product').length;

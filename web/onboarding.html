@@ -237,33 +237,48 @@
       <section class="space-y-3">
         <div id="media-filter-bar" class="flex flex-wrap gap-1.5"></div>
 
-        <div id="media-editor-bar" class="hidden rounded-lg border p-3 bg-muted/20 flex flex-wrap items-center gap-3">
-          <img id="media-edit-thumb" src="" alt="" class="w-14 h-12 object-contain bg-card border rounded p-1 shrink-0" />
-          <div class="flex-1 min-w-[160px] space-y-1">
-            <label for="media-edit-alt" class="text-[11px] font-medium text-muted-foreground">Label / Description</label>
-            <input id="media-edit-alt" type="text" class="input text-xs h-8" />
+        <!-- Lightweight Basecoat 2-column image preview & editor dialog -->
+        <dialog id="media-preview-dialog" class="dialog w-full max-w-2xl" aria-labelledby="media-dialog-title">
+          <div class="p-5 space-y-4">
+            <header class="flex items-center justify-between border-b pb-3">
+              <h3 id="media-dialog-title" class="text-sm font-semibold">Inspect &amp; Edit Media Asset</h3>
+              <button id="media-dialog-x" type="button" class="btn-aa py-0.5 px-2 text-xs" aria-label="Close">×</button>
+            </header>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+              <div class="rounded-lg border bg-muted/40 p-3 flex flex-col items-center justify-center gap-2 min-h-60">
+                <img id="media-edit-thumb" src="" alt="" class="max-h-64 w-full object-contain rounded" />
+                <span id="media-edit-meta" class="text-[11px] font-mono text-muted-foreground"></span>
+              </div>
+              <div class="space-y-3">
+                <div class="space-y-1">
+                  <label for="media-edit-role" class="label text-xs">Asset Role</label>
+                  <select id="media-edit-role" class="select text-sm">
+                    <option value="company.logo">company.logo</option>
+                    <option value="brand-asset">brand-asset</option>
+                    <option value="icon">icon</option>
+                    <option value="product">product</option>
+                    <option value="lifestyle">lifestyle</option>
+                    <option value="client.logo">client.logo</option>
+                    <option value="client.avatar">client.avatar</option>
+                    <option value="employee.avatar">employee.avatar</option>
+                    <option value="blog-tile">blog-tile</option>
+                    <option value="decoration">decoration</option>
+                  </select>
+                </div>
+                <div class="space-y-1">
+                  <label for="media-edit-alt" class="label text-xs">Label / Description</label>
+                  <textarea id="media-edit-alt" rows="3" class="textarea text-sm" placeholder="Describe how templates should use this asset…"></textarea>
+                </div>
+                <div class="flex items-center justify-between pt-3 border-t">
+                  <button id="media-edit-remove" type="button" class="btn-aa text-xs text-destructive">Remove Asset</button>
+                  <button id="media-edit-close" type="button" class="btn btn-sm">Save &amp; Close</button>
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="w-44 space-y-1">
-            <label for="media-edit-role" class="text-[11px] font-medium text-muted-foreground">Role</label>
-            <select id="media-edit-role" class="select text-xs h-8">
-              <option value="brand-asset">brand-asset</option>
-              <option value="icon">icon</option>
-              <option value="product">product</option>
-              <option value="lifestyle">lifestyle</option>
-              <option value="client.logo">client.logo</option>
-              <option value="client.avatar">client.avatar</option>
-              <option value="employee.avatar">employee.avatar</option>
-              <option value="blog-tile">blog-tile</option>
-              <option value="decoration">decoration</option>
-            </select>
-          </div>
-          <div class="flex items-center gap-1.5 self-end">
-            <button id="media-edit-remove" type="button" class="btn-aa text-xs text-destructive">Remove</button>
-            <button id="media-edit-close" type="button" class="btn-aa text-xs">Done</button>
-          </div>
-        </div>
+        </dialog>
 
-        <div id="captured-images-grid" class="grid grid-cols-3 md:grid-cols-5 gap-2.5 max-h-[340px] overflow-y-auto pr-1"></div>
+        <div id="captured-images-grid" class="grid grid-cols-3 md:grid-cols-5 gap-2.5 max-h-[360px] overflow-y-auto pr-1"></div>
         <div id="no-media-notice" class="hidden text-sm text-muted-foreground border rounded-lg p-4 text-center">
           No remote images captured yet. You can upload brand files in Step 6.
         </div>
@@ -963,35 +978,49 @@
       $('banned-words').value = voice.bannedRules.patterns.map((p) => p.label || p.pattern).join('\n');
     }
 
-    // --- Step 3 Media Library ---
+    // --- Step 3 Media Library + Basecoat 2-Col Preview Dialog ---
     function mediaSrcFor(img) {
       if (img.url.startsWith('data:image/')) return img.url;
       if (/^https?:\/\//i.test(img.url)) return `/api/onboarding/media-proxy?url=${encodeURIComponent(img.url)}`;
       return '';
     }
-    function renderMediaEditor() {
-      if (editingMediaIdx === null || !capturedImages[editingMediaIdx]) { $('media-editor-bar').classList.add('hidden'); return; }
-      const img = capturedImages[editingMediaIdx];
-      $('media-editor-bar').classList.remove('hidden');
+    const mediaDialog = $('media-preview-dialog');
+    function openMediaDialog(idx) {
+      editingMediaIdx = idx;
+      const img = capturedImages[idx];
+      if (!img) return;
       $('media-edit-thumb').src = mediaSrcFor(img);
+      $('media-edit-meta').textContent = `${(img.format || 'img').toUpperCase()} · ${img.role}`;
       $('media-edit-alt').value = img.alt || '';
       $('media-edit-role').value = img.role || 'lifestyle';
+      if (!mediaDialog.open) mediaDialog.showModal();
     }
+    function closeMediaDialog() {
+      editingMediaIdx = null;
+      if (mediaDialog.open) mediaDialog.close();
+      renderCapturedMedia();
+    }
+    mediaDialog.addEventListener('click', (e) => { if (e.target === mediaDialog) closeMediaDialog(); });
+    $('media-dialog-x').addEventListener('click', closeMediaDialog);
+    $('media-edit-close').addEventListener('click', closeMediaDialog);
     $('media-edit-alt').addEventListener('input', () => {
       if (editingMediaIdx !== null && capturedImages[editingMediaIdx]) capturedImages[editingMediaIdx].alt = $('media-edit-alt').value;
     });
     $('media-edit-role').addEventListener('change', () => {
-      if (editingMediaIdx !== null && capturedImages[editingMediaIdx]) { capturedImages[editingMediaIdx].role = $('media-edit-role').value; renderCapturedMedia(); }
+      if (editingMediaIdx !== null && capturedImages[editingMediaIdx]) {
+        capturedImages[editingMediaIdx].role = $('media-edit-role').value;
+        $('media-edit-meta').textContent = `${(capturedImages[editingMediaIdx].format || 'img').toUpperCase()} · ${capturedImages[editingMediaIdx].role}`;
+      }
     });
     $('media-edit-remove').addEventListener('click', () => {
       if (editingMediaIdx === null) return;
-      capturedImages.splice(editingMediaIdx, 1); editingMediaIdx = null; renderMediaEditor(); renderCapturedMedia();
+      capturedImages.splice(editingMediaIdx, 1);
+      closeMediaDialog();
     });
-    $('media-edit-close').addEventListener('click', () => { editingMediaIdx = null; renderMediaEditor(); renderCapturedMedia(); });
 
     function renderCapturedMedia() {
       const grid = $('captured-images-grid');
-      const roles = ['all', 'brand-asset', 'icon', 'product', 'lifestyle', 'client.logo', 'client.avatar', 'employee.avatar', 'blog-tile', 'decoration'];
+      const roles = ['all', 'company.logo', 'brand-asset', 'icon', 'product', 'lifestyle', 'client.logo', 'client.avatar', 'employee.avatar', 'blog-tile', 'decoration'];
       const counts = { all: capturedImages.length };
       for (const img of capturedImages) counts[img.role] = (counts[img.role] || 0) + 1;
 
@@ -1022,7 +1051,7 @@
       }).join('');
       grid.querySelectorAll('.media-card').forEach((card) => {
         const idx = Number(card.dataset.idx);
-        card.addEventListener('click', () => { editingMediaIdx = idx; renderMediaEditor(); renderCapturedMedia(); });
+        card.addEventListener('click', () => openMediaDialog(idx));
         const imgEl = card.querySelector('img');
         if (imgEl) imgEl.addEventListener('error', () => card.remove());
       });
@@ -1055,7 +1084,7 @@
       capturedImages = Array.isArray(data.images) ? data.images.slice(0, 50) : [];
       editingMediaIdx = null;
       activeMediaFilter = 'all';
-      renderMediaEditor();
+      if (mediaDialog.open) mediaDialog.close();
       renderCapturedMedia();
 
       crawledCopySamples = Array.isArray(data.tokens?.homepageCopy) ? data.tokens.homepageCopy : [];
