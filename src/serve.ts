@@ -323,6 +323,18 @@ async function api(ctx: Ctx, method: string, path: string, body: any): Promise<u
     const guideNotes = typeof body.guideNotes === 'string' ? body.guideNotes : '';
     return mineVoiceAndLexicon(brandName, samples, guideNotes);
   }
+  if (path === '/api/onboarding/mine-voice-url') {
+    const url = need(body.url, 'website URL').trim();
+    if (isBlockedUrl(url)) throw new HttpError(400, 'blocked or invalid URL');
+    const brandName = typeof body.brandName === 'string' && body.brandName.trim() ? body.brandName.trim() : '';
+    const guideNotes = typeof body.guideNotes === 'string' ? body.guideNotes : '';
+    const crawl = await crawlSite(url, { maxPages: 1 });
+    const voice = mineVoiceAndLexicon(brandName || crawl.brandName, crawl.copySamples, guideNotes);
+    return {
+      ...voice,
+      samples: crawl.copySamples.slice(0, 6),
+    };
+  }
   if (path === '/api/onboarding/save-kit') {
     const slug = need(body.slug, 'kit slug').trim().toLowerCase();
     if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new HttpError(400, 'invalid kit slug');

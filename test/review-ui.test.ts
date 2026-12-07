@@ -16,6 +16,47 @@ test('GET /review serves Basecoat review UI and POST /api/stories persists audie
     expect(html).toContain('audience-select');
     expect(html).toContain('goal-input');
 
+    // B3: WCAG 2.2 AA structure, skip link, headings & focus-visible
+    expect(html).toContain('href="#main-content"');
+    expect(html).toContain('Skip to main content');
+    expect(html).toContain('<main id="main-content"');
+    expect(html).toContain('<h1 ');
+    expect(html).toContain('Campaign Review &amp; Approval');
+    expect(html).toContain(':focus-visible');
+
+    // B5 & M1: High-contrast .btn-aa tokens replacing washed-out .btn-outline
+    expect(html).toContain('--aa-ink');
+    expect(html).toContain('.btn-aa');
+    expect(html).not.toContain('btn-outline');
+    expect(html).toContain('Approve All Ready (0)');
+    expect(html).toContain('Export Approved Bundle (0/0)');
+
+    // B1: Multi-slide carousel viewer
+    expect(html).toContain('/slide/1');
+    expect(html).toContain('carousel-prev');
+    expect(html).toContain('carousel-next');
+    expect(html).toContain('slide-dot');
+    expect(html).toContain('Slide 1 of');
+
+    // B2: Safe Quick Edit with label, disclosure ARIA, cancel & inline error
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-controls="edit-');
+    expect(html).toContain('<label for="edit-text-');
+    expect(html).toContain('cancel-inline-btn');
+    expect(html).toContain('edit-error-');
+
+    // B4 & B6: Assertive error recovery banner + polite live status regions
+    expect(html).toContain('id="review-error" role="alert" aria-live="assertive"');
+    expect(html).toContain('id="review-error-retry"');
+    expect(html).toContain('Brand kit unavailable');
+    expect(html).toContain('id="review-status" role="status" aria-live="polite"');
+    expect(html).toContain('id="intake-status" role="status" aria-live="polite"');
+    expect(html).toContain('id="revise-status" role="status" aria-live="polite"');
+
+    // B7: Dynamic active agent selection (no unconditional hardcoded 'claude' in review.revise)
+    expect(html).toContain('id="revise-agent"');
+    expect(html).not.toContain("kind: 'review.revise', storyId: currentStoryId, agent: 'claude'");
+
     const res = await fetch(`${server.url}/api/stories`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: server.url, 'x-magnetize': 'page' },

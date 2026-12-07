@@ -76,7 +76,7 @@ export const MEDIA_ROLE_DESCRIPTIONS: Record<SiteImageRole, string> = {
   'og:image': 'OpenGraph social share card captured from homepage and secondary pages (>3 pages).',
   thumbnail: 'Editorial article, case-study, or card thumbnail visual.',
   icon: 'Small vector UI or feature icon (SVG).',
-  decoration: 'Background mesh, wave, texture, gradient, or abstract shape.',
+  decoration: 'Background mesh, wave, texture, gradient, or abstract shape (.png decoration elements layer on top of the card bg-color layer and always sit under text).',
   'default-image': 'General fallback brand photography.',
 };
 
@@ -320,6 +320,12 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&ldquo;/gi, '“')
+    .replace(/&rdquo;/gi, '”')
+    .replace(/&lsquo;/gi, '‘')
+    .replace(/&rsquo;/gi, '’')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&ndash;/gi, '–')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&#(\d+);/g, (_, num: string) => String.fromCharCode(Number(num)))
     .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
@@ -963,16 +969,27 @@ function classifyMediaRole(url: string, alt: string, cls: string, pageUrl = ''):
   const isLogoFormat = fmt === 'svg' || fmt === 'png' || fmt === 'unknown';
   const isPhotoFormat = fmt === 'jpg' || fmt === 'webp' || fmt === 'avif' || fmt === 'unknown';
 
-  // 1. Product shots MUST show UI/software/interface signals
-  if (/(?:product[-_\s]?ui|dashboard|screenshot|app[-_\s]?screen|interface|workflow|chart|analytics|mobile[-_\s]?ui|desktop[-_\s]?ui|device[-_\s]?mockup|pulse[-_\s]?meter|waveform|ehr|oasis|biomarker|panel[-_\s]?ui|demo[-_\s]?screen|table[-_\s]?ui|card[-_\s]?ui)/i.test(hay)) {
-    return 'product';
+  // 1. Client & employee avatars (photo formats only — evaluated BEFORE product so portraits with e.g. "charting" aren't misclassified)
+  const hasQuotedTestimonial = /["“”][^"“”]{6,}["“”]/.test(alt) || (/[“”"]/.test(alt) && alt.length >= 15);
+  const isClientRole =
+    hasQuotedTestimonial ||
+    /\b(?:testimonial|member[-_\s]?story|customer[-_\s]?story|owner|nurse)\b/i.test(hay);
+  const isEmployeeRole =
+    /(?:^|\b)(?:dr\.?(?:\s+|$)|cmo|cto|ceo|co-founder|founder|advisor|board|leadership|medical\s+board|chief\s+medical|team[-_\s]?member|employee|staff|executive)\b/i.test(hay);
+  const isPortraitCue = /\b(?:avatar|headshot|portrait|author|profile)\b/i.test(hay);
+
+  if (isPhotoFormat && isClientRole) {
+    return 'client.avatar';
   }
-  // 2. Employee & client avatars (photo formats only — exclude svg/png logos)
-  if (isPhotoFormat && /(?:^|\b)(?:dr\.?\s+|cmo|cto|ceo|co-founder|founder|advisor|board|leadership|medical\s+board|chief\s+medical|team[-_\s]?member|employee|staff|executive)\b/i.test(hay)) {
+  if (isPhotoFormat && isEmployeeRole) {
     return 'employee.avatar';
   }
-  if (isPhotoFormat && /avatar|headshot|portrait|testimonial|member[-_\s]?story|customer[-_\s]?story|author|profile/i.test(hay)) {
+  if (isPhotoFormat && isPortraitCue) {
     return 'client.avatar';
+  }
+  // 2. Product shots MUST show UI/software/interface signals (\bcharts?\b avoids matching "charting")
+  if (/(?:product[-_\s]?ui|dashboard|screenshot|app[-_\s]?screen|interface|workflow|\bcharts?\b|analytics|mobile[-_\s]?ui|desktop[-_\s]?ui|device[-_\s]?mockup|pulse[-_\s]?meter|waveform|ehr|oasis|biomarker|panel[-_\s]?ui|demo[-_\s]?screen|table[-_\s]?ui|card[-_\s]?ui)/i.test(hay)) {
+    return 'product';
   }
   // 3. Client / partner / press logos (SVG or PNG only)
   if (isLogoFormat && /customer[-_\s]?logo|client[-_\s]?logo|partner[-_\s]?logo|trust|home\s*care|home\s*health|san\s*antonio|commonwealth|summit|expand\s*health|time\s*100|fast\s*company|forbes|techcrunch|logo[-_\s]?(wall|bar|strip|grid)|agency/i.test(hay)) {
@@ -1248,13 +1265,54 @@ function extractPageContent(html: string, pageUrl: string): PageContent {
     }
   }
 
-  // Blockquotes, <q>, and <figcaption> (high-signal marketing proof & client testimonials)
-  const quoteRe = /<(?:blockquote|q|figcaption)\b[^>]*>([\s\S]*?)<\/(?:blockquote|q|figcaption)>/gi;
+  // Coherent testimonials: pair <figcaption>/<cite> attributions with their parent <figure>/<blockquote>/<q>
+  const isValidTestimonialQuote = (raw: string): boolean => {
+    const cleaned = raw.replace(/^["'“”‘’\s]+|["'“”‘’\s]+$/g, '').trim();
+    if (cleaned.length < 40 || cleaned.length > 320) return false;
+    const words = cleaned.split(/\s+/).filter(Boolean);
+    if (words.length < 6) return false;
+    const titleCasedWords = words.filter((w) => /^[A-Z][a-zA-Z.'-]*$/.test(w)).length;
+    if (words.length <= 8 && titleCasedWords / words.length >= 0.8 && !/[.!?]/.test(cleaned)) {
+      return false;
+    }
+    return true;
+  };
+
+  const consumedRanges: Array<[number, number]> = [];
+  const figureRe = /<figure\b[^>]*>([\s\S]*?)<\/figure>/gi;
+  while ((m = figureRe.exec(contentScope)) !== null) {
+    const figInner = m[1];
+    const bqMatch = /<(?:blockquote|q)\b[^>]*>([\s\S]*?)<\/(?:blockquote|q)>/i.exec(figInner);
+    if (!bqMatch) continue;
+    consumedRanges.push([m.index, m.index + m[0].length]);
+    const figcapMatch = /<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i.exec(figInner);
+    const citeMatch = /<cite\b[^>]*>([\s\S]*?)<\/cite>/i.exec(bqMatch[1]);
+    const quoteHtml = bqMatch[1].replace(/<cite\b[^>]*>[\s\S]*?<\/cite>/gi, ' ');
+    const quote = stripTags(quoteHtml);
+    const author = stripTags(figcapMatch?.[1] ?? citeMatch?.[1] ?? '') || undefined;
+    if (quote.length >= 18 && quote.length <= 320) copySamples.push(quote);
+    if (isValidTestimonialQuote(quote)) {
+      testimonials.push(author ? { quote, author } : { quote });
+    }
+  }
+
+  const quoteRe = /<(?:blockquote|q)\b[^>]*>([\s\S]*?)<\/(?:blockquote|q)>/gi;
   while ((m = quoteRe.exec(contentScope)) !== null) {
-    const text = stripTags(m[1]);
-    if (text.length >= 18 && text.length <= 320) {
-      copySamples.push(text);
-      if (text.length >= 30) testimonials.push({ quote: text });
+    const start = m.index;
+    if (consumedRanges.some(([s, e]) => start >= s && start < e)) continue;
+    const inner = m[1];
+    const citeInside = /<cite\b[^>]*>([\s\S]*?)<\/cite>/i.exec(inner);
+    const quoteHtml = inner.replace(/<cite\b[^>]*>[\s\S]*?<\/cite>/gi, ' ');
+    const quote = stripTags(quoteHtml);
+    let author = citeInside ? stripTags(citeInside[1]) : '';
+    if (!author) {
+      const after = contentScope.slice(m.index + m[0].length, m.index + m[0].length + 240);
+      const siblingAuthor = /^\s*<(?:figcaption|cite)\b[^>]*>([\s\S]*?)<\/(?:figcaption|cite)>/i.exec(after);
+      if (siblingAuthor) author = stripTags(siblingAuthor[1]);
+    }
+    if (quote.length >= 18 && quote.length <= 320) copySamples.push(quote);
+    if (isValidTestimonialQuote(quote)) {
+      testimonials.push(author ? { quote, author } : { quote });
     }
   }
 
@@ -1407,33 +1465,55 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
         (relativeLuminance(background) < 0.35 ? DEFAULT_DARK_TEXT : DEFAULT_TEXT);
 
   // Primary: prefer explicit --primary/--brand, else strong ink or chromatic brand token with AA contrast (>= 4.5:1) on bg
-  const primary = applyContrastGuard(
+  const rawPrimary = applyContrastGuard(
     cssSignals.primaryCandidates[0] ?? themeColor ?? cssSignals.tokenInkColors[0] ?? declaredChromatic[0] ?? null,
     background,
     [...cssSignals.primaryCandidates.slice(1), ...declaredChromatic, ...frequentColors],
   );
-  // Dark surface candidate (e.g. #012f33, #004146, #1b1b1b) for dark-mode templates
-  const darkBackground =
-    [...cssSignals.tokenInkColors, ...declaredChromatic, ...frequentColors].find(
-      (c) => relativeLuminance(c) < 0.12 && contrastRatio('#ffffff', c) >= 7.0,
-    ) ?? '#111827';
+  const primary = rawPrimary !== background ? rawPrimary : (background !== DEFAULT_PRIMARY ? DEFAULT_PRIMARY : '#111827');
+
+  // Enforce strictly distinct semantic tokens across background, primary, accent, darkBackground, secondary
+  const usedSemantic = new Set<string>([background, primary]);
 
   // Accent: prefer high-contrast brand accent that passes >= 4.5:1 on primary (for dark/primary cards) OR >= 4.5:1 on bg
   const accentPool = dedupeCap(
     [...cssSignals.accentCandidates, ...declaredChromatic, ...frequentColors],
-    12,
-  ).filter((c) => c !== primary && c !== background);
+    16,
+  ).filter((c) => !usedSemantic.has(c));
+  const accentFallback =
+    [DEFAULT_ACCENT, '#0ea5e9', '#10b981', '#f59e0b', '#6366f1'].find((c) => !usedSemantic.has(c)) ?? DEFAULT_ACCENT;
   const accent =
-    cssSignals.accentCandidates.find((c) => c !== primary && c !== background) ??
+    cssSignals.accentCandidates.find((c) => !usedSemantic.has(c)) ??
     accentPool.find((c) => contrastRatio(c, primary) >= 4.5) ??
     accentPool.find((c) => contrastRatio(c, background) >= 4.5) ??
     accentPool[0] ??
-    applyContrastGuard(null, background, [DEFAULT_ACCENT]);
+    accentFallback;
+  usedSemantic.add(accent);
 
+  // Dark surface candidate (e.g. #012f33, #004146, #1b1b1b) for dark-mode templates — distinct from primary/bg/accent
+  const darkSurfacePool = dedupeCap(
+    [...cssSignals.tokenInkColors, ...declaredChromatic, ...frequentColors, '#111827', '#012f33', '#0f172a', '#18181b'],
+    16,
+  );
+  const darkBackground =
+    darkSurfacePool.find(
+      (c) => !usedSemantic.has(c) && relativeLuminance(c) < 0.12 && contrastRatio('#ffffff', c) >= 7.0,
+    ) ??
+    ['#111827', '#012f33', '#0f172a', '#18181b'].find((c) => !usedSemantic.has(c)) ??
+    '#111827';
+  usedSemantic.add(darkBackground);
+
+  // Secondary: next distinct brand token (never colliding with primary, accent, background, or darkBackground)
+  const secondaryPool = dedupeCap(
+    [...cssSignals.accentCandidates, ...declaredChromatic, ...frequentColors, ...cssSignals.tokenSurfaceColors, ...cssSignals.tokenInkColors],
+    20,
+  ).filter((c) => !usedSemantic.has(c));
   const secondary =
-    accentPool.find((c) => c !== accent && isChromatic(c)) ??
-    accentPool.find((c) => c !== accent) ??
+    secondaryPool.find((c) => isChromatic(c)) ??
+    secondaryPool[0] ??
+    ['#1e293b', '#0f766e', '#475569', '#334155', '#64748b'].find((c) => !usedSemantic.has(c)) ??
     '#1e293b';
+  usedSemantic.add(secondary);
 
   // Semantic ordered Brand Tokens (Primary → Accent → Secondary → Background → Dark Surface → Text → Tints)
   const PALETTE_FILLERS = ['#2563eb', '#1e293b', '#0f766e', '#ffffff', '#f8fafc', '#e2e8f0', '#64748b', '#0f172a', '#f59e0b', '#10b981'];

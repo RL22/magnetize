@@ -48,6 +48,7 @@ Agents execute this bounded loop whenever scanning a company URL or auditing a b
    - Crawl sitemap/key pages (`/`, `/solutions`, `/product`, `/clinicians`, `/customers`, `/about`, `/os`) until reaching **12 minimum / 20 target** usable brand images (`product`, `lifestyle`, `decoration`, plus wordmark/logo).
    - Download and verify every captured image locally into `assets/defaults/` (checking HTTP 200, non-zero bytes, valid image/SVG content-type).
    - Never surface broken `<img>` URLs, 1×1 tracking pixels, favicons, or unrendered cross-origin hotlinks in `/onboarding`.
+   - **Decoration layering rule:** `.png` decoration elements layer on top of the card `bg-color` layer and always sit **under** text (never obscuring headlines, body copy, or CTAs).
 3. **Marketing Context & ICP Inference (`chms-product-marketing`, `chms-customer-research`, `chms-copywriting`):**
    - Extract real positioning one-liner, offerings, standard CTAs, and voice corpus from page headings, testimonials, and hero copy.
    - Infer **3–6 concrete Target Audiences / ICPs** (role + context, e.g., *Health System CIOs*, *Ambulatory Physicians*, *Clinical Operations Leaders*) so the user confirms via multi-select pills rather than typing from scratch.

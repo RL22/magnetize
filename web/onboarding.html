@@ -95,6 +95,64 @@
       text-align: center; transition: border-color 150ms, background 150ms; cursor: pointer;
     }
     .dropzone.dragover { border-color: var(--aa-ink); background: var(--aa-subtle); }
+
+    /* Step 4: Voice Studio Controls (WCAG AA + Layout Stability) */
+    .seg-group {
+      display: inline-flex; width: 100%; padding: 2px; border-radius: 0.5rem;
+      border: 1px solid var(--aa-border); background: var(--aa-subtle); gap: 2px;
+    }
+    .seg-btn {
+      flex: 1; min-height: 2rem; padding: 0.25rem 0.5rem; border-radius: 0.375rem;
+      font-size: 0.75rem; font-weight: 500; border: 0; background: transparent;
+      color: var(--aa-muted); cursor: pointer;
+      transition: background-color 150ms ease-out, color 150ms ease-out, box-shadow 150ms ease-out;
+    }
+    .seg-btn:hover:not([aria-checked="true"]) { color: var(--aa-ink); background: rgba(24, 24, 27, 0.05); }
+    .seg-btn[aria-checked="true"] {
+      background: var(--aa-surface); color: var(--aa-ink); font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    .voice-switch {
+      position: relative; display: inline-flex; align-items: center;
+      width: 2.5rem; height: 1.4rem; border-radius: 999px; border: 1px solid var(--aa-border);
+      background: #e4e4e7; cursor: pointer; padding: 2px;
+      transition: background-color 180ms ease-out, border-color 180ms ease-out;
+    }
+    .voice-switch[aria-checked="true"] { background: var(--aa-ink); border-color: var(--aa-ink); }
+    .voice-switch-thumb {
+      width: 1rem; height: 1rem; border-radius: 999px; background: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+      transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .voice-switch[aria-checked="true"] .voice-switch-thumb { transform: translateX(1.08rem); }
+
+    .ban-chip {
+      display: inline-flex; align-items: center; gap: 0.3rem; min-height: 1.75rem;
+      padding: 0.18rem 0.58rem; border-radius: 999px; font-size: 0.72rem; font-weight: 500;
+      border: 1px solid var(--aa-border); background: var(--aa-surface); color: var(--aa-muted);
+      cursor: pointer; transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
+    }
+    .ban-chip:hover { border-color: #71717a; color: var(--aa-ink); }
+    .ban-chip[aria-pressed="true"] {
+      background: var(--aa-ink); color: #ffffff; border-color: var(--aa-ink);
+    }
+
+    #voice-before-text del {
+      background: rgba(220, 38, 38, 0.12); color: #b91c1c;
+      padding: 0 3px; border-radius: 3px; text-decoration: line-through;
+    }
+
+    @keyframes voice-flash {
+      0%   { background-color: rgba(24, 24, 27, 0.08); }
+      100% { background-color: transparent; }
+    }
+    .voice-sample-updated { animation: voice-flash 450ms ease-out; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .seg-btn, .voice-switch, .voice-switch-thumb, .ban-chip { transition-duration: 0.01ms !important; }
+      .voice-sample-updated { animation-duration: 0.01ms !important; }
+    }
   </style>
 </head>
 <body class="bg-background text-foreground min-h-screen antialiased">
@@ -116,7 +174,7 @@
         <button id="pill-2" type="button" class="step-pill" data-step="2">2. Identity</button>
         <button id="pill-3" type="button" class="step-pill" data-step="3">3. Media</button>
         <button id="pill-4" type="button" class="step-pill" data-step="4">4. Voice</button>
-        <button id="pill-5" type="button" class="step-pill" data-step="5">5. Audience</button>
+        <button id="pill-5" type="button" class="step-pill" data-step="5">5. Audience &amp; Proof</button>
         <button id="pill-6" type="button" class="step-pill" data-step="6">6. Uploads &amp; Extras</button>
         <button id="pill-7" type="button" class="step-pill" data-step="7">7. Visual Check</button>
       </div>
@@ -208,6 +266,7 @@
           </div>
 
           <div id="semantic-token-grid" class="grid grid-cols-2 md:grid-cols-5 gap-2"></div>
+          <p id="token-dup-note" role="status" aria-live="polite" class="hidden text-[11px] text-muted-foreground bg-muted/30 border rounded px-2.5 py-1"></p>
 
           <div id="token-editor-bar" class="hidden rounded-lg border p-3 bg-muted/20 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -310,54 +369,185 @@
       </section>
     </section>
 
-    <!-- STEP 4: Brand Voice & Guardrails + Text/MD/PDF Upload -->
+    <!-- STEP 4: Brand Voice & Guardrails Studio -->
     <section id="step-4" class="hidden card">
       <header>
-        <h2>4. Brand Voice &amp; Guardrails</h2>
-        <p>Upload a voice guide or sample text file (`.md`, `.txt`, `.pdf`) to re-draft automatically, or edit directly below.</p>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2>4. Brand Voice &amp; Guardrails</h2>
+          <span id="voice-stats-badge" class="badge-secondary text-xs">Mined baseline ready</span>
+        </div>
+        <p>Shape how your brand sounds and block off-limits clichés—watch a real sentence from your site update live.</p>
       </header>
-      <section class="space-y-3.5">
-        <div id="voice-file-dropzone" class="dropzone py-3 flex flex-wrap items-center justify-between gap-3 text-left">
-          <div>
-            <div class="text-xs font-semibold">Upload Voice Doc or Sample Copy (.md, .txt, .pdf)</div>
-            <div id="voice-upload-status" class="text-[11px] text-muted-foreground">Drop a tone-of-voice doc or winning post to sharpen your voice playbook</div>
+      <section class="space-y-3">
+        <!-- 1. Compact Dual-Mode Import Bar (File Upload OR Voice Example URL) -->
+        <div id="voice-file-dropzone" class="rounded-lg border border-dashed p-2.5 bg-muted/20 space-y-1.5">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+            <div class="md:col-span-5 flex items-center gap-2">
+              <label for="voice-doc-file" class="btn-aa text-xs shrink-0">Upload .md/.txt/.pdf</label>
+              <input id="voice-doc-file" type="file" accept=".md,.txt,.pdf" class="sr-only" />
+              <span class="text-[11px] text-muted-foreground truncate">Or drop a voice guide here</span>
+            </div>
+            <div class="md:col-span-1 text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">OR</div>
+            <div class="md:col-span-6 space-y-1">
+              <div class="flex items-center gap-1.5">
+                <label for="voice-example-url" class="sr-only">Voice Example URL</label>
+                <input id="voice-example-url" type="url" class="input flex-1 h-8 text-xs"
+                  placeholder="https://yourbrand.com/blog/founder-letter"
+                  aria-describedby="voice-url-error voice-upload-status" />
+                <button id="mine-voice-url-btn" type="button" class="btn-aa h-8 text-xs shrink-0" disabled>Mine URL</button>
+              </div>
+              <p id="voice-url-error" role="alert" class="hidden text-[11px] text-destructive"></p>
+            </div>
           </div>
-          <input id="voice-doc-file" type="file" accept=".md,.txt,.pdf" class="input max-w-xs text-xs" />
+          <div id="voice-upload-status" role="status" aria-live="polite" class="text-[11px] text-muted-foreground">
+            Optional: import a tone guide or blog post URL to sharpen your mined voice baseline.
+          </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="space-y-1.5">
-            <label for="voice-md" class="label text-xs">Drafted Brand Voice</label>
-            <textarea id="voice-md" class="textarea h-48 text-sm"></textarea>
+        <!-- 2. Two-Column Zero-Scroll Studio Workspace -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
+          <!-- LEFT COLUMN (7 cols): Voice Dimensions + Off-Limits Chips -->
+          <div class="md:col-span-7 space-y-3">
+            <!-- Voice Dimension Controls -->
+            <div class="rounded-lg border p-3 bg-card space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Voice Dimensions</span>
+                <button id="voice-reset-btn" type="button" class="hidden text-[11px] underline text-muted-foreground hover:text-foreground bg-transparent border-0 cursor-pointer">Reset to mined</button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <fieldset class="space-y-1 border-0 p-0 m-0">
+                  <legend class="text-xs font-medium mb-1">Cadence</legend>
+                  <div id="dim-cadence" class="seg-group" role="radiogroup" aria-label="Sentence cadence">
+                    <button type="button" role="radio" class="seg-btn" data-val="punchy" aria-checked="false">Punchy</button>
+                    <button type="button" role="radio" class="seg-btn" data-val="direct" aria-checked="true">Direct</button>
+                    <button type="button" role="radio" class="seg-btn" data-val="editorial" aria-checked="false">Editorial</button>
+                  </div>
+                </fieldset>
+
+                <fieldset class="space-y-1 border-0 p-0 m-0">
+                  <legend class="text-xs font-medium mb-1">Formality</legend>
+                  <div id="dim-formality" class="seg-group" role="radiogroup" aria-label="Formality">
+                    <button type="button" role="radio" class="seg-btn" data-val="casual" aria-checked="false">Casual</button>
+                    <button type="button" role="radio" class="seg-btn" data-val="pro" aria-checked="true">Clear Pro</button>
+                    <button type="button" role="radio" class="seg-btn" data-val="formal" aria-checked="false">Formal</button>
+                  </div>
+                </fieldset>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center pt-0.5">
+                <fieldset class="space-y-1 border-0 p-0 m-0">
+                  <legend class="text-xs font-medium mb-1">Perspective</legend>
+                  <div id="dim-perspective" class="seg-group" role="radiogroup" aria-label="Perspective">
+                    <button type="button" role="radio" class="seg-btn" data-val="first" aria-checked="true">We / You</button>
+                    <button type="button" role="radio" class="seg-btn" data-val="third" aria-checked="false">Third-Person</button>
+                  </div>
+                </fieldset>
+
+                <div class="flex items-center justify-between rounded-md border px-2.5 py-1.5 bg-muted/20">
+                  <div>
+                    <div id="contractions-label" class="text-xs font-medium">Contractions</div>
+                    <div id="contractions-hint" class="text-[11px] text-muted-foreground">Natural (we're, don't)</div>
+                  </div>
+                  <button id="dim-contractions" type="button" role="switch" aria-checked="true"
+                    aria-labelledby="contractions-label" class="voice-switch">
+                    <span class="voice-switch-thumb" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Clickable Off-Limits Word Chips -->
+            <div class="rounded-lg border p-3 bg-card space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="add-banned-input" class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Off-Limits Words &amp; Clichés (<span id="banned-count">5</span> blocked)
+                </label>
+                <span class="text-[11px] text-muted-foreground">Click to toggle</span>
+              </div>
+              <div id="banned-chips-wrap" class="flex flex-wrap gap-1.5" role="group" aria-label="Off-limits words"></div>
+              <div class="flex items-center gap-1.5 pt-0.5">
+                <input id="add-banned-input" type="text" class="input flex-1 h-8 text-xs"
+                  placeholder="Add custom off-limits word (e.g. cutting-edge, disrupt)…"
+                  aria-describedby="banned-input-error" />
+                <button id="add-banned-btn" type="button" class="btn-aa h-8 text-xs shrink-0">+ Block</button>
+              </div>
+              <p id="banned-input-error" role="alert" class="hidden text-[11px] text-destructive"></p>
+            </div>
           </div>
-          <div class="space-y-1.5">
-            <label for="banned-words" class="label text-xs">Off-Limits Words (one per line)</label>
-            <textarea id="banned-words" class="textarea h-48 text-sm" placeholder="game-changer&#10;revolutionize&#10;synergy"></textarea>
+
+          <!-- RIGHT COLUMN (5 cols): Live Before / After Sample Card -->
+          <div class="md:col-span-5 space-y-2.5">
+            <div class="rounded-lg border bg-card overflow-hidden">
+              <div class="px-3 py-2 border-b bg-muted/30 flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Live Voice Preview</span>
+                <div class="flex items-center gap-1.5">
+                  <button id="toggle-cliche-demo-btn" type="button" class="btn-aa py-0.5 px-2 text-[10px]" aria-pressed="false">Inject Cliché</button>
+                  <button id="cycle-sample-btn" type="button" class="btn-aa py-0.5 px-2 text-[10px]">↻ Next Sample</button>
+                </div>
+              </div>
+
+              <div class="p-3 space-y-2.5">
+                <div class="space-y-1">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Before · Site Copy</div>
+                  <p id="voice-before-text" class="text-xs leading-relaxed text-muted-foreground bg-muted/20 rounded-md p-2.5 border"></p>
+                </div>
+
+                <div class="space-y-1">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-foreground">After · With Your Rules</div>
+                  <div id="voice-after-box" class="rounded-md p-2.5 border border-foreground/20 bg-background" aria-live="polite">
+                    <p id="voice-after-text" class="text-xs leading-relaxed font-medium text-foreground"></p>
+                  </div>
+                </div>
+
+                <div id="voice-diff-badges" class="flex flex-wrap gap-1 pt-0.5"></div>
+              </div>
+            </div>
+
+            <p class="text-[11px] text-muted-foreground px-1">
+              Saved to <code>playbooks/voice.md</code> and <code>rules/banned.json</code>. Writer agents follow these rules on every variant.
+            </p>
           </div>
         </div>
+
+        <!-- 3. Collapsible Power-User Raw Playbook Drawer -->
+        <details id="raw-playbook-details" class="rounded-lg border bg-card">
+          <summary class="cursor-pointer px-3 py-2 flex items-center justify-between text-xs font-medium list-none">
+            <span>▸ View / Edit Raw Voice Playbook (<code>playbooks/voice.md</code>)</span>
+            <div class="flex items-center gap-2">
+              <span id="playbook-sync-badge" class="badge-secondary text-[10px]">Auto-synced</span>
+              <button id="playbook-resync-btn" type="button" class="hidden btn-aa py-0 px-2 text-[10px]">Re-sync</button>
+            </div>
+          </summary>
+          <div class="px-3 pb-3 pt-1 border-t space-y-1.5">
+            <label for="voice-md" class="sr-only">Raw Brand Voice Playbook Markdown</label>
+            <textarea id="voice-md" class="textarea h-36 text-xs font-mono"></textarea>
+          </div>
+        </details>
+
         <div class="flex items-center justify-between pt-2 border-t">
           <button type="button" class="btn-aa" data-nav="3">← Back</button>
-          <button type="button" class="btn" data-nav="5">Next: Audience &amp; Positioning →</button>
+          <button type="button" class="btn" data-nav="5">Next: Audience &amp; Proof →</button>
         </div>
       </section>
     </section>
 
-    <!-- STEP 5: Positioning, Editable CTAs/Offerings & Min 6 Inferred ICP Pills -->
+    <!-- STEP 5: Audience, Positioning & Proof (Positioning, CTAs, Offerings, ICPs, Testimonials) -->
     <section id="step-5" class="hidden card">
       <header>
-        <h2>5. Audience, Positioning &amp; Offerings</h2>
-        <p>Edit your positioning, CTAs, offerings, and select your target ICPs (at least 6 inferred candidates pre-loaded).</p>
+        <h2>5. Audience, Positioning &amp; Proof</h2>
+        <p>Confirm your value proposition, CTAs, offerings, target ICPs, and verified client testimonials.</p>
       </header>
-      <section class="space-y-4">
-        <div class="space-y-1.5">
+      <section class="space-y-3">
+        <div class="space-y-1">
           <label for="company-oneliner" class="label text-xs">Company Positioning / Value Proposition</label>
-          <textarea id="company-oneliner" rows="3" class="textarea text-sm" placeholder="e.g. 160+ lab tests and clinician-reviewed Medical Intelligence for proactive health."></textarea>
+          <textarea id="company-oneliner" rows="2" class="textarea text-sm" placeholder="e.g. 160+ lab tests and clinician-reviewed Medical Intelligence for proactive health."></textarea>
         </div>
 
         <!-- Editable CTAs & Offerings -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div class="space-y-1.5">
-            <label class="label text-xs">Detected CTAs (click × to remove or add new)</label>
+            <label for="add-cta-input" class="label text-xs">Detected CTAs (click × to remove or add new)</label>
             <div id="ctas-chips-wrap" class="flex flex-wrap gap-1.5"></div>
             <div class="flex gap-1.5">
               <input id="add-cta-input" type="text" class="input flex-1 text-xs h-8" placeholder="Add CTA (e.g. Start testing)…" />
@@ -365,7 +555,7 @@
             </div>
           </div>
           <div class="space-y-1.5">
-            <label class="label text-xs">Core Offerings (click × to remove or add new)</label>
+            <label for="add-offering-input" class="label text-xs">Core Offerings (click × to remove or add new)</label>
             <div id="offerings-chips-wrap" class="flex flex-wrap gap-1.5"></div>
             <div class="flex gap-1.5">
               <input id="add-offering-input" type="text" class="input flex-1 text-xs h-8" placeholder="Add offering (e.g. 160+ lab tests)…" />
@@ -375,12 +565,26 @@
         </div>
 
         <!-- Min 6 Multi-Select ICP Pills -->
+        <div class="space-y-1.5 pt-2 border-t">
+          <label for="custom-icp-input" class="label text-xs">Target Audiences / ICPs (click people &amp; roles to select)</label>
+          <div id="icp-pills-wrap" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex items-center gap-2 max-w-md pt-0.5">
+            <input id="custom-icp-input" type="text" class="input flex-1 text-xs h-8" placeholder="Add custom ICP role…" />
+            <button id="add-icp-btn" type="button" class="btn-aa h-8 text-xs">+ Add ICP</button>
+          </div>
+        </div>
+
+        <!-- Client Testimonials & Proof -->
         <div class="space-y-2 pt-2 border-t">
-          <label class="label text-xs">Target Audiences / ICPs (click people &amp; roles to select)</label>
-          <div id="icp-pills-wrap" class="flex flex-wrap gap-2"></div>
-          <div class="flex items-center gap-2 max-w-md pt-1">
-            <input id="custom-icp-input" type="text" class="input flex-1 text-xs" placeholder="Add custom ICP role…" />
-            <button id="add-icp-btn" type="button" class="btn-aa text-xs">+ Add ICP</button>
+          <div class="flex items-center justify-between gap-2">
+            <label for="new-testimonial-quote" class="label text-xs">Client Testimonials &amp; Proof</label>
+            <span id="testimonials-count-badge" class="badge-secondary text-[10px]">0 quotes</span>
+          </div>
+          <div id="testimonials-list" class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-32 overflow-y-auto pr-1"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center">
+            <input id="new-testimonial-quote" type="text" class="input sm:col-span-7 h-8 text-xs" placeholder="Verified customer quote…" />
+            <input id="new-testimonial-author" type="text" class="input sm:col-span-3 h-8 text-xs" placeholder="Author, Role (optional)" />
+            <button id="add-testimonial-btn" type="button" class="btn-aa sm:col-span-2 h-8 text-xs">+ Add Testimonial</button>
           </div>
         </div>
 
@@ -391,34 +595,34 @@
       </section>
     </section>
 
-    <!-- STEP 6: Dedicated Uploads & Extras (Brand Files, Agency Templates, Voice Examples, Testimonials) -->
+    <!-- STEP 6: Uploads & Extras (Brand Files, Templates, Existing Assets, Voice Examples) -->
     <section id="step-6" class="hidden card">
       <header>
-        <h2>6. Uploads &amp; Optional Extras</h2>
-        <p>Upload brand files or agency templates (classified immediately and saved to your kit), paste winning posts, or review client testimonials.</p>
+        <h2>6. Uploads &amp; Extras</h2>
+        <p>Upload brand files, templates, or existing collateral, or add extra gold-standard voice examples by text or URL.</p>
       </header>
       <section class="space-y-3.5">
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-2" role="tablist" aria-label="Uploads and extras">
-          <button type="button" role="tab" class="extra-tab" data-tab="assets" aria-selected="true">
+        <div id="extras-tablist" class="grid grid-cols-2 md:grid-cols-4 gap-2" role="tablist" aria-label="Uploads and extras">
+          <button id="tab-assets" type="button" role="tab" class="extra-tab" data-tab="assets" aria-selected="true" aria-controls="panel-assets">
             <div class="text-xs font-semibold">Brand Files</div>
             <div id="assets-tab-sub" class="text-[11px] text-muted-foreground">Fonts, logos, photos</div>
           </button>
-          <button type="button" role="tab" class="extra-tab" data-tab="templates" aria-selected="false">
-            <div class="text-xs font-semibold">Agency Templates</div>
+          <button id="tab-templates" type="button" role="tab" class="extra-tab" data-tab="templates" aria-selected="false" aria-controls="panel-templates">
+            <div class="text-xs font-semibold">Templates</div>
             <div id="templates-tab-sub" class="text-[11px] text-muted-foreground">PNG/PDF/SVG/HTML/FIG</div>
           </button>
-          <button type="button" role="tab" class="extra-tab" data-tab="samples" aria-selected="false">
-            <div class="text-xs font-semibold">Voice Examples</div>
-            <div class="text-[11px] text-muted-foreground">Gold-standard posts</div>
+          <button id="tab-existing" type="button" role="tab" class="extra-tab" data-tab="existing" aria-selected="false" aria-controls="panel-existing">
+            <div class="text-xs font-semibold">Existing Assets</div>
+            <div id="existing-tab-sub" class="text-[11px] text-muted-foreground">Decks, PDFs, collateral</div>
           </button>
-          <button type="button" role="tab" class="extra-tab" data-tab="testimonials" aria-selected="false">
-            <div class="text-xs font-semibold">Client Testimonials</div>
-            <div id="testimonials-tab-sub" class="text-[11px] text-muted-foreground">Customer quotes</div>
+          <button id="tab-samples" type="button" role="tab" class="extra-tab" data-tab="samples" aria-selected="false" aria-controls="panel-samples">
+            <div class="text-xs font-semibold">Voice Examples</div>
+            <div id="samples-tab-sub" class="text-[11px] text-muted-foreground">Paste text or mine URL</div>
           </button>
         </div>
 
         <!-- Tab 1: Brand Files -->
-        <div id="panel-assets" class="rounded-lg border p-3.5 bg-muted/20 space-y-3">
+        <div id="panel-assets" role="tabpanel" aria-labelledby="tab-assets" class="rounded-lg border p-3.5 bg-muted/20 space-y-3">
           <div id="asset-dropzone" class="dropzone">
             <p class="text-xs font-semibold mb-1.5">Drag &amp; drop fonts (.woff2/.ttf/.otf), logos, icons, or photos — or click to browse</p>
             <input id="asset-files" type="file" multiple accept=".woff2,.woff,.ttf,.otf,.png,.jpg,.jpeg,.webp,.avif,.svg" class="input max-w-md mx-auto text-xs" />
@@ -431,33 +635,48 @@
           </div>
         </div>
 
-        <!-- Tab 2: Agency Templates -->
-        <div id="panel-templates" class="hidden rounded-lg border p-3.5 bg-muted/20 space-y-3">
+        <!-- Tab 2: Templates -->
+        <div id="panel-templates" role="tabpanel" aria-labelledby="tab-templates" class="hidden rounded-lg border p-3.5 bg-muted/20 space-y-3">
           <div id="template-dropzone" class="dropzone">
-            <p class="text-xs font-semibold mb-1.5">Drag &amp; drop exported agency templates (.png, .pdf, .svg, .html, .fig, .pptx, .ai, .webp)</p>
+            <p class="text-xs font-semibold mb-1.5">Drag &amp; drop exported templates (.png, .pdf, .svg, .html, .fig, .pptx, .ai, .webp)</p>
             <p class="text-[11px] text-muted-foreground mb-2">Queued immediately into <code>templates/inbox/</code> for slotted conversion.</p>
             <input id="template-files" type="file" multiple accept=".png,.pdf,.svg,.html,.jpg,.jpeg,.webp,.fig,.pptx,.ai" class="input max-w-md mx-auto text-xs" />
           </div>
-          <div id="template-list" class="space-y-1.5"></div>
+          <div id="template-list" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
         </div>
 
-        <!-- Tab 3: Voice Examples -->
-        <div id="panel-samples" class="hidden rounded-lg border p-3.5 bg-muted/20 space-y-2">
-          <div id="samples-list" class="space-y-2">
-            <textarea class="textarea sample-item min-h-16 text-sm" placeholder="Example 1: Paste a favorite LinkedIn post or email…"></textarea>
+        <!-- Tab 3: Existing Assets (Collateral, Decks, PDFs, Images) -->
+        <div id="panel-existing" role="tabpanel" aria-labelledby="tab-existing" class="hidden rounded-lg border p-3.5 bg-muted/20 space-y-3">
+          <div id="existing-dropzone" class="dropzone">
+            <p class="text-xs font-semibold mb-1.5">Drag &amp; drop existing marketing collateral, pitch decks, one-pagers, PDFs, or images</p>
+            <p class="text-[11px] text-muted-foreground mb-2">Saved to your brand kit as reference assets for campaigns and refreshes.</p>
+            <input id="existing-files" type="file" multiple accept=".pdf,.pptx,.key,.png,.jpg,.jpeg,.webp,.avif,.svg,.md,.txt,.docx" class="input max-w-md mx-auto text-xs" />
           </div>
-          <div class="flex items-center gap-2">
-            <button id="add-sample-btn" type="button" class="btn-aa">+ Add Example</button>
-            <button id="redraft-voice-btn" type="button" class="btn-aa">Re-Draft Voice</button>
-          </div>
+          <div id="existing-list" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
         </div>
 
-        <!-- Tab 4: Client Testimonials -->
-        <div id="panel-testimonials" class="hidden rounded-lg border p-3.5 bg-muted/20 space-y-2">
-          <div id="testimonials-list" class="space-y-2 max-h-44 overflow-y-auto"></div>
-          <div class="flex items-center gap-2">
-            <input id="new-testimonial-input" type="text" class="input flex-1 text-xs" placeholder="Add a verified customer quote + attribution…" />
-            <button id="add-testimonial-btn" type="button" class="btn-aa">+ Add Testimonial</button>
+        <!-- Tab 4: Voice Examples (Pasted Text OR Voice Example URL) -->
+        <div id="panel-samples" role="tabpanel" aria-labelledby="tab-samples" class="hidden rounded-lg border p-3.5 bg-muted/20 space-y-3">
+          <div class="rounded-md border bg-card p-2.5 space-y-1.5">
+            <label for="sample-voice-url" class="label text-xs">Mine from a Voice Example URL</label>
+            <div class="flex items-center gap-1.5">
+              <input id="sample-voice-url" type="url" class="input flex-1 h-8 text-xs"
+                placeholder="https://yourbrand.com/blog/best-post"
+                aria-describedby="sample-url-error sample-url-status" />
+              <button id="mine-sample-url-btn" type="button" class="btn-aa h-8 text-xs shrink-0" disabled>Mine URL</button>
+            </div>
+            <p id="sample-url-error" role="alert" class="hidden text-[11px] text-destructive"></p>
+            <p id="sample-url-status" role="status" aria-live="polite" class="text-[11px] text-muted-foreground">Extract clean sentences from an article, newsletter, or About page.</p>
+          </div>
+
+          <div class="space-y-2">
+            <div id="samples-list" class="space-y-2 max-h-36 overflow-y-auto pr-1">
+              <textarea class="textarea sample-item min-h-14 text-xs" placeholder="Example 1: Paste a favorite LinkedIn post, email, or founder note…"></textarea>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="add-sample-btn" type="button" class="btn-aa text-xs">+ Add Text Example</button>
+              <button id="redraft-voice-btn" type="button" class="btn-aa text-xs">Re-Draft Voice</button>
+            </div>
           </div>
         </div>
 
@@ -549,6 +768,8 @@
     let selectedIcps = new Set();
     let triagedFiles = [];
     let templateInboxFiles = [];
+    let existingAssetFiles = [];
+    let minedVoiceUrlCount = 0;
 
     const DEFAULT_FALLBACK_ICPS = [
       'Executive Decision Makers',
@@ -646,21 +867,90 @@
       validateIdentity();
     }
 
+    // --- Step 2: Duplicate-Color Guard Helpers ---
+    const FALLBACK_DISTINCT_HEXES = ['#b05a36', '#ffe148', '#79bd8b', '#4fb3ee', '#ffffff', '#18181b', '#f4f4f5', '#2a2b2f', '#3b82f6', '#ec4899'];
+    function normalizeHex(hex) {
+      return String(hex || '').trim().toLowerCase();
+    }
+    function showTokenDupNote(msg) {
+      const note = $('token-dup-note');
+      if (!msg) {
+        note.textContent = '';
+        note.classList.add('hidden');
+        return;
+      }
+      note.textContent = msg;
+      note.classList.remove('hidden');
+    }
+    function assignSemanticToken(role, rawHex) {
+      const targetHex = normalizeHex(rawHex);
+      if (!targetHex) return;
+      const prevHex = tokenState[role];
+      if (normalizeHex(prevHex) === targetHex) {
+        showTokenDupNote('');
+        return;
+      }
+      const conflict = SEMANTIC_ROLES.find((r) => r.key !== role && normalizeHex(tokenState[r.key]) === targetHex);
+      if (conflict) {
+        tokenState[conflict.key] = prevHex;
+        tokenState[role] = rawHex;
+        const roleMeta = SEMANTIC_ROLES.find((r) => r.key === role);
+        showTokenDupNote(`Swapped ${roleMeta?.label || role} and ${conflict.label} so each semantic token stays unique (${rawHex} ↔ ${prevHex}).`);
+      } else {
+        tokenState[role] = rawHex;
+        showTokenDupNote('');
+      }
+    }
+    function dedupeTokenState(palette = []) {
+      const pool = [...palette, ...FALLBACK_DISTINCT_HEXES].filter((h) => /^#[0-9a-f]{6}$/i.test(String(h || '').trim()));
+      const used = new Set();
+      let adjusted = false;
+      for (const role of SEMANTIC_ROLES) {
+        const cur = tokenState[role.key];
+        const norm = normalizeHex(cur);
+        if (norm && !used.has(norm)) {
+          used.add(norm);
+          continue;
+        }
+        const preferred = role.key === 'background'
+          ? [...pool.filter((h) => hexLum(h) > 0.7), ...pool]
+          : role.key === 'darkBackground'
+            ? [...pool.filter((h) => hexLum(h) < 0.25), ...pool]
+            : pool;
+        const replacement = preferred.find((h) => !used.has(normalizeHex(h)));
+        if (replacement) {
+          tokenState[role.key] = replacement;
+          used.add(normalizeHex(replacement));
+          adjusted = true;
+        }
+      }
+      if (adjusted) {
+        showTokenDupNote('Adjusted duplicate semantic tokens so all 5 roles use distinct colors.');
+      } else {
+        showTokenDupNote('');
+      }
+    }
+
     function renderTokenEditor() {
       if (!editingTokenRole) { $('token-editor-bar').classList.add('hidden'); return; }
       const meta = SEMANTIC_ROLES.find((r) => r.key === editingTokenRole);
       $('token-editor-bar').classList.remove('hidden');
       $('token-editor-label').textContent = `Replace ${meta?.label || editingTokenRole} (${tokenState[editingTokenRole]}) — click a brand token:`;
       $('token-custom-picker').value = tokenState[editingTokenRole];
-      $('palette-10-strip').innerHTML = capturedPalette.slice(0, 10).map((hex) => `
-        <button type="button" class="space-y-1 text-center cursor-pointer bg-transparent border-0 p-0 swatch-pick" data-hex="${esc(hex)}" title="Use ${esc(hex)}">
-          <div class="h-8 rounded border ${hex.toLowerCase() === tokenState[editingTokenRole].toLowerCase() ? 'ring-2 ring-foreground' : ''}" style="background:${esc(hex)}"></div>
+      $('palette-10-strip').innerHTML = capturedPalette.slice(0, 10).map((hex) => {
+        const usedBy = SEMANTIC_ROLES.find((r) => r.key !== editingTokenRole && normalizeHex(tokenState[r.key]) === normalizeHex(hex));
+        const tip = usedBy ? `Use ${hex} (currently ${usedBy.label} — will swap)` : `Use ${hex}`;
+        return `
+        <button type="button" class="space-y-1 text-center cursor-pointer bg-transparent border-0 p-0 swatch-pick" data-hex="${esc(hex)}" title="${esc(tip)}">
+          <div class="h-8 rounded border relative ${normalizeHex(hex) === normalizeHex(tokenState[editingTokenRole]) ? 'ring-2 ring-foreground' : ''}" style="background:${esc(hex)}"></div>
           <div class="text-[10px] font-mono text-muted-foreground">${esc(hex)}</div>
+          ${usedBy ? `<div class="text-[9px] text-muted-foreground truncate">↔ ${esc(usedBy.label)}</div>` : ''}
         </button>
-      `).join('');
+      `;
+      }).join('');
       $('palette-10-strip').querySelectorAll('.swatch-pick').forEach((btn) => {
         btn.addEventListener('click', () => {
-          tokenState[editingTokenRole] = btn.dataset.hex;
+          assignSemanticToken(editingTokenRole, btn.dataset.hex);
           renderSemanticTokens();
           renderTokenEditor();
         });
@@ -669,8 +959,9 @@
 
     $('token-custom-picker').addEventListener('input', (e) => {
       if (!editingTokenRole) return;
-      tokenState[editingTokenRole] = e.target.value;
+      assignSemanticToken(editingTokenRole, e.target.value);
       renderSemanticTokens();
+      renderTokenEditor();
     });
     $('token-editor-close').addEventListener('click', () => { editingTokenRole = null; renderSemanticTokens(); renderTokenEditor(); });
 
@@ -715,10 +1006,11 @@
     }
 
     $('auto-fix-contrast-btn').addEventListener('click', () => {
-      const bestAccent = [...capturedPalette, '#ffe148', '#ffffff'].find((c) => c !== tokenState.primary && wcagRatio(c, tokenState.primary) >= 4.5);
-      if (bestAccent) tokenState.accent = bestAccent;
+      const bestAccent = [...capturedPalette, '#ffe148', '#ffffff'].find((c) => normalizeHex(c) !== normalizeHex(tokenState.primary) && wcagRatio(c, tokenState.primary) >= 4.5);
+      if (bestAccent) assignSemanticToken('accent', bestAccent);
       const bestPrimary = [...capturedPalette, '#111827'].find((c) => wcagRatio(c, tokenState.background) >= 4.5);
-      if (bestPrimary) tokenState.primary = bestPrimary;
+      if (bestPrimary) assignSemanticToken('primary', bestPrimary);
+      dedupeTokenState(capturedPalette);
       renderSemanticTokens();
       renderTokenEditor();
     });
@@ -839,7 +1131,476 @@
     $('add-icp-btn').addEventListener('click', () => { addCustomIcp($('custom-icp-input').value); $('custom-icp-input').value = ''; });
     $('custom-icp-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('add-icp-btn').click(); } });
 
-    // --- Step 4: Voice Doc Upload ---
+    // --- Step 4: Voice Studio State, Controls, Live Preview & Dual-Mode Import ---
+    const URL_RE = /^https?:\/\/[^.\s]+\.[^.\s]+/i;
+    const voiceState = {
+      cadence: 'direct',       // 'punchy' | 'direct' | 'editorial'
+      formality: 'pro',        // 'casual' | 'pro' | 'formal'
+      perspective: 'first',    // 'first' | 'third'
+      contractions: true,      // boolean
+      baseline: null,          // snapshot from last mine (powers "Reset to mined")
+      rawPlaybookDirty: false, // true if user manually edits #voice-md
+      guideNotesSection: '',   // preserved ## Brand Guide Notes block
+      sampleIdx: 0,
+      injectClicheDemo: false,
+      bannedWords: [
+        { label: 'game-changer', active: true, builtin: true },
+        { label: 'revolutionize', active: true, builtin: true },
+        { label: 'synergy', active: true, builtin: true },
+        { label: 'delve', active: true, builtin: true },
+        { label: 'seamless', active: true, builtin: true },
+        { label: 'unlock', active: false, builtin: true },
+        { label: 'streamline', active: false, builtin: true },
+        { label: 'best-in-class', active: false, builtin: true },
+        { label: 'robust', active: false, builtin: true },
+        { label: 'leverage', active: false, builtin: true },
+        { label: "in today's fast-paced world", active: false, builtin: true },
+      ],
+    };
+
+    const CLICHE_SUBSTITUTES = {
+      'game-changer': 'clear step forward',
+      revolutionize: 'improve',
+      synergy: 'alignment',
+      delve: 'look',
+      seamless: 'smooth',
+      unlock: 'open',
+      streamline: 'simplify',
+      'best-in-class': 'proven',
+      robust: 'reliable',
+      leverage: 'use',
+      "in today's fast-paced world": 'today',
+    };
+
+    const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    function updatePlaybookSyncUI() {
+      const badge = $('playbook-sync-badge');
+      const btn = $('playbook-resync-btn');
+      if (voiceState.rawPlaybookDirty) {
+        badge.textContent = 'Custom edited';
+        badge.className = 'badge-outline text-[10px]';
+        btn.classList.remove('hidden');
+      } else {
+        badge.textContent = 'Auto-synced';
+        badge.className = 'badge-secondary text-[10px]';
+        btn.classList.add('hidden');
+      }
+    }
+
+    function compileVoiceMarkdown(force = false) {
+      if (voiceState.rawPlaybookDirty && !force) {
+        updatePlaybookSyncUI();
+        return;
+      }
+      const brand = $('brand-name').value.trim() || 'Brand';
+      const cadenceRule =
+        voiceState.cadence === 'punchy'
+          ? 'Short, punchy sentences (under 12 words on average).'
+          : voiceState.cadence === 'editorial'
+            ? 'Measured, editorial sentences (18+ words on average).'
+            : 'Clear, direct sentences (12–18 words on average).';
+      const formalityRule =
+        voiceState.formality === 'casual'
+          ? 'Register: Conversational, warm, and human.'
+          : voiceState.formality === 'formal'
+            ? 'Register: Formal, measured, and executive.'
+            : 'Register: Professional, plainspoken, and direct.';
+      const perspectiveRule =
+        voiceState.perspective === 'third'
+          ? 'Perspective: Keep perspective objective and third-person.'
+          : 'Perspective: Speak directly in first-person plural ("we", "our") to the reader ("you").';
+      const contractionRule = voiceState.contractions
+        ? "Contractions: Use natural contractions (we're, don't, it's)."
+        : 'Contractions: Prefer full forms over contractions (we are, do not, it is).';
+
+      const lines = [
+        `# ${brand} Voice Playbook`,
+        '',
+        '## Tone & Cadence',
+        `- ${cadenceRule}`,
+        `- ${formalityRule}`,
+        `- ${perspectiveRule}`,
+        `- ${contractionRule}`,
+        '',
+        '## Guardrails',
+        '- Lead with concrete customer outcomes from the source material—never generic hype.',
+        '- Never invent numbers, quotes, or certifications not present in the source.',
+        '- Keep one core message consistent across linked variants in a set.',
+      ];
+      if (voiceState.guideNotesSection.trim()) {
+        lines.push('', voiceState.guideNotesSection.trim());
+      }
+      $('voice-md').value = lines.join('\n') + '\n';
+      if (force) voiceState.rawPlaybookDirty = false;
+      updatePlaybookSyncUI();
+    }
+
+    function syncVoiceControlsUI() {
+      const bindGroup = (id, current) => {
+        $(id).querySelectorAll('.seg-btn').forEach((btn) => {
+          btn.setAttribute('aria-checked', btn.dataset.val === current ? 'true' : 'false');
+        });
+      };
+      bindGroup('dim-cadence', voiceState.cadence);
+      bindGroup('dim-formality', voiceState.formality);
+      bindGroup('dim-perspective', voiceState.perspective);
+      $('dim-contractions').setAttribute('aria-checked', voiceState.contractions ? 'true' : 'false');
+      $('contractions-hint').textContent = voiceState.contractions ? "Natural (we're, don't)" : 'Full forms (we are, do not)';
+
+      const diverged = voiceState.baseline && (
+        voiceState.cadence !== voiceState.baseline.cadence ||
+        voiceState.formality !== voiceState.baseline.formality ||
+        voiceState.perspective !== voiceState.baseline.perspective ||
+        voiceState.contractions !== voiceState.baseline.contractions
+      );
+      $('voice-reset-btn').classList.toggle('hidden', !diverged);
+    }
+
+    function renderBannedChips() {
+      const activeCount = voiceState.bannedWords.filter((w) => w.active).length;
+      $('banned-count').textContent = String(activeCount);
+      $('banned-chips-wrap').innerHTML = voiceState.bannedWords.map((w, idx) => `
+        <button type="button" class="ban-chip" data-idx="${idx}" aria-pressed="${w.active ? 'true' : 'false'}">
+          <span aria-hidden="true">${w.active ? '×' : '+'}</span>
+          <span>${esc(w.label)}</span>
+        </button>
+      `).join('');
+      $('banned-chips-wrap').querySelectorAll('.ban-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.idx);
+          const item = voiceState.bannedWords[idx];
+          if (!item) return;
+          if (!item.builtin && item.active) {
+            voiceState.bannedWords.splice(idx, 1);
+          } else {
+            item.active = !item.active;
+          }
+          renderBannedChips();
+          renderLiveVoicePreview(true);
+        });
+      });
+    }
+
+    function addCustomBannedWord(raw) {
+      const errEl = $('banned-input-error');
+      const parts = String(raw || '').split(',').map((s) => s.trim()).filter(Boolean);
+      if (!parts.length) {
+        errEl.textContent = 'Enter a word or phrase to block.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      let added = 0;
+      let duplicate = null;
+      for (const word of parts) {
+        const existing = voiceState.bannedWords.find((w) => w.label.toLowerCase() === word.toLowerCase());
+        if (existing) {
+          if (!existing.active) { existing.active = true; added++; }
+          else duplicate = word;
+        } else {
+          voiceState.bannedWords.push({ label: word, active: true, builtin: false });
+          added++;
+        }
+      }
+      if (!added && duplicate) {
+        errEl.textContent = `"${duplicate}" is already blocked.`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+      $('add-banned-input').value = '';
+      renderBannedChips();
+      renderLiveVoicePreview(true);
+    }
+
+    function getPreviewCandidates() {
+      const clean = crawledCopySamples
+        .map((s) => String(s || '').replace(/\s+/g, ' ').trim())
+        .filter((s) => s.length >= 35 && s.length <= 220);
+      if (clean.length) return clean;
+      const oneLiner = $('company-oneliner')?.value?.trim();
+      if (oneLiner && oneLiner.length >= 25) return [oneLiner];
+      const brand = $('brand-name').value.trim() || 'Our team';
+      return [
+        `We do not waste your time with complex setups; we help your team ship clear, measurable work every week.`,
+        `${brand} gives your team clarity on what matters, and we are here when you need fast answers.`,
+      ];
+    }
+
+    function renderLiveVoicePreview(flash = true) {
+      const brand = $('brand-name').value.trim() || 'Our company';
+      const candidates = getPreviewCandidates();
+      const idx = ((voiceState.sampleIdx % candidates.length) + candidates.length) % candidates.length;
+      const activeBanned = voiceState.bannedWords.filter((w) => w.active).map((w) => w.label);
+
+      let source = candidates[idx];
+      if (voiceState.injectClicheDemo) {
+        const w1 = activeBanned[0] || 'seamless';
+        const w2 = activeBanned[1] || 'game-changer';
+        source = `We deliver a ${w1}, ${w2} experience that does not slow your team down, and we are built for results.`;
+      }
+
+      // 1. Highlight banned words in Before with <del>, and replace/strip in After
+      let beforeHtml = esc(source);
+      let afterText = source;
+      let strippedCount = 0;
+      for (const term of activeBanned) {
+        const re = new RegExp(`\\b${escapeRegExp(term)}\\b`, 'gi');
+        if (re.test(afterText)) {
+          strippedCount++;
+          beforeHtml = beforeHtml.replace(new RegExp(`\\b${escapeRegExp(esc(term))}\\b`, 'gi'), (m) => `<del>${m}</del>`);
+          const sub = CLICHE_SUBSTITUTES[term.toLowerCase()];
+          afterText = afterText.replace(re, sub ? sub : '');
+        }
+      }
+      afterText = afterText.replace(/\s{2,}/g, ' ').replace(/\s+([,.;!?])/g, '$1').trim();
+
+      // 2. Contractions transform
+      const toContracted = [
+        [/\bdo not\b/gi, "don't"],
+        [/\bdoes not\b/gi, "doesn't"],
+        [/\bwe are\b/gi, "we're"],
+        [/\byou are\b/gi, "you're"],
+        [/\bit is\b/gi, "it's"],
+        [/\bcannot\b/gi, "can't"],
+        [/\bwill not\b/gi, "won't"],
+        [/\bwe have\b/gi, "we've"],
+        [/\bthat is\b/gi, "that's"],
+      ];
+      const toExpanded = [
+        [/\bdon't\b/gi, 'do not'],
+        [/\bdoesn't\b/gi, 'does not'],
+        [/\bwe're\b/gi, 'we are'],
+        [/\byou're\b/gi, 'you are'],
+        [/\bit's\b/gi, 'it is'],
+        [/\bcan't\b/gi, 'cannot'],
+        [/\bwon't\b/gi, 'will not'],
+        [/\bwe've\b/gi, 'we have'],
+        [/\bthat's\b/gi, 'that is'],
+      ];
+      const pairs = voiceState.contractions ? toContracted : toExpanded;
+      for (const [rx, rep] of pairs) {
+        afterText = afterText.replace(rx, (m) => (m[0] === m[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep));
+      }
+
+      // 3. Perspective transform
+      if (voiceState.perspective === 'third') {
+        afterText = afterText
+          .replace(/\bWe're\b/g, `${brand} is`)
+          .replace(/\bwe're\b/g, `${brand} is`)
+          .replace(/\bWe are\b/g, `${brand} is`)
+          .replace(/\bwe are\b/g, `${brand} is`)
+          .replace(/\bWe have\b/g, `${brand} has`)
+          .replace(/\bWe\b/g, brand)
+          .replace(/\bwe\b/g, brand)
+          .replace(/\bOur\b/g, `${brand}'s`)
+          .replace(/\bour\b/g, `${brand}'s`)
+          .replace(/\byour team\b/gi, 'teams')
+          .replace(/\byour\b/gi, 'customer')
+          .replace(/\byou\b/gi, 'teams');
+      }
+
+      // 4. Cadence & Formality transform
+      if (voiceState.cadence === 'punchy') {
+        afterText = afterText
+          .replace(/\b(really|very|actually|simply|just)\s+/gi, '')
+          .replace(/,\s+and\s+/gi, '. ')
+          .replace(/;\s+/g, '. ');
+      } else if (voiceState.cadence === 'editorial') {
+        if (voiceState.formality === 'formal' && !/^(In practice|By design)/i.test(afterText)) {
+          afterText = afterText.replace(/\. ([A-Z])/, '; in practice, $1');
+        }
+      }
+      if (voiceState.formality === 'casual' && !/^(Here's how|Simply put)/i.test(afterText)) {
+        afterText = afterText.replace(/\bdeliver\b/gi, 'bring').replace(/\butilize\b/gi, 'use');
+      } else if (voiceState.formality === 'formal') {
+        afterText = afterText.replace(/\bship\b/gi, 'deliver').replace(/\bbring\b/gi, 'provide');
+      }
+      afterText = afterText.replace(/\s{2,}/g, ' ').replace(/,\s*,/g, ',').trim();
+      if (afterText && !/[.!?]$/.test(afterText)) afterText += '.';
+
+      $('voice-before-text').innerHTML = beforeHtml;
+      $('voice-after-text').textContent = afterText;
+
+      const badges = [
+        strippedCount > 0 ? `${strippedCount} cliché${strippedCount > 1 ? 's' : ''} stripped` : '✓ 0 banned terms',
+        voiceState.cadence === 'punchy' ? 'Punchy' : voiceState.cadence === 'editorial' ? 'Editorial' : 'Direct',
+        voiceState.perspective === 'third' ? 'Third-Person' : 'We / You',
+        voiceState.contractions ? 'Contractions: On' : 'Contractions: Off',
+      ];
+      $('voice-diff-badges').innerHTML = badges
+        .map((b) => `<span class="badge-outline text-[10px]">${esc(b)}</span>`)
+        .join('');
+
+      if (flash) {
+        const box = $('voice-after-box');
+        box.classList.remove('voice-sample-updated');
+        void box.offsetWidth;
+        box.classList.add('voice-sample-updated');
+      }
+    }
+
+    function applyVoiceDraft(voice) {
+      if (!voice) return;
+      const stats = voice.stats || {};
+      const avg = Number(stats.avgWordsPerSentence || 14);
+      const inferredCadence = avg <= 12 ? 'punchy' : avg > 18 ? 'editorial' : 'direct';
+      const inferredContractions = typeof stats.usesContractions === 'boolean' ? stats.usesContractions : true;
+      const inferredPerspective = stats.usesFirstPerson === false ? 'third' : 'first';
+      const inferredFormality = stats.formality === 'casual' || stats.formality === 'formal' ? stats.formality : 'pro';
+
+      voiceState.cadence = inferredCadence;
+      voiceState.formality = inferredFormality;
+      voiceState.perspective = inferredPerspective;
+      voiceState.contractions = inferredContractions;
+      voiceState.baseline = {
+        cadence: inferredCadence,
+        formality: inferredFormality,
+        perspective: inferredPerspective,
+        contractions: inferredContractions,
+      };
+
+      const rawMd = String(voice.voiceMarkdown || '');
+      const notesIdx = rawMd.indexOf('## Brand Guide Notes');
+      voiceState.guideNotesSection = notesIdx >= 0 ? rawMd.slice(notesIdx).trim() : '';
+
+      const incomingPatterns = Array.isArray(voice.bannedRules?.patterns) ? voice.bannedRules.patterns : [];
+      for (const p of incomingPatterns) {
+        const label = (p.label || p.pattern || '').trim();
+        if (!label) continue;
+        const match = voiceState.bannedWords.find((w) => w.label.toLowerCase() === label.toLowerCase());
+        if (match) match.active = true;
+        else voiceState.bannedWords.push({ label, active: true, builtin: false });
+      }
+
+      const sampleCount = Number(stats.sampleCount || crawledCopySamples.length || 0);
+      $('voice-stats-badge').textContent = sampleCount
+        ? `Mined: ${sampleCount} sample${sampleCount === 1 ? '' : 's'} · ~${avg}w/sentence`
+        : 'Mined baseline ready';
+
+      voiceState.rawPlaybookDirty = false;
+      syncVoiceControlsUI();
+      renderBannedChips();
+      compileVoiceMarkdown(true);
+      renderLiveVoicePreview(false);
+    }
+
+    // Bind Step 4 Voice Dimension controls
+    function wireSegGroup(id, key) {
+      $(id).querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          voiceState[key] = btn.dataset.val;
+          syncVoiceControlsUI();
+          compileVoiceMarkdown();
+          renderLiveVoicePreview(true);
+        });
+      });
+    }
+    wireSegGroup('dim-cadence', 'cadence');
+    wireSegGroup('dim-formality', 'formality');
+    wireSegGroup('dim-perspective', 'perspective');
+
+    $('dim-contractions').addEventListener('click', () => {
+      voiceState.contractions = !voiceState.contractions;
+      syncVoiceControlsUI();
+      compileVoiceMarkdown();
+      renderLiveVoicePreview(true);
+    });
+    $('voice-reset-btn').addEventListener('click', () => {
+      if (!voiceState.baseline) return;
+      Object.assign(voiceState, voiceState.baseline);
+      syncVoiceControlsUI();
+      compileVoiceMarkdown();
+      renderLiveVoicePreview(true);
+    });
+
+    $('add-banned-btn').addEventListener('click', () => addCustomBannedWord($('add-banned-input').value));
+    $('add-banned-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); addCustomBannedWord($('add-banned-input').value); }
+    });
+    $('cycle-sample-btn').addEventListener('click', () => {
+      voiceState.injectClicheDemo = false;
+      $('toggle-cliche-demo-btn').setAttribute('aria-pressed', 'false');
+      voiceState.sampleIdx++;
+      renderLiveVoicePreview(true);
+    });
+    $('toggle-cliche-demo-btn').addEventListener('click', () => {
+      voiceState.injectClicheDemo = !voiceState.injectClicheDemo;
+      $('toggle-cliche-demo-btn').setAttribute('aria-pressed', voiceState.injectClicheDemo ? 'true' : 'false');
+      renderLiveVoicePreview(true);
+    });
+    $('voice-md').addEventListener('input', () => {
+      voiceState.rawPlaybookDirty = true;
+      updatePlaybookSyncUI();
+    });
+    $('playbook-resync-btn').addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      compileVoiceMarkdown(true);
+    });
+
+    // Shared Voice Example URL Miner (used by Step 4 Import Bar + Step 6 Voice Examples tab)
+    function validateVoiceUrlInput(inputId, btnId, errorId) {
+      const val = $(inputId).value.trim();
+      const ok = URL_RE.test(val);
+      $(btnId).disabled = !ok;
+      if (val && !ok) {
+        $(inputId).setAttribute('aria-invalid', 'true');
+        $(errorId).textContent = 'Enter a valid http(s):// URL (e.g. https://yourbrand.com/blog/post).';
+        $(errorId).classList.remove('hidden');
+      } else {
+        $(inputId).removeAttribute('aria-invalid');
+        $(errorId).classList.add('hidden');
+      }
+      return ok;
+    }
+
+    async function mineVoiceFromUrl(inputId, btnId, errorId, statusId) {
+      if (!validateVoiceUrlInput(inputId, btnId, errorId)) return;
+      const url = $(inputId).value.trim();
+      const btn = $(btnId);
+      const prevLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Mining…';
+      $(statusId).textContent = `Fetching and mining voice signals from ${url}…`;
+      try {
+        const brandName = $('brand-name').value.trim() || 'Brand';
+        const res = await fetch('/api/onboarding/mine-voice-url', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ url, brandName, existingSamples: crawledCopySamples, guideNotes: guideText }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          $(statusId).textContent = data.error || 'Could not mine voice from that URL.';
+          return;
+        }
+        const extracted = Array.isArray(data.extractedSamples) ? data.extractedSamples.filter(Boolean) : [];
+        if (extracted.length) {
+          crawledCopySamples = [...new Set([...extracted, ...crawledCopySamples])].slice(0, 60);
+          voiceState.sampleIdx = 0;
+        }
+        if (data.voice) applyVoiceDraft(data.voice);
+        else renderLiveVoicePreview(true);
+        minedVoiceUrlCount++;
+        updateSamplesTabSub();
+        $(statusId).textContent = `Mined ${extracted.length || 'fresh'} sentence(s) from ${url} — updated voice baseline.`;
+      } catch (err) {
+        $(statusId).textContent = `URL mining failed: ${err?.message || 'Local server unreachable'}`;
+      } finally {
+        btn.textContent = prevLabel;
+        validateVoiceUrlInput(inputId, btnId, errorId);
+      }
+    }
+
+    $('voice-example-url').addEventListener('input', () => validateVoiceUrlInput('voice-example-url', 'mine-voice-url-btn', 'voice-url-error'));
+    $('voice-example-url').addEventListener('blur', () => validateVoiceUrlInput('voice-example-url', 'mine-voice-url-btn', 'voice-url-error'));
+    $('voice-example-url').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); mineVoiceFromUrl('voice-example-url', 'mine-voice-url-btn', 'voice-url-error', 'voice-upload-status'); }
+    });
+    $('mine-voice-url-btn').addEventListener('click', () => mineVoiceFromUrl('voice-example-url', 'mine-voice-url-btn', 'voice-url-error', 'voice-upload-status'));
+
     async function handleVoiceDocUpload(file) {
       if (!file) return;
       $('voice-upload-status').textContent = `Parsing ${file.name}…`;
@@ -867,16 +1628,49 @@
     vdz.addEventListener('dragleave', () => vdz.classList.remove('dragover'));
     vdz.addEventListener('drop', (e) => { e.preventDefault(); vdz.classList.remove('dragover'); handleVoiceDocUpload(e.dataTransfer.files?.[0]); });
 
-    // --- Step 6: Tabs, Brand Files, Agency Templates, Testimonials ---
+    // --- Step 6: Tabs (Brand Files, Templates, Existing Assets, Voice Examples) ---
+    const STEP6_TABS = ['assets', 'templates', 'existing', 'samples'];
+    function activateExtraTab(target) {
+      document.querySelectorAll('.extra-tab').forEach((t) => {
+        const isSel = t.dataset.tab === target;
+        t.setAttribute('aria-selected', isSel ? 'true' : 'false');
+        t.setAttribute('tabindex', isSel ? '0' : '-1');
+      });
+      STEP6_TABS.forEach((p) => {
+        $(`panel-${p}`).classList.toggle('hidden', p !== target);
+      });
+    }
     document.querySelectorAll('.extra-tab').forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const target = tab.dataset.tab;
-        document.querySelectorAll('.extra-tab').forEach((t) => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
-        ['assets', 'templates', 'samples', 'testimonials'].forEach((p) => {
-          $(`panel-${p}`).classList.toggle('hidden', p !== target);
-        });
+      tab.addEventListener('click', () => activateExtraTab(tab.dataset.tab));
+      tab.addEventListener('keydown', (e) => {
+        const idx = STEP6_TABS.indexOf(tab.dataset.tab);
+        if (idx < 0) return;
+        let next = null;
+        if (e.key === 'ArrowRight') next = (idx + 1) % STEP6_TABS.length;
+        else if (e.key === 'ArrowLeft') next = (idx - 1 + STEP6_TABS.length) % STEP6_TABS.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = STEP6_TABS.length - 1;
+        if (next !== null) {
+          e.preventDefault();
+          const nextTab = $(`tab-${STEP6_TABS[next]}`);
+          activateExtraTab(STEP6_TABS[next]);
+          nextTab?.focus();
+        }
       });
     });
+
+    function updateSamplesTabSub() {
+      const textCount = [...document.querySelectorAll('.sample-item')].map((el) => el.value.trim()).filter(Boolean).length;
+      const total = textCount + minedVoiceUrlCount;
+      $('samples-tab-sub').textContent = total ? `${total} example(s) added` : 'Paste text or mine URL';
+    }
+    $('sample-voice-url').addEventListener('input', () => validateVoiceUrlInput('sample-voice-url', 'mine-sample-url-btn', 'sample-url-error'));
+    $('sample-voice-url').addEventListener('blur', () => validateVoiceUrlInput('sample-voice-url', 'mine-sample-url-btn', 'sample-url-error'));
+    $('sample-voice-url').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); mineVoiceFromUrl('sample-voice-url', 'mine-sample-url-btn', 'sample-url-error', 'sample-url-status'); }
+    });
+    $('mine-sample-url-btn').addEventListener('click', () => mineVoiceFromUrl('sample-voice-url', 'mine-sample-url-btn', 'sample-url-error', 'sample-url-status'));
+    $('samples-list').addEventListener('input', updateSamplesTabSub);
 
     function classifyFile(name) {
       const lower = name.toLowerCase();
@@ -958,29 +1752,64 @@
     tdz.addEventListener('dragleave', () => tdz.classList.remove('dragover'));
     tdz.addEventListener('drop', (e) => { e.preventDefault(); tdz.classList.remove('dragover'); handleTemplateFiles(e.dataTransfer.files || []); });
 
+    // --- Step 6 Tab 3: Existing Assets (Decks, PDFs, Collateral, Images) ---
+    function renderExistingAssets() {
+      $('existing-tab-sub').textContent = existingAssetFiles.length ? `${existingAssetFiles.length} file(s) ready` : 'Decks, PDFs, collateral';
+      $('existing-list').innerHTML = existingAssetFiles.map((f, i) => `
+        <div class="flex items-center justify-between text-xs border rounded px-3 py-1.5 bg-card">
+          <span><strong class="font-mono">${esc(f.name)}</strong> <span class="text-muted-foreground">→ assets/</span></span>
+          <button type="button" class="btn-aa py-0 px-1.5 text-[10px] rm-existing-btn" data-idx="${i}">Remove</button>
+        </div>
+      `).join('');
+      $('existing-list').querySelectorAll('.rm-existing-btn').forEach((btn) => {
+        btn.addEventListener('click', () => { existingAssetFiles.splice(Number(btn.dataset.idx), 1); renderExistingAssets(); });
+      });
+    }
+    async function handleExistingFiles(fileList) {
+      const files = [...fileList];
+      if (!files.length) return;
+      const added = await Promise.all(files.map(async (f) => ({ name: f.name, contentBase64: await readBase64(f) })));
+      existingAssetFiles = [...existingAssetFiles, ...added];
+      renderExistingAssets();
+    }
+    $('existing-files').addEventListener('change', (e) => handleExistingFiles(e.target.files || []));
+    const edz = $('existing-dropzone');
+    edz.addEventListener('dragover', (e) => { e.preventDefault(); edz.classList.add('dragover'); });
+    edz.addEventListener('dragleave', () => edz.classList.remove('dragover'));
+    edz.addEventListener('drop', (e) => { e.preventDefault(); edz.classList.remove('dragover'); handleExistingFiles(e.dataTransfer.files || []); });
+
+    // --- Step 5: Client Testimonials & Proof ---
     function renderTestimonials() {
-      $('testimonials-tab-sub').textContent = testimonials.length ? `${testimonials.length} captured` : 'Customer quotes';
+      $('testimonials-count-badge').textContent = `${testimonials.length} quote${testimonials.length === 1 ? '' : 's'}`;
       if (!testimonials.length) {
-        $('testimonials-list').innerHTML = `<div class="text-xs text-muted-foreground">No testimonials extracted yet. Paste a verified quote below.</div>`;
+        $('testimonials-list').innerHTML = `<div class="md:col-span-2 text-xs text-muted-foreground border rounded p-2.5 bg-muted/20">No testimonials extracted yet. Add a verified customer quote below.</div>`;
         return;
       }
       $('testimonials-list').innerHTML = testimonials.map((t, i) => `
-        <div class="flex items-start justify-between gap-2 text-xs border rounded p-2 bg-card">
-          <span>"${esc(t.quote)}"${t.author ? ` — <strong>${esc(t.author)}</strong>` : ''}</span>
-          <button type="button" class="btn-aa py-0 px-1.5 text-[10px] rm-test-btn" data-idx="${i}">×</button>
+        <div class="flex items-start justify-between gap-2 text-xs border rounded-md p-2.5 bg-card">
+          <div class="space-y-0.5 min-w-0">
+            <p class="leading-snug">"${esc(t.quote)}"</p>
+            ${t.author ? `<div class="text-[11px] font-medium text-muted-foreground">— ${esc(t.author)}</div>` : ''}
+          </div>
+          <button type="button" class="btn-aa py-0 px-1.5 text-[10px] shrink-0 rm-test-btn" data-idx="${i}" aria-label="Remove testimonial">×</button>
         </div>
       `).join('');
       $('testimonials-list').querySelectorAll('.rm-test-btn').forEach((btn) => {
         btn.addEventListener('click', () => { testimonials.splice(Number(btn.dataset.idx), 1); renderTestimonials(); });
       });
     }
-    $('add-testimonial-btn').addEventListener('click', () => {
-      const val = $('new-testimonial-input').value.trim();
-      if (!val) return;
-      testimonials.push({ quote: val });
-      $('new-testimonial-input').value = '';
+    function addTestimonialFromInputs() {
+      const quote = $('new-testimonial-quote').value.trim();
+      const author = $('new-testimonial-author').value.trim();
+      if (!quote) return;
+      testimonials.push(author ? { quote, author } : { quote });
+      $('new-testimonial-quote').value = '';
+      $('new-testimonial-author').value = '';
       renderTestimonials();
-    });
+    }
+    $('add-testimonial-btn').addEventListener('click', addTestimonialFromInputs);
+    $('new-testimonial-quote').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTestimonialFromInputs(); } });
+    $('new-testimonial-author').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTestimonialFromInputs(); } });
 
     $('guide-file').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
@@ -993,11 +1822,6 @@
       guideText = data.text || '';
       $('guide-status').textContent = `Loaded ${file.name}`;
     });
-
-    function applyVoiceDraft(voice) {
-      $('voice-md').value = voice.voiceMarkdown;
-      $('banned-words').value = voice.bannedRules.patterns.map((p) => p.label || p.pattern).join('\n');
-    }
 
     // --- Step 3 Media Library + Basecoat 2-Col Preview Dialog ---
     function mediaSrcFor(img) {
@@ -1113,6 +1937,7 @@
         background: data.tokens.background || '#ffffff',
         darkBackground: data.tokens.darkBackground || '#111827',
       };
+      dedupeTokenState(capturedPalette);
       detectedFonts = Array.isArray(data.tokens.fonts) ? data.tokens.fonts : [];
       fontDetails = Array.isArray(data.tokens.fontDetails) ? data.tokens.fontDetails : [];
       typeScale = Array.isArray(data.tokens.typeScale) ? data.tokens.typeScale : [];
@@ -1123,7 +1948,6 @@
       renderSemanticTokens();
       renderTokenEditor();
       renderGradients();
-      applyVoiceDraft(data.voice);
 
       capturedImages = Array.isArray(data.images) ? data.images.slice(0, 50) : [];
       editingMediaIdx = null;
@@ -1132,11 +1956,13 @@
       renderCapturedMedia();
 
       crawledCopySamples = Array.isArray(data.tokens?.homepageCopy) ? data.tokens.homepageCopy : [];
+      voiceState.sampleIdx = 0;
       const biz = data.business || {};
       testimonials = Array.isArray(biz.testimonials) ? [...biz.testimonials] : [];
       renderTestimonials();
 
       $('company-oneliner').value = data.opengraph?.description || biz.offerings?.[0] || '';
+      applyVoiceDraft(data.voice);
       editableCtas = Array.isArray(biz.ctas) ? [...biz.ctas.slice(0, 6)] : [];
       editableOfferings = Array.isArray(biz.offerings) ? [...biz.offerings.slice(0, 6)] : [];
       renderEditableChips('ctas-chips-wrap', editableCtas);
@@ -1190,21 +2016,27 @@
     $('skip-scan-btn').addEventListener('click', () => {
       icpCandidates = [...DEFAULT_FALLBACK_ICPS];
       selectedIcps = new Set();
+      dedupeTokenState(capturedPalette);
       renderIcpPills('icp-pills-wrap');
       renderFontPalette();
       renderSemanticTokens();
       renderTestimonials();
       renderEditableChips('ctas-chips-wrap', editableCtas);
       renderEditableChips('offerings-chips-wrap', editableOfferings);
+      syncVoiceControlsUI();
+      renderBannedChips();
+      compileVoiceMarkdown(true);
+      renderLiveVoicePreview(false);
       goStep(2);
     });
 
     $('add-sample-btn').addEventListener('click', () => {
       const count = document.querySelectorAll('.sample-item').length + 1;
       const ta = document.createElement('textarea');
-      ta.className = 'textarea sample-item min-h-16 text-sm';
+      ta.className = 'textarea sample-item min-h-14 text-xs';
       ta.placeholder = `Example ${count}: Paste another strong post or email…`;
       $('samples-list').appendChild(ta);
+      updateSamplesTabSub();
     });
     $('redraft-voice-btn').addEventListener('click', async () => {
       const brandName = $('brand-name').value.trim() || 'Brand';
@@ -1277,9 +2109,13 @@
       try {
         const headingFont = $('heading-font').value.trim() || 'Inter';
         const bodyFont = $('body-font').value.trim() || headingFont;
-        const bannedLines = $('banned-words').value.split('\n').map((s) => s.trim()).filter(Boolean);
+        const bannedLines = voiceState.bannedWords.filter((w) => w.active).map((w) => w.label);
         const audiences = [...selectedIcps];
         const pastedSamples = [...document.querySelectorAll('.sample-item')].map((el) => el.value.trim()).filter(Boolean);
+        const combinedTriaged = [
+          ...triagedFiles,
+          ...existingAssetFiles.map((f) => ({ name: f.name, role: 'brand-asset', description: 'existing collateral', contentBase64: f.contentBase64 })),
+        ];
 
         const res = await fetch('/api/onboarding/save-kit', {
           method: 'POST',
@@ -1305,7 +2141,8 @@
             audiences,
             testimonials,
             capturedImages,
-            triagedFiles,
+            triagedFiles: combinedTriaged,
+            existingAssets: existingAssetFiles,
             templateInboxFiles,
           }),
         });
@@ -1412,6 +2249,13 @@
         $('approve-kit-btn').disabled = false;
       }
     });
+
+    // Initial UI boot for Step 4 Voice Studio & Step 5 Testimonials
+    syncVoiceControlsUI();
+    renderBannedChips();
+    compileVoiceMarkdown(true);
+    renderLiveVoicePreview(false);
+    renderTestimonials();
   </script>
 </body>
 </html>
