@@ -1303,8 +1303,9 @@
       setCtaHierarchy(readyAssets.length, approvedCount, assets.length);
 
       if (assets.length > 0) {
-        const parts = [`${approvedCount} of ${assets.length} approved`, `${readyAssets.length} ready`];
-        if (reviewCount > 0) parts.push(`${reviewCount} needs review`);
+        // "ready" includes advisory REVIEW findings, so a flagged asset is a subset, not a sibling count.
+        const readyLabel = reviewCount > 0 ? `${readyAssets.length} ready (${reviewCount} flagged)` : `${readyAssets.length} ready`;
+        const parts = [`${approvedCount} of ${assets.length} approved`, readyLabel];
         if (blockedCount > 0) parts.push(`${blockedCount} needs fix`);
         $('campaign-summary').textContent = parts.join(' · ');
         $('revise-card').classList.remove('hidden');

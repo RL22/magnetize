@@ -2,7 +2,7 @@
 // Run: bun scripts/e2e/matrix.ts [--kits a,b] [--out reports] [--no-api]
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { KITS_DIR, loadKit, sizeFor, type Family, type Kit } from '../../src/kit';
 import { checkKit } from '../../src/kit-tools';
 import { buildMediaManifest } from '../../src/media-manifest';
@@ -74,8 +74,21 @@ function auditKit(slug: string): KitReport {
     ? pass(`${fontFiles.length} font file(s) present`)
     : warn(`${kit.config.fonts.length - fontFiles.length} declared font file(s) missing`);
 
-  const logo = ['logo.svg', 'logo.png'].some((name) => existsSync(join(dir, 'assets', name)));
-  report.audit.logo = logo ? pass('logo asset present') : warn('no assets/logo.svg|png');
+  // A logo that points at an external sprite or path is broken inside the isolated preview iframe.
+  const logoChecks = ['logo.svg', 'logo-on-dark.svg'].flatMap((name) => {
+    const path = join(dir, 'assets', name);
+    if (!existsSync(path)) return [];
+    const svg = readFileSync(path, 'utf8');
+    if (/href="\/|<use\b/i.test(svg)) {
+      return [fail(`${name} references an external sprite/path — renders broken in preview`)];
+    }
+    if (svg.length < 700 && !/<text\b/i.test(svg)) return [warn(`${name} is small and textless (likely an icon)`)];
+    return [pass(`${basename(path)} ${svg.length} B`)];
+  });
+  if (!logoChecks.length) report.audit.logo = warn('no assets/logo.svg|png');
+  else if (logoChecks.some((cell) => cell.status === 'fail')) report.audit.logo = logoChecks.find((cell) => cell.status === 'fail')!;
+  else if (logoChecks.some((cell) => cell.status === 'warn')) report.audit.logo = logoChecks.find((cell) => cell.status === 'warn')!;
+  else report.audit.logo = logoChecks[0]!;
 
   const voicePath = join(dir, 'playbooks', 'voice.md');
   const voiceBytes = existsSync(voicePath) ? statSync(voicePath).size : 0;
