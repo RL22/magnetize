@@ -29,12 +29,38 @@ test('downloadCapturedMedia saves product, lifestyle, decoration (inline SVG), a
     const res = await downloadCapturedMedia(kitDir, images, fetchFn);
     expect(res.saved).toHaveLength(3);
     expect(res.skipped).toBe(1);
-    expect(existsSync(join(kitDir, 'assets/defaults/product-1.png'))).toBe(true);
-    expect(existsSync(join(kitDir, 'assets/defaults/lifestyle-1.jpg'))).toBe(true);
-    expect(existsSync(join(kitDir, 'assets/defaults/graphic-1.svg'))).toBe(true);
+    expect(existsSync(join(kitDir, 'assets/defaults/product-dashboard.png'))).toBe(true);
+    expect(existsSync(join(kitDir, 'assets/defaults/lifestyle-team.jpg'))).toBe(true);
+    expect(existsSync(join(kitDir, 'assets/defaults/graphic-wave.svg'))).toBe(true);
 
     const manifest = JSON.parse(readFileSync(join(kitDir, 'assets/captured-media.json'), 'utf8'));
     expect(manifest.images).toHaveLength(3);
+  } finally {
+    rmSync(kitDir, { recursive: true, force: true });
+  }
+});
+
+test('downloadCapturedMedia strips Webflow hashes, uses alt context, and deduplicates collisions', async () => {
+  const kitDir = mkdtempSync(join(tmpdir(), 'mag-media-ctx-'));
+  try {
+    const fakePng = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const fetchFn: FetchFn = async () =>
+      new Response(fakePng, { status: 200, headers: { 'content-type': 'image/png' } });
+
+    const images: SiteImage[] = [
+      { url: 'https://cdn.example.com/64a1b2c3d4e5f60718293a4b_employer-portal-2x.png', alt: 'Product UI', format: 'png', role: 'product' },
+      { url: 'https://cdn.example.com/logo1.png', alt: 'Charter Communications logo', format: 'png', role: 'client.logo' },
+      { url: 'https://cdn.example.com/logo2.png', alt: 'Charter Communications logo', format: 'png', role: 'client.logo' },
+      { url: 'https://cdn.example.com/89abcdef0123456789.png', alt: 'Image', format: 'png', role: 'decoration' },
+    ];
+
+    const res = await downloadCapturedMedia(kitDir, images, fetchFn);
+    expect(res.saved.map((s) => s.file)).toEqual([
+      'assets/defaults/product-employer-portal.png',
+      'assets/defaults/client-logo-charter-communications.png',
+      'assets/defaults/client-logo-charter-communications-2.png',
+      'assets/defaults/graphic-1.png',
+    ]);
   } finally {
     rmSync(kitDir, { recursive: true, force: true });
   }

@@ -38,6 +38,108 @@ function prefixForRole(role: SiteImageRole): string {
   }
 }
 
+const GENERIC_ALT_PHRASES = new Set([
+  'product', 'product ui', 'product image', 'product screenshot',
+  'lifestyle', 'lifestyle photo', 'photo', 'image', 'img', 'picture',
+  'icon', 'logo', 'company logo', 'brand logo', 'client logo', 'partner logo',
+  'section background', 'background', 'bg', 'decoration', 'graphic', 'vector',
+  'illustration', 'hero', 'hero image', 'banner', 'thumbnail', 'avatar',
+  'default', 'default-image', 'untitled', 'placeholder', 'asset',
+]);
+
+const GENERIC_URL_BASENAMES = new Set([
+  'image', 'img', 'photo', 'pic', 'picture', 'asset', 'file', 'index',
+  'untitled', 'download', 'default', 'original', 'media', 'frame', 'group',
+  'vector', 'layer', 'rectangle', 'ellipse', 'mask', 'shape', 'clip',
+  'logo', 'icon', 'banner', 'hero', 'bg', 'background', 'thumbnail', 'thumb',
+]);
+
+const STOP_TOKENS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'your', 'our', 'of', 'in', 'on', 'at', 'to', 'a', 'an',
+  'image', 'img', 'photo', 'picture', 'png', 'jpg', 'jpeg', 'webp', 'svg', 'avif',
+  '2x', '3x', '1x', 'min', 'compressed', 'optimized', 'final', 'copy', 'v1', 'v2', 'v3',
+]);
+
+function isHashLike(token: string): boolean {
+  if (/^\d+$/.test(token)) return true;
+  if (/^\d+x\d+$/i.test(token)) return true;
+  if (token.length >= 8 && /^[a-f0-9]+$/i.test(token)) return true;
+  if (token.length >= 12 && /^[a-z0-9]+$/i.test(token) && /\d/.test(token) && /[a-z]/i.test(token) && !/[aeiou]{2}/i.test(token)) {
+    const digits = (token.match(/\d/g) || []).length;
+    if (digits >= 4) return true;
+  }
+  return false;
+}
+
+function slugifyTokens(raw: string, prefixTokens: Set<string>): string {
+  const cleaned = raw
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/([a-z])([A-Z])/g, '$1-$2')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+
+  const words = cleaned
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !STOP_TOKENS.has(w) && !isHashLike(w));
+
+  // Strip redundant tokens already in the role prefix (e.g. "client", "logo" for client-logo)
+  const trimmed = words.filter((w) => !prefixTokens.has(w));
+  const chosen = (trimmed.length ? trimmed : words).slice(0, 4);
+  if (!chosen.length) return '';
+
+  let out = '';
+  for (const w of chosen) {
+    const next = out ? `${out}-${w}` : w;
+    if (next.length > 32 && out) break;
+    out = next.slice(0, 32).replace(/-+$/, '');
+  }
+  return out;
+}
+
+function slugFromUrl(url: string, prefixTokens: Set<string>): string {
+  if (!url || url.startsWith('data:')) return '';
+  try {
+    const u = new URL(url);
+    const segments = u.pathname.split('/').filter(Boolean);
+    if (!segments.length) return '';
+    let base = decodeURIComponent(segments[segments.length - 1]);
+    base = base.replace(/\.[a-z0-9]{2,5}$/i, '');
+    // Strip Webflow / CMS hex or UUID prefixes (e.g., 64a1b2c3d4e5f60718293a4b_dashboard)
+    base = base.replace(/^[a-f0-9]{12,}[_-]+/i, '');
+    base = base.replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[_-]*/i, '');
+    // Strip trailing hash suffixes (e.g., dashboard-a1b2c3d4e5)
+    base = base.replace(/[_-]+[a-f0-9]{8,}$/i, '');
+    base = base.replace(/[_-]+\d{3,4}x\d{3,4}$/i, '');
+    const normalized = base.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!normalized || GENERIC_URL_BASENAMES.has(normalized)) return '';
+    return slugifyTokens(base, prefixTokens);
+  } catch {
+    return '';
+  }
+}
+
+export function buildContextualMediaSlug(
+  img: { url: string; alt: string },
+  role: SiteImageRole,
+  fallbackIndex: number,
+): string {
+  const prefix = prefixForRole(role);
+  const prefixTokens = new Set(prefix.split('-'));
+
+  const altNorm = (img.alt || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  let desc = '';
+  if (altNorm && !GENERIC_ALT_PHRASES.has(altNorm)) {
+    desc = slugifyTokens(img.alt, prefixTokens);
+  }
+  if (!desc) {
+    desc = slugFromUrl(img.url, prefixTokens);
+  }
+  return desc ? `${prefix}-${desc}` : `${prefix}-${fallbackIndex}`;
+}
+
 export async function downloadCapturedMedia(
   kitDir: string,
   images: SiteImage[],
@@ -124,6 +226,7 @@ export async function downloadCapturedMedia(
   await Promise.all(workers);
 
   const savedCounts: Record<string, number> = {};
+  const usedNames = new Set<string>();
   const saved: DownloadedMediaResult['saved'] = [];
 
   for (const item of fetched) {
@@ -131,10 +234,20 @@ export async function downloadCapturedMedia(
     const count = (savedCounts[item.role] ?? 0) + 1;
     savedCounts[item.role] = count;
 
-    const relPath =
-      (item.role === 'company.logo' || item.role === 'brand-asset') && count === 1
-        ? `assets/logo.${item.ext}`
-        : `assets/defaults/${prefixForRole(item.role)}-${count}.${item.ext}`;
+    let relPath: string;
+    if ((item.role === 'company.logo' || item.role === 'brand-asset') && count === 1) {
+      relPath = `assets/logo.${item.ext}`;
+    } else {
+      const baseSlug = buildContextualMediaSlug({ url: item.url, alt: item.alt }, item.role, count);
+      let candidate = `${baseSlug}.${item.ext}`;
+      let dup = 2;
+      while (usedNames.has(candidate.toLowerCase())) {
+        candidate = `${baseSlug}-${dup}.${item.ext}`;
+        dup++;
+      }
+      usedNames.add(candidate.toLowerCase());
+      relPath = `assets/defaults/${candidate}`;
+    }
 
     writeFileSync(join(kitDir, relPath), item.bytes);
     saved.push({ role: item.role, file: relPath, url: item.url, alt: item.alt });

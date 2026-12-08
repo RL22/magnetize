@@ -795,11 +795,31 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     const srcPath = join(defaultsDir, rawFile);
     if (!existsSync(srcPath)) throw new HttpError(404, 'media file not found');
     const ext = rawFile.split('.').pop()?.toLowerCase() || 'png';
-    let idx = 1;
-    let nextName = `${prefix}-${idx}.${ext}`;
-    while (existsSync(join(defaultsDir, nextName)) && nextName !== rawFile) {
-      idx++;
+    const rawStem = rawFile.slice(0, -(ext.length + 1));
+    const stripRolePrefix = (s: string): string =>
+      s.replace(/^(?:client-logo|client-avatar|employee-avatar|og-image|product|lifestyle|graphic|decoration|avatar|thumbnail|icon)-/i, '');
+    const customSlug = typeof body.newName === 'string' ? body.newName.trim() : '';
+    const basePart = (customSlug ? stripRolePrefix(customSlug) : stripRolePrefix(rawStem))
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40);
+
+    let nextName: string;
+    if (basePart && !/^\d+$/.test(basePart)) {
+      nextName = `${prefix}-${basePart}.${ext}`;
+      let dup = 2;
+      while (existsSync(join(defaultsDir, nextName)) && nextName !== rawFile) {
+        nextName = `${prefix}-${basePart}-${dup}.${ext}`;
+        dup++;
+      }
+    } else {
+      let idx = 1;
       nextName = `${prefix}-${idx}.${ext}`;
+      while (existsSync(join(defaultsDir, nextName)) && nextName !== rawFile) {
+        idx++;
+        nextName = `${prefix}-${idx}.${ext}`;
+      }
     }
     if (nextName !== rawFile) renameSync(srcPath, join(defaultsDir, nextName));
     const manifest = writeMediaManifest(kitDir);
