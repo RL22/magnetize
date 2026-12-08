@@ -95,6 +95,35 @@ function readStoryBrief(root: string, id: string): { audience?: string; goal?: s
   }
 }
 
+export function storyTitle(root: string, id: string): string {
+  const raw = read(join(storyDir(root, id), 'story.txt'));
+  if (raw) {
+    for (const line of raw.split(/\r?\n/)) {
+      const cleaned = line
+        .trim()
+        .replace(/^#+\s*/, '')
+        .replace(/^\(synthetic[^)]*\)\s*[-:—–]?\s*/i, '')
+        .trim();
+      if (cleaned) {
+        return cleaned.length > 64 ? `${cleaned.slice(0, 61).trimEnd()}...` : cleaned;
+      }
+    }
+  }
+  const brief = readStoryBrief(root, id);
+  const goal = brief?.goal?.trim();
+  if (goal) return goal.length > 64 ? `${goal.slice(0, 61).trimEnd()}...` : goal;
+  return id;
+}
+
+function lastLogLine(logPath: string, maxLen = 180): string | null {
+  const raw = read(logPath);
+  if (!raw) return null;
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const last = lines.at(-1);
+  if (!last) return null;
+  return last.length > maxLen ? `${last.slice(0, maxLen - 3).trimEnd()}...` : last;
+}
+
 function slotOptionsFor(
   def: ReturnType<typeof slotsFor>[number],
   kit: ReturnType<typeof loadKit>,
@@ -150,19 +179,23 @@ function storyView(ctx: Ctx, id: string) {
   const runs = status().filter((r) => r.storyId === id);
   return {
     storyId: id,
+    title: storyTitle(root, id),
     text: readFileSync(join(dir, 'story.txt'), 'utf8'),
     kit: material,
     brandKitSlug: kit.config.name,
     brief,
     confirmed: isConfirmed(root, id) || !strictClaims(),
     agents: AGENTS.map((agent) => {
-      const plan = read(join(agentDir(root, id, agent), 'plan.md'));
+      const dirForAgent = agentDir(root, id, agent);
+      const plan = read(join(dirForAgent, 'plan.md'));
       const mine = runs.filter((r) => r.agent === agent);
+      const lastRun = mine.at(-1) ?? null;
       return {
         agent,
         plan: plan === null ? null : { hash: textHash(plan), ...parsePlan(plan, id, agent, kit) },
         accepted: !!acceptedPlan(root, id, agent),
-        run: mine.at(-1) ?? null,
+        run: lastRun,
+        runError: lastRun?.state === 'failed' ? lastLogLine(join(dirForAgent, 'agent.log')) : null,
         review: ((): ReviewFile | null => { try { return ctx.deps.readReview(root, id, agent); } catch { return null; } })(),
         reviewing: ctx.reviewing.has(`${id}:${agent}`),
       };
@@ -293,7 +326,17 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     if (path === '/api/counter') return counter(root);
     if (path === '/api/stories') return listStoryIds(root).map((id) => {
       const brief = readStoryBrief(root, id);
-      return { storyId: id, confirmed: isConfirmed(root, id) || !strictClaims(), kit: brief?.kit ?? null };
+      const assets = storyAssets(root, id);
+      return {
+        storyId: id,
+        title: storyTitle(root, id),
+        confirmed: isConfirmed(root, id) || !strictClaims(),
+        kit: brief?.kit ?? null,
+        audience: brief?.audience || null,
+        goal: brief?.goal || null,
+        assetCount: assets.length,
+        approvedCount: assets.filter((a) => a.approved).length,
+      };
     });
     if (at(/^\/api\/stories\/([a-z0-9-]+)$/)) return storyView(ctx, m![1]);
     if (path === '/api/reviewer') {

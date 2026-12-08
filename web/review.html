@@ -207,6 +207,7 @@
         </div>
       </div>
 
+      <div id="campaign-context-strip" class="hidden rounded-md border bg-muted/25 px-3 py-2 text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1"></div>
       <div id="campaign-summary" class="text-xs text-muted-foreground"></div>
       <div id="run-progress-banner" role="status" aria-live="polite" class="hidden card bg-muted/30 p-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2 text-sm">
@@ -236,6 +237,8 @@
         </aside>
         <div id="assets-grid" class="lg:col-span-8 space-y-4"></div>
       </div>
+      <!-- Stage 4: Export Summary -->
+      <section id="export-summary-card" class="hidden card space-y-4" aria-labelledby="export-summary-heading"></section>
     </section>
 
     <!-- Ask Agent to Revise (Bridge Round-Trip) -->
@@ -270,6 +273,7 @@
     let creatingNew = params.get('new') === '1';
     let activeStage = creatingNew ? 'brief' : 'review';
     let activeKitSlug = params.get('kit') || '';
+    let activeKitName = '';
     let serverMode = 'serve';
     let currentStoryId = params.get('story') || '';
     let currentView = null;
@@ -278,9 +282,58 @@
     let cachedStories = [];
     let activeRetryFn = null;
     let pollTimer = null;
+    let runTickTimer = null;
     let activeRunId = '';
+    let runStartedAt = 0;
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const FAMILY_LABELS = {
+      'post-card': 'Social Post',
+      'og-card': 'Link Preview',
+      carousel: 'Carousel',
+      banner: 'Banner',
+      text: 'Written Copy',
+    };
+    const CHANNEL_LABELS = {
+      linkedin: 'LinkedIn',
+      web: 'Web',
+      email: 'Email',
+      instagram: 'Instagram',
+      'instagram-story': 'Instagram Story',
+      x: 'X',
+    };
+    function titleCaseWords(raw) {
+      return String(raw || '')
+        .trim()
+        .split(/[-_\s]+/)
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(' ');
+    }
+    function humanFamily(f) {
+      if (!f) return 'Asset';
+      const key = String(f).toLowerCase();
+      return FAMILY_LABELS[key] || titleCaseWords(f);
+    }
+    function humanChannel(c) {
+      if (!c) return '';
+      const key = String(c).toLowerCase();
+      return CHANNEL_LABELS[key] || titleCaseWords(c);
+    }
+    function humanLayout(l) {
+      if (!l || l === 'default') return 'Standard';
+      const key = String(l).toLowerCase();
+      if (key === 'stat') return 'Stat Card';
+      return titleCaseWords(l);
+    }
+    function humanAssetTitle(item) {
+      const ch = humanChannel(item?.channel);
+      const fam = humanFamily(item?.family);
+      const lay = item?.layout ? humanLayout(item.layout) : '';
+      const left = [ch, fam].filter(Boolean).join(' · ');
+      return lay ? `${left} — ${lay}` : left || item?.jobId || 'Asset';
+    }
 
     async function apiFetch(url, opts = {}) {
       let res;
@@ -433,13 +486,16 @@
       const planPanel = $('plan-gate-panel');
       const masterDetail = $('master-detail-wrap');
       const blockedPanel = $('blocked-assets-panel');
+      const exportCard = $('export-summary-card');
       const reviseCard = $('revise-card');
       const hasAssets = Boolean(currentView?.assets?.length);
+      const hasPendingPlan = (currentView?.agents || []).some((ag) => ag.plan && !ag.accepted);
 
       if (activeStage === 'brief') {
         intakeDrawer.classList.remove('hidden');
         intakeDrawer.open = true;
         reviewSection.classList.add('hidden');
+        exportCard.classList.add('hidden');
         reviseCard.classList.add('hidden');
         backBtn.classList.toggle('hidden', cachedStories.length === 0);
       } else {
@@ -449,15 +505,19 @@
         backBtn.classList.add('hidden');
 
         if (activeStage === 'plan') {
-          masterDetail.classList.add('hidden');
+          // Keep masterDetail visible only when there is no plan yet (e.g. failed run alert or waiting box)
+          masterDetail.classList.toggle('hidden', hasPendingPlan || hasAssets);
           blockedPanel.classList.add('hidden');
+          exportCard.classList.add('hidden');
           reviseCard.classList.add('hidden');
         } else if (activeStage === 'review') {
           masterDetail.classList.remove('hidden');
+          exportCard.classList.add('hidden');
           reviseCard.classList.add('hidden');
         } else if (activeStage === 'export') {
           masterDetail.classList.add('hidden');
           blockedPanel.classList.add('hidden');
+          exportCard.classList.remove('hidden');
           reviseCard.classList.toggle('hidden', !hasAssets);
         }
         // Keep planPanel visible on 'plan' stage if it has content
@@ -473,6 +533,10 @@
       if (pollTimer) {
         clearTimeout(pollTimer);
         pollTimer = null;
+      }
+      if (runTickTimer) {
+        clearInterval(runTickTimer);
+        runTickTimer = null;
       }
     }
 
@@ -514,6 +578,7 @@
         const qs = requestedSlug ? `?kit=${encodeURIComponent(requestedSlug)}` : '';
         const kit = await apiFetch(`/api/brand-kit${qs}`);
         activeKitSlug = kit.slug || activeKitSlug;
+        activeKitName = kit.brandName || activeKitSlug;
         serverMode = kit.mode || 'serve';
         $('kit-badge').textContent = kit.brandName + (kit.isSample ? ' (sample)' : '');
 
@@ -555,11 +620,12 @@
         if (strip && kit.unlockedLayouts && typeof kit.unlockedLayouts === 'object') {
           const rows = Object.entries(kit.unlockedLayouts)
             .filter(([, layouts]) => Array.isArray(layouts) && layouts.length)
-            .map(([fam, layouts]) => `<span class="inline-flex items-center gap-1 mr-3"><strong class="text-foreground">${esc(fam)}:</strong> <span class="text-muted-foreground">${esc(layouts.join(', '))}</span></span>`)
+            .map(([fam, layouts]) => `<span class="inline-flex items-center gap-1 mr-3"><strong class="text-foreground">${esc(humanFamily(fam))}:</strong> <span class="text-muted-foreground">${esc(layouts.map(humanLayout).join(', '))}</span></span>`)
             .join('');
           strip.innerHTML = `<div class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Unlocked Layouts for ${esc(kit.brandName)}</div><div class="flex flex-wrap gap-y-1">${rows}</div>`;
           strip.classList.remove('hidden');
         }
+        if (currentView) renderCampaignContextStrip(currentView);
         applyCreateNewLayout();
       } catch (err) {
         $('kit-badge').textContent = 'Brand kit unavailable';
@@ -608,13 +674,19 @@
           select.innerHTML = '<option value="">No campaigns yet</option>';
           $('assets-grid').innerHTML = '<p class="text-sm text-muted-foreground">Create your first campaign brief above to generate on-brand assets.</p>';
           $('campaign-summary').textContent = '';
+          $('campaign-context-strip').classList.add('hidden');
+          $('campaign-context-strip').innerHTML = '';
+          $('export-summary-card').classList.add('hidden');
+          $('export-summary-card').innerHTML = '';
           setCtaHierarchy(0, 0, 0);
           $('revise-card').classList.add('hidden');
           creatingNew = true;
           applyCreateNewLayout();
           return;
         }
-        select.innerHTML = cachedStories.map((s) => `<option value="${esc(s.storyId)}">${esc(s.storyId)}${s.kit ? ` (${esc(s.kit)})` : ''}</option>`).join('');
+        select.innerHTML = cachedStories
+          .map((s) => `<option value="${esc(s.storyId)}">${esc(s.title || s.storyId)}${s.kit ? ` (${esc(s.kit)})` : ''}</option>`)
+          .join('');
         if (!currentStoryId || !cachedStories.some((s) => s.storyId === currentStoryId)) {
           currentStoryId = cachedStories[0].storyId;
         }
@@ -839,6 +911,70 @@
       });
     }
 
+    function renderCampaignContextStrip(view) {
+      const strip = $('campaign-context-strip');
+      if (!strip) return;
+      if (!view) {
+        strip.classList.add('hidden');
+        strip.innerHTML = '';
+        return;
+      }
+      const brandLabel = activeKitName || view.brandKitSlug || activeKitSlug || 'Active Brand';
+      const audience = view.brief?.audience ? String(view.brief.audience).trim() : '';
+      const goal = view.brief?.goal ? String(view.brief.goal).trim() : '';
+      const parts = [`<strong class="text-foreground font-semibold">${esc(brandLabel)}</strong>`];
+      if (audience) parts.push(`<span><strong class="text-foreground font-medium">Audience:</strong> ${esc(audience)}</span>`);
+      if (goal) parts.push(`<span><strong class="text-foreground font-medium">Goal:</strong> ${esc(goal)}</span>`);
+      strip.innerHTML = parts.join('<span aria-hidden="true" class="text-muted-foreground/60">·</span>');
+      strip.classList.remove('hidden');
+    }
+
+    function renderExportSummary(view) {
+      const card = $('export-summary-card');
+      if (!card) return;
+      const assets = view?.assets || [];
+      const approvedAssets = assets.filter((a) => a.approved);
+      const unapprovedCount = assets.length - approvedAssets.length;
+      const approvedListHtml = approvedAssets.length
+        ? `<ul class="divide-y rounded-md border bg-background">${approvedAssets.map((a) => `
+            <li class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-sm font-medium text-foreground truncate">${esc(humanAssetTitle(a))}</div>
+                <div class="text-[11px] text-muted-foreground font-mono">${esc(a.jobId)}${a.family === 'carousel' && a.slides > 1 ? ` · ${a.slides} slides` : ''}</div>
+              </div>
+              <span class="badge bg-emerald-100 text-emerald-900 border-emerald-200 text-[11px] shrink-0">✓ Approved</span>
+            </li>
+          `).join('')}</ul>`
+        : `<p class="text-sm text-muted-foreground rounded-md border bg-muted/30 p-4">No assets are approved yet. Review and approve at least one asset before exporting your bundle.</p>`;
+
+      card.innerHTML = `
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="export-summary-heading" class="font-semibold text-base">Export Approved Bundle</h2>
+            <p class="text-xs text-muted-foreground mt-0.5">${approvedAssets.length > 0 ? 'All approved assets below will be packaged into a ready-to-post bundle.' : 'Approve your favorite assets in Step 3 to unlock export.'}</p>
+          </div>
+          <span class="badge-outline text-xs tabular-nums">${approvedAssets.length} of ${assets.length} approved</span>
+        </div>
+        ${approvedListHtml}
+        ${unapprovedCount > 0 ? `
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900">
+            <span>${unapprovedCount} ${unapprovedCount === 1 ? 'asset is' : 'assets are'} still waiting for review or approval.</span>
+            <button id="jump-to-review-btn" type="button" class="btn-aa text-xs">Back to 3. Review &amp; Edit</button>
+          </div>
+        ` : ''}
+        <div class="flex flex-wrap items-center gap-2.5 pt-1">
+          <button id="export-stage-btn" type="button" class="${approvedAssets.length > 0 ? 'btn btn-sm' : 'btn-aa'}" ${approvedAssets.length === 0 ? 'disabled' : ''}>Export Approved Bundle (${approvedAssets.length}/${assets.length})</button>
+          ${unapprovedCount === 0 && assets.length > 0 ? `<button id="jump-to-review-btn" type="button" class="btn-aa text-xs">Back to 3. Review &amp; Edit</button>` : ''}
+        </div>
+      `;
+
+      $('jump-to-review-btn')?.addEventListener('click', () => {
+        setStage('review');
+        if (currentView) scaleLiveIframes($('assets-grid'));
+      });
+      $('export-stage-btn')?.addEventListener('click', () => runExport($('export-stage-btn')));
+    }
+
     function renderPlanGate(view) {
       const panel = $('plan-gate-panel');
       const pendingPlans = (view.agents || []).filter((ag) => ag.plan && !ag.accepted);
@@ -851,35 +987,30 @@
       panel.innerHTML = pendingPlans.map((ag) => {
         const items = ag.plan.items || [];
         const errors = ag.plan.errors || [];
-        const rows = items.map((it) => `
-          <tr class="border-t">
-            <td class="py-1.5 pr-3 font-mono text-[11px]">${esc(it.jobId)}</td>
-            <td class="py-1.5 pr-3 text-xs">${esc(it.family)}</td>
-            <td class="py-1.5 pr-3 text-xs">${esc(it.channel)}</td>
-            <td class="py-1.5 pr-3 text-xs text-muted-foreground">${esc(it.layout || 'default')}</td>
-            <td class="py-1.5 text-xs">${it.set ? `<span class="badge-secondary text-[10px]">set:${esc(it.set)}</span>` : '—'}</td>
-          </tr>
+        const cardsHtml = items.map((it) => `
+          <div class="rounded-lg border bg-background p-3 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <h4 class="font-semibold text-sm text-foreground">${esc(humanAssetTitle(it))}</h4>
+                ${it.set ? `<span class="badge-secondary text-[10px]" title="Shares headline &amp; CTA across linked variants">Shared copy: ${esc(it.set)}</span>` : ''}
+              </div>
+              <span class="font-mono text-[10px] text-muted-foreground shrink-0">${esc(it.jobId)}</span>
+            </div>
+            ${it.angle ? `<p class="text-xs text-foreground"><strong class="font-semibold">Angle:</strong> ${esc(it.angle)}</p>` : ''}
+            ${it.why ? `<p class="text-xs text-muted-foreground"><strong class="font-medium text-foreground/80">Why:</strong> ${esc(it.why)}</p>` : ''}
+          </div>
         `).join('');
         return `
           <section class="card space-y-3 border-primary/40" aria-label="Proposed campaign plan for ${esc(ag.agent)}">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h3 class="font-semibold text-sm">Proposed Asset Plan · ${esc(ag.agent)} (${items.length} ${items.length === 1 ? 'variant' : 'variants'})</h3>
-                <p class="text-xs text-muted-foreground">Accept this plan to generate copy and render previews, or request changes.</p>
+                <h3 class="font-semibold text-sm">Proposed Campaign Plan (${items.length} ${items.length === 1 ? 'asset' : 'assets'})</h3>
+                <p class="text-xs text-muted-foreground">Review the proposed formats and angles below. Accepting generates copy and live previews for every asset.</p>
               </div>
-              <span class="badge-outline text-[11px]">Plan Gate</span>
+              <span class="badge-outline text-[11px]">${esc(ag.agent)}</span>
             </div>
             ${errors.length ? `<ul class="text-xs text-destructive space-y-1 bg-destructive/5 border border-destructive/30 rounded p-2.5">${errors.map((e) => `<li>✗ Line ${e.line}: ${esc(e.message)}</li>`).join('')}</ul>` : ''}
-            ${items.length ? `
-              <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                  <thead><tr class="text-[11px] uppercase tracking-wide text-muted-foreground">
-                    <th class="pb-1.5 pr-3">Asset ID</th><th class="pb-1.5 pr-3">Family</th><th class="pb-1.5 pr-3">Channel</th><th class="pb-1.5 pr-3">Layout</th><th class="pb-1.5">Linked Set</th>
-                  </tr></thead>
-                  <tbody>${rows}</tbody>
-                </table>
-              </div>
-            ` : '<p class="text-xs text-muted-foreground">No asset lines found in plan.md yet.</p>'}
+            ${items.length ? `<div class="space-y-2">${cardsHtml}</div>` : '<p class="text-xs text-muted-foreground">No asset lines found in plan.md yet.</p>'}
             <div class="flex flex-wrap items-center gap-2.5 pt-1">
               <button type="button" class="btn btn-sm accept-plan-btn" data-agent="${esc(ag.agent)}" data-plan-hash="${esc(ag.plan.hash)}" ${errors.length || !items.length ? 'disabled' : ''}>Accept Plan &amp; Write Copy</button>
               <button type="button" class="btn-aa toggle-plan-revise-btn" data-agent="${esc(ag.agent)}" aria-expanded="false" aria-controls="plan-revise-${esc(ag.agent)}">Request Plan Changes</button>
@@ -979,18 +1110,30 @@
         .filter((r) => r && (r.state === 'running' || r.state === 'queued'));
       if (!activeRuns.length) {
         activeRunId = '';
+        runStartedAt = 0;
         banner.classList.add('hidden');
         stopPolling();
         return;
       }
-      activeRunId = activeRuns[0].id || '';
+      const nextRunId = activeRuns[0].runId || activeRuns[0].id || '';
+      const serverStart = activeRuns[0].startedAt ? Date.parse(activeRuns[0].startedAt) : NaN;
+      if (nextRunId !== activeRunId || !runStartedAt) {
+        runStartedAt = Number.isFinite(serverStart) ? serverStart : Date.now();
+      }
+      activeRunId = nextRunId;
       const agentsLabel = activeRuns.map((r) => r.agent).join(', ');
       const anyAccepted = (view.agents || []).some((ag) => ag.accepted);
-      $('run-progress-text').textContent = anyAccepted
-        ? `Writing copy and rendering previews (${agentsLabel})…`
-        : `Drafting campaign plan (${agentsLabel})…`;
+      const renderProgress = () => {
+        const secs = Math.max(0, Math.floor((Date.now() - runStartedAt) / 1000));
+        const label = anyAccepted
+          ? `Writing copy and rendering previews (${agentsLabel}) · ${secs}s…`
+          : `Drafting campaign plan (${agentsLabel}) · ${secs}s…`;
+        $('run-progress-text').textContent = label;
+      };
+      renderProgress();
       banner.classList.remove('hidden');
       stopPolling();
+      runTickTimer = setInterval(renderProgress, 1000);
       pollTimer = setTimeout(() => loadStoryView(currentStoryId, { silent: true }), 2000);
     }
 
@@ -1055,8 +1198,13 @@
       try {
         currentView = await apiFetch(`/api/stories/${encodeURIComponent(storyId)}`);
       } catch (err) {
+        activeRunId = '';
+        runStartedAt = 0;
+        $('run-progress-banner').classList.add('hidden');
+        stopPolling();
         $('assets-grid').innerHTML = '';
         $('campaign-summary').textContent = '';
+        $('campaign-context-strip').classList.add('hidden');
         setCtaHierarchy(0, 0, 0);
         showReviewError(`Could not load campaign ${storyId}: ${err.message}`, {
           retryLabel: 'Retry Load',
@@ -1075,7 +1223,9 @@
       }
 
       updateRunProgress(currentView);
+      renderCampaignContextStrip(currentView);
       renderPlanGate(currentView);
+      renderExportSummary(currentView);
       refreshSecondOpinionAvailability(currentView);
 
       const assets = currentView.assets || [];
@@ -1106,12 +1256,14 @@
       const railWrap = $('variant-rail-wrap');
       const railEl = $('variant-rail');
       const grid = $('assets-grid');
-      const hasPendingPlan = (currentView.agents || []).some((ag) => ag.plan && !ag.accepted);
+      const agents = currentView.agents || [];
+      const hasPendingPlan = agents.some((ag) => ag.plan && !ag.accepted);
+      const allAgentsFailed = agents.length > 0 && agents.every((ag) => ag.run?.state === 'failed');
 
-      if (hasPendingPlan && !assets.length && activeStage !== 'brief') {
-        activeStage = 'plan';
-      } else if (assets.length > 0 && activeStage === 'plan' && !hasPendingPlan) {
+      if (assets.length > 0 && activeStage === 'plan') {
         activeStage = 'review';
+      } else if (hasPendingPlan && !assets.length && activeStage !== 'brief') {
+        activeStage = 'plan';
       }
       applyCreateNewLayout();
 
@@ -1120,18 +1272,56 @@
         blockedPanel.innerHTML = '';
         railWrap.classList.add('hidden');
         grid.className = 'lg:col-span-12 space-y-4';
-        grid.innerHTML = hasPendingPlan
-          ? ''
-          : `
-          <div class="card p-6 space-y-3 bg-muted/30">
-            <h3 class="font-medium text-sm">Waiting for assets for ${esc(storyId)}…</h3>
-            <p class="text-xs text-muted-foreground">${serverMode === 'bridge' ? 'Your assistant is working in your desktop app. Refresh once previews are rendered.' : 'Generation is running locally — this view refreshes automatically.'}</p>
-            <div>
-              <button id="refresh-empty-btn" type="button" class="btn-aa">Refresh Assets</button>
+        if (hasPendingPlan) {
+          grid.innerHTML = '';
+        } else if (allAgentsFailed) {
+          const errLines = agents
+            .map((ag) => {
+              const detail = ag.runError || ag.run?.error || ag.run?.message || '';
+              return detail ? `${ag.agent}: ${detail}` : '';
+            })
+            .filter(Boolean);
+          grid.innerHTML = `
+            <div role="alert" class="card border-destructive/50 bg-destructive/5 p-5 space-y-3">
+              <div class="space-y-1">
+                <h3 class="font-semibold text-sm text-destructive">Campaign generation failed</h3>
+                <p class="text-xs text-muted-foreground">No plan or assets could be generated for this campaign.</p>
+              </div>
+              ${errLines.length ? `<ul class="text-xs text-destructive space-y-1 bg-background/80 border border-destructive/25 rounded p-2.5">${errLines.map((line) => `<li class="break-words">✗ ${esc(line)}</li>`).join('')}</ul>` : ''}
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="retry-failed-run-btn" type="button" class="btn btn-sm">Retry Generation</button>
+                <button id="refresh-empty-btn" type="button" class="btn-aa">Refresh</button>
+              </div>
             </div>
-          </div>
-        `;
-        $('refresh-empty-btn')?.addEventListener('click', () => loadStoryView(currentStoryId));
+          `;
+          $('retry-failed-run-btn')?.addEventListener('click', async () => {
+            const btn = $('retry-failed-run-btn');
+            clearReviewError();
+            await runButtonAction(btn, 'Retrying…', async () => {
+              try {
+                await apiFetch(`/api/stories/${encodeURIComponent(currentStoryId)}/confirm`, {
+                  method: 'POST', headers, body: JSON.stringify({}),
+                });
+                $('review-status').textContent = 'Retrying campaign generation…';
+                await loadStoryView(currentStoryId);
+              } catch (err) {
+                showReviewError(`Could not retry generation: ${err.message}`);
+              }
+            });
+          });
+          $('refresh-empty-btn')?.addEventListener('click', () => loadStoryView(currentStoryId));
+        } else {
+          grid.innerHTML = `
+            <div class="card p-6 space-y-3 bg-muted/30">
+              <h3 class="font-medium text-sm">Waiting for assets for ${esc(storyId)}…</h3>
+              <p class="text-xs text-muted-foreground">${serverMode === 'bridge' ? 'Your assistant is working in your desktop app. Refresh once previews are rendered.' : 'Generation is running locally — this view refreshes automatically.'}</p>
+              <div>
+                <button id="refresh-empty-btn" type="button" class="btn-aa">Refresh Assets</button>
+              </div>
+            </div>
+          `;
+          $('refresh-empty-btn')?.addEventListener('click', () => loadStoryView(currentStoryId));
+        }
         return;
       }
 
@@ -1150,10 +1340,8 @@
             : hasWarn
               ? '<span class="badge-outline">Needs Review</span>'
               : '<span class="badge-secondary">Ready</span>';
-        const familyMeta = a.family === 'carousel' && a.slides > 1
-          ? `${a.family} (${a.slides} slides)`
-          : a.family;
-        const subtitle = [a.channel, familyMeta, a.agent].filter(Boolean).join(' · ');
+        const slidesMeta = a.family === 'carousel' && a.slides > 1 ? `${a.slides} slides` : '';
+        const subtitle = [a.jobId, slidesMeta, a.agent].filter(Boolean).join(' · ');
         const slots = Array.isArray(a.slots) ? a.slots : [];
         const hasLinkedSlots = Boolean(a.set && slots.some((s) => s.provenance === 'linked'));
         const planHash = agentPlanHash[a.agent] || '';
@@ -1206,10 +1394,10 @@
             <header class="flex items-start justify-between gap-3">
               <div>
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <h3 class="font-medium text-sm">${esc(a.jobId)}</h3>
-                  ${a.set ? `<span class="badge-secondary text-[10px]">set:${esc(a.set)}</span>` : ''}
+                  <h3 class="font-semibold text-sm">${esc(humanAssetTitle(a))}</h3>
+                  ${a.set ? `<span class="badge-secondary text-[10px]" title="Shares headline &amp; CTA across linked variants">Shared copy: ${esc(a.set)}</span>` : ''}
                 </div>
-                <p class="text-xs text-muted-foreground">${esc(subtitle)}</p>
+                <p class="text-[11px] text-muted-foreground font-mono">${esc(subtitle)}</p>
               </div>
               ${badge}
             </header>
@@ -1329,11 +1517,11 @@
                 <div class="flex items-center justify-between gap-2">
                   <span class="flex items-center gap-2 min-w-0">
                     ${dot}
-                    <span class="font-medium text-xs truncate">${esc(a.jobId)}</span>
+                    <span class="font-semibold text-xs truncate">${esc(humanAssetTitle(a))}</span>
                   </span>
                   <span class="text-[10px] font-medium ${st === 'blocked' ? 'text-destructive' : st === 'approved' ? 'text-emerald-800' : 'text-muted-foreground'} shrink-0">${stLabel}</span>
                 </div>
-                <div class="text-[11px] text-muted-foreground truncate pl-4 mt-0.5">${esc(a.channel)} · ${esc(a.family)}${a.set ? ` · set:${esc(a.set)}` : ''}</div>
+                <div class="text-[11px] text-muted-foreground truncate pl-4 mt-0.5 font-mono">${esc(a.jobId)}${a.set ? ` · Shared copy: ${esc(a.set)}` : ''}</div>
               </button>
             `;
           }).join('')
@@ -1626,10 +1814,9 @@
       });
     });
 
-    $('export-btn').addEventListener('click', async () => {
+    async function runExport(btn) {
       if (!currentStoryId) return;
       clearReviewError();
-      const btn = $('export-btn');
       await runButtonAction(btn, 'Exporting…', async () => {
         try {
           const data = await apiFetch(`/api/stories/${encodeURIComponent(currentStoryId)}/export`, {
@@ -1648,7 +1835,9 @@
           });
         }
       });
-    });
+    }
+
+    $('export-btn').addEventListener('click', () => runExport($('export-btn')));
 
     $('revise-form').addEventListener('submit', async (e) => {
       e.preventDefault();

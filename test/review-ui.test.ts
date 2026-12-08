@@ -82,7 +82,7 @@ test('GET /review serves Basecoat review UI and POST /api/stories persists audie
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: server.url, 'x-magnetize': 'page' },
       body: JSON.stringify({
-        stories: ['Home health nurses cut charting time in half during the Q3 pilot.'],
+        stories: ['# (Synthetic pilot) Home health nurses cut charting time in half'],
         audience: 'Clinical Ops & Home Health Leaders',
         goal: 'Book 15-minute product demos',
       }),
@@ -96,6 +96,34 @@ test('GET /review serves Basecoat review UI and POST /api/stories persists audie
       audience: 'Clinical Ops & Home Health Leaders',
       goal: 'Book 15-minute product demos',
     });
+
+    // GET /api/stories returns human-readable title, audience, goal, assetCount, approvedCount
+    const listRes = await fetch(`${server.url}/api/stories`);
+    expect(listRes.status).toBe(200);
+    const list = (await listRes.json()) as Array<{
+      storyId: string;
+      title: string;
+      confirmed: boolean;
+      kit: string | null;
+      audience: string | null;
+      goal: string | null;
+      assetCount: number;
+      approvedCount: number;
+    }>;
+    const entry = list.find((s) => s.storyId === storyId);
+    expect(entry).toBeDefined();
+    expect(entry!.title).toBe('Home health nurses cut charting time in half');
+    expect(entry!.title.length).toBeLessThanOrEqual(64);
+    expect(entry!.audience).toBe('Clinical Ops & Home Health Leaders');
+    expect(entry!.goal).toBe('Book 15-minute product demos');
+    expect(entry!.assetCount).toBe(0);
+    expect(entry!.approvedCount).toBe(0);
+
+    // GET /api/stories/:id also includes title
+    const detailRes = await fetch(`${server.url}/api/stories/${storyId}`);
+    expect(detailRes.status).toBe(200);
+    const detail = (await detailRes.json()) as { storyId: string; title: string };
+    expect(detail.title).toBe('Home health nurses cut charting time in half');
   } finally {
     await server.stop();
     rmSync(root, { recursive: true, force: true });
