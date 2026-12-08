@@ -1698,7 +1698,7 @@
               if (surface) await patchSlotsNow({ surface }, 'variant');
             },
             async onLayoutChange(layout) {
-              if (!layout) return;
+              if (!layout) return false;
               clearReviewError();
               try {
                 $('review-status').textContent = `Switching layout to ${layout}…`;
@@ -1709,8 +1709,12 @@
                 });
                 $('review-status').textContent = `Layout updated to ${layout}.`;
                 await loadStoryView(currentStoryId, { silent: true });
+                return true;
               } catch (err) {
+                // The asset keeps its previous layout and preview; say why and let the pill revert.
                 showReviewError(`Layout switch failed: ${err.message}`);
+                $('review-status').textContent = `Kept the current layout.`;
+                return false;
               }
             },
             async onMicroRewrite(slotName, mode, currentValue) {

@@ -53,6 +53,7 @@ _Last verified: 2026-12-08 · `docs/dag-demo-e2e.md` is the plan this runbook ex
 - **Gate shows gaps** → that is the point: click **Continue as is**; the choice is recorded in `media-gaps.json` (`acknowledged: true`).
 - **Sitemap crawl finds nothing** → Auto-Curate still runs on what is on disk; say "discovery is additive, never blocking".
 - **One-pager absent** → only `northstar` ships that family; do not promise PDFs on the other kits.
+- **Layout pill refuses to switch** → each layout declares its own copy slots. Switching rewrites that asset's `copy.md` section (values carry over, facts refill from the story), but if the new layout needs prose the copy does not have, the switch is refused with the missing slot names and the card keeps its current preview. Fill those slots in `copy.md` to enable it.
 - **Broken logo in a preview** → the crawler can save a UI icon as `assets/logo.svg` (Northstar did: an external sprite `<use>` ref). `bun run e2e` now fails that kit; replace the file with a wordmark before demoing.
 
 ## Known limitations (say them before someone finds them)
