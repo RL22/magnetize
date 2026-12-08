@@ -52,6 +52,38 @@ export function scaffoldCopy(material: Material, items: PlanItem[], kit: Kit): s
   return out.join('\n');
 }
 
+/**
+ * Rewrites the generated slot hints in copy.md against the story's current kit.
+ * A story scaffolded under one kit and later attached to another keeps the old kit's media keys
+ * and home URL in those hints — the writer trusts them and produces values the check rejects.
+ * Only comment lines are touched; no slot value is ever changed.
+ */
+export function refreshSlotComments(
+  md: string,
+  items: PlanItem[],
+  kit: Kit,
+  material: Material,
+): { md: string; changed: number } {
+  const byId = new Map(items.map((i) => [i.jobId, i]));
+  let section: PlanItem | null = null;
+  let changed = 0;
+  const out = md.replace(/\r\n/g, '\n').split('\n').map((line) => {
+    if (/^##\s+/.test(line)) {
+      section = /^##\s+set\s+/.test(line) ? null : (byId.get(line.replace(/^##\s+/, '').split('·')[0].trim()) ?? null);
+      return line;
+    }
+    if (!section) return line;
+    const hint = /^<!--\s*([a-z][A-Za-z0-9]*):\s/.exec(line);
+    if (!hint) return line;
+    const def = slotsFor(kit, section.family, section.layout, section.channel).find((s) => s.name === hint[1]);
+    if (!def) return line;
+    const next = slotComment(def, section.channel, material, kit);
+    if (next !== line) changed += 1;
+    return next;
+  });
+  return { md: out.join('\n'), changed };
+}
+
 export function parseCopy(md: string, items: PlanItem[], storyId: string, agent: string, kit: Kit): { specs: AssetSpec[]; errors: LineError[] } {
   const byId = new Map(items.map((i) => [i.jobId, i]));
   const specs = new Map<string, AssetSpec>();

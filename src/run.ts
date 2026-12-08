@@ -7,7 +7,7 @@ import { appendEvent, readEvents, writeAtomic } from './store';
 import { isConfirmed, readMaterial, storyDir } from './source';
 import { loadKit, storyKitDir } from './kit';
 import { parsePlan, scaffoldPlan, type PlanItem } from './plan';
-import { parseCopy, scaffoldCopy } from './copy';
+import { parseCopy, refreshSlotComments, scaffoldCopy } from './copy';
 import { formatFindings } from './check';
 import { assemble, blockJobs, dropJobs } from './assemble';
 
@@ -114,7 +114,11 @@ export function run(root: string, storyId: string, agent: string, hold?: (markRe
     }
     const comments = takeFeedback('copy.md');
     if (comments) return { exit: 0, out: comments };
-    const { specs, errors } = parseCopy(copy, items, storyId, agent, kit);
+    // A story attaches to a kit after its first scaffold, so the generated hints can name another
+    // kit's media keys and home URL. Refresh them before the writer's work is judged against them.
+    const refreshed = refreshSlotComments(copy, items, kit, material);
+    if (refreshed.changed) writeAtomic(join(dir, 'copy.md'), refreshed.md);
+    const { specs, errors } = parseCopy(refreshed.md, items, storyId, agent, kit);
     // A parse error can hide or replace text, so no section is trusted until all parse.
     const results = errors.length ? [] : assemble(root, specs, kit.dir);
     if (errors.length) blockJobs(root, storyId, agent, `copy.md has errors: ${errors[0].message}`);
