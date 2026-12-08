@@ -1583,9 +1583,7 @@
           await apiFetch(`/api/stories/${encodeURIComponent(currentStoryId)}/confirm`, {
             method: 'POST', headers, body: JSON.stringify({}),
           });
-          creatingNew = false;
-          $('intake-drawer').open = false;
-          applyCreateNewLayout();
+          setStage('plan');
           updateUrlParams({ kit: activeKitSlug, story: currentStoryId, isNew: false });
           $('review-status').textContent = `Campaign ${currentStoryId} created — drafting plan…`;
           await loadStories();
