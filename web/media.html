@@ -60,6 +60,7 @@
         </nav>
       </div>
       <div class="flex items-center gap-2.5">
+        <button type="button" id="media-curate-btn" class="btn-aa text-xs" title="Vision-review, reclassify, rename, and prune this library">Auto-Curate</button>
         <label for="media-kit-select" class="sr-only">Brand Kit</label>
         <select id="media-kit-select" class="select h-9 text-xs w-48" aria-label="Switch brand kit"></select>
       </div>
@@ -70,7 +71,7 @@
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <div>
         <h1 class="text-xl font-semibold tracking-tight">Brand Media Library</h1>
-        <p class="text-xs text-muted-foreground">Inspect scraped and uploaded assets, fix misclassified roles, or remove low-quality icons.</p>
+        <p class="text-xs text-muted-foreground">Inspect scraped and uploaded assets, fix misclassified roles, or run Auto-Curate to let the vision curator reclassify, rename, and prune the library.</p>
       </div>
       <span id="media-status" role="status" aria-live="polite" class="text-xs text-muted-foreground"></span>
     </div>
@@ -183,7 +184,7 @@
       const ext = baseName.split('.').pop()?.toLowerCase() || 'png';
       const stem = baseName.slice(0, -(ext.length + 1));
       const dims = asset.width && asset.height ? `${asset.width}×${asset.height}` : 'unknown dims';
-      $('edit-meta').textContent = `${dims} · ${fmtBytes(asset.bytes)} · ${asset.format.toUpperCase()}`;
+      $('edit-meta').textContent = `${dims} · ${fmtBytes(asset.bytes)} · ${asset.format.toUpperCase()}${asset.animated ? ` · ${asset.animated === 'apng' ? 'APNG' : 'ANIM'}` : ''}`;
       $('edit-preview').src = `/api/media/file?kit=${encodeURIComponent(activeKit)}&file=${encodeURIComponent(baseName)}&v=${asset.bytes}`;
       $('edit-preview').alt = baseName;
       $('edit-role').innerHTML = ROLES.map((r) => `<option value="${r.value}" ${asset.role === r.value ? 'selected' : ''}>${r.label}</option>`).join('');
@@ -215,6 +216,7 @@
         const baseName = String(a.file || '').replace(/^assets\/defaults\//, '');
         const roleLabel = roleMap[a.role]?.label || a.role;
         const src = `/api/media/file?kit=${encodeURIComponent(activeKit)}&file=${encodeURIComponent(baseName)}&v=${a.bytes}`;
+        const anim = a.animated ? '<span class="badge-outline text-[10px] border-sky-400 text-sky-800 shrink-0" title="Animated asset">' + (a.animated === 'apng' ? 'APNG' : 'ANIM') + '</span>' : '';
         return `
           <article class="card p-3 flex flex-col gap-2.5 ${low ? 'border-amber-300/80' : ''}">
             <div class="checker rounded-md border h-40 flex items-center justify-center p-2 overflow-hidden">
@@ -225,7 +227,10 @@
                 <div class="text-xs font-semibold truncate" title="${esc(baseName)}">${esc(baseName)}</div>
                 <div class="text-[11px] text-muted-foreground">${esc(dims)} · ${esc(fmtBytes(a.bytes))} · ${esc(a.format.toUpperCase())}</div>
               </div>
-              ${low ? '<span class="badge-outline text-[10px] border-amber-400 text-amber-800 shrink-0">Tiny / Icon</span>' : `<span class="badge-secondary text-[10px] shrink-0">Q ${Math.round(a.qualityScore * 100)}</span>`}
+              <div class="flex items-center gap-1 shrink-0">
+                ${anim}
+                ${low ? '<span class="badge-outline text-[10px] border-amber-400 text-amber-800">Tiny / Icon</span>' : `<span class="badge-secondary text-[10px]">Q ${Math.round(a.qualityScore * 100)}</span>`}
+              </div>
             </div>
             <div class="mt-auto pt-2 border-t flex items-center justify-between gap-2">
               <span class="badge-outline text-[11px] truncate">${esc(roleLabel)}</span>
@@ -329,6 +334,51 @@
       });
     });
 
+
+    $('media-curate-btn').addEventListener('click', async () => {
+      const btn = $('media-curate-btn');
+      if (!allAssets.length) {
+        $('media-status').textContent = 'No media assets to curate.';
+        return;
+      }
+      const proceed = window.confirm(`Auto-Curate sends up to 24 assets of "${activeKit}" to the vision curator. Files may be renamed or deleted. Continue?`);
+      if (!proceed) return;
+
+      const started = Date.now();
+      btn.disabled = true;
+      $('media-error').classList.add('hidden');
+      $('media-grid').setAttribute('aria-busy', 'true');
+      const tick = setInterval(() => {
+        $('media-status').textContent = `Curating… ${Math.round((Date.now() - started) / 1000)}s (vision review runs in batches)`;
+      }, 1000);
+      $('media-status').textContent = 'Curating… 0s (vision review runs in batches)';
+
+      try {
+        const res = await fetch('/api/media/curate', { method: 'POST', headers, body: JSON.stringify({ kit: activeKit }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Auto-curate failed');
+
+        allAssets = data.assets || [];
+        const rep = data.report || {};
+        const parts = [
+          `kept ${rep.kept ?? 0} of ${rep.reviewed ?? 0}`,
+          `renamed ${(rep.renamed || []).length}`,
+          `deleted ${(rep.deleted || []).length}`,
+        ];
+        if ((rep.undecided || []).length) parts.push(`${rep.undecided.length} undecided`);
+        if ((rep.deferred || []).length) parts.push(`${rep.deferred.length} deferred — run again`);
+        renderGrid();
+        $('media-status').textContent = `Auto-curated in ${Math.round((rep.durationMs ?? 0) / 1000)}s: ${parts.join(' · ')}.`;
+      } catch (err) {
+        $('media-error').textContent = err.message;
+        $('media-error').classList.remove('hidden');
+        $('media-status').textContent = 'Auto-curate failed; library left unchanged.';
+      } finally {
+        clearInterval(tick);
+        btn.disabled = false;
+        $('media-grid').removeAttribute('aria-busy');
+      }
+    });
     loadMedia();
   </script>
 </body>

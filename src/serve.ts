@@ -28,6 +28,7 @@ import { parsePlan } from './plan';
 import { collectCampaignTraces, buildBrandOntology } from './traces';
 import { buildScopedChangeDirective } from './fast-critic';
 import { buildMediaManifest, writeMediaManifest } from './media-manifest';
+import { curateMedia } from './media-curate';
 import { computeLinkedSetInfo, unlinkVariantSlot } from './inline-guardrails';
 import { listLayoutVariants, patchPlanLayout } from './layout-variants';
 import { rewriteSlot, type RewriteMode } from './slot-rewrite';
@@ -44,13 +45,14 @@ export type BridgeHooks = {
   onBridgeSubmit?: (payload: BridgeSubmission) => void;
 };
 
-// Reviewer pieces are injectable so tests never touch a real CLI.
+// Reviewer and media-curation pieces are injectable so tests never touch a real CLI.
 export type ReviewerDeps = {
   probeProviders: typeof detect.probeProviders; pickReviewer: typeof detect.pickReviewer;
   readReview: typeof runner.readReview; runReview: typeof runner.runReview;
+  curateMedia: typeof curateMedia;
 };
 type Ctx = { root: string; deps: ReviewerDeps; reviewing: Set<string>; bridge: BridgeHooks };
-const realDeps: ReviewerDeps = { ...detect, ...runner };
+const realDeps: ReviewerDeps = { ...detect, ...runner, curateMedia };
 const PROVIDER_LIST: readonly string[] = ['claude', 'codex', 'agy'];
 
 const PKG = resolve(import.meta.dir, '..');
@@ -975,6 +977,15 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     const manifest = writeMediaManifest(kitDir);
     return { ok: true, deleted: rawFile, assets: manifest.assets };
   }
+  if (path === '/api/media/curate') {
+    const slug = need(body.kit, 'kit').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new HttpError(400, 'invalid kit');
+    const kitDir = resolveKitDirForRequest(slug);
+    const kit = loadKit(kitDir);
+    const report = await deps.curateMedia(kitDir, { brandName: kit.config.brandName, dryRun: body.dryRun === true });
+    if (!report.ok) throw new HttpError(502, `auto-curate failed: ${report.error ?? 'unknown error'}`);
+    return { ok: true, report, assets: buildMediaManifest(kitDir).assets };
+  }
   if (path === '/api/bridge/submit') {
     if (!body || typeof body.kind !== 'string') throw new HttpError(400, 'missing bridge submission kind');
     ctx.bridge.onBridgeSubmit?.(body as BridgeSubmission);
@@ -995,6 +1006,8 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
     hostname: '127.0.0.1',
     port,
     maxRequestBodySize: 15_000_000,
+    // Auto-curate runs several vision batches inline; Bun's default idle timeout would cut it off.
+    idleTimeout: 255,
     async fetch(req) {
       const url = new URL(req.url);
       const hosts = [`127.0.0.1:${server.port}`, `localhost:${server.port}`];
