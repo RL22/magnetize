@@ -1,9 +1,12 @@
 import { annotateTemplateSlots, asset, esc, figure, fill, fontCss, imageUri, resolveMediaPosition, style, template, type ToHtml } from './shared';
+import { surfaceCss } from '../surfaces';
 
 export const postCard: ToHtml = ({ values: v, agency }, spec, kit) => {
   const quote = spec.layout === 'quote';
   const size = spec.size!;
-  const css = style(kit, 'post.css');
+  // `.style-<surface>` is inert without this: the kit ships no rules for it, so the surface
+  // control used to re-render the card to identical pixels.
+  const css = `${style(kit, 'post.css')}\n${surfaceCss(kit.tokens.colors ?? {})}`;
   const surface = v.surface || 'cream';
   const mediaPos = resolveMediaPosition(v, spec);
   const common = {

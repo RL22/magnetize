@@ -35,6 +35,7 @@ import { curationJob, enqueueCuration, latestCurationJob, type CurationJobState,
 import { computeLinkedSetInfo, unlinkVariantSlot } from './inline-guardrails';
 import { listLayoutVariants, patchPlanLayout } from './layout-variants';
 import { readSetSlots, retargetCopySection } from './layout-copy';
+import { surfacePalette } from './surfaces';
 import { rewriteSlot, type RewriteMode } from './slot-rewrite';
 import { reorderCarouselSlides, duplicateCarouselSlide, addCarouselSlide, deleteCarouselSlide } from './carousel-ops';
 import { sanitizeMediaPosition } from './families/shared';
@@ -158,20 +159,15 @@ function slotOptionsFor(
   def: ReturnType<typeof slotsFor>[number],
   kit: ReturnType<typeof loadKit>,
   material: ReturnType<typeof readMaterial>,
-): Array<{ value: string; label: string }> | null {
+): Array<{ value: string; label: string; color?: string }> | null {
   if (def.kind === 'enum') {
     if (def.name === 'surface') {
-      const c = kit.tokens.colors ?? {};
-      const bg = c.background || c.surface || '#ffffff';
-      const dark = c.darkBackground || c.primary || '#10151b';
-      const warm = c.secondary || c.accent || '#faf6ef';
-      const labels: Record<string, string> = {
-        alabaster: `Brand Light (${bg})`,
-        night: `Brand Dark (${dark})`,
-        cream: `Brand Tint (${warm})`,
-        white: 'Clean White (#ffffff)',
-      };
-      return (def.values ?? []).map((v) => ({ value: v, label: labels[v] ?? v }));
+      // Label, swatch dot and rendered background come from one palette, so an option can
+      // never claim a colour the card does not actually use.
+      const allowed = new Set(def.values ?? []);
+      return surfacePalette(kit.tokens.colors ?? {})
+        .filter((s) => allowed.size === 0 || allowed.has(s.id))
+        .map((s) => ({ value: s.id, label: s.label, color: s.color }));
     }
     return (def.values ?? []).map((v) => ({ value: v, label: v }));
   }
