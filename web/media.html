@@ -137,15 +137,16 @@
       grid.innerHTML = items.map((a) => {
         const low = isLowQuality(a);
         const dims = a.width && a.height ? `${a.width}×${a.height}` : 'unknown dims';
-        const src = `/api/media/file?kit=${encodeURIComponent(activeKit)}&file=${encodeURIComponent(a.file)}&v=${a.bytes}`;
+        const baseName = String(a.file || '').replace(/^assets\/defaults\//, '');
+        const src = `/api/media/file?kit=${encodeURIComponent(activeKit)}&file=${encodeURIComponent(baseName)}&v=${a.bytes}`;
         return `
           <article class="card p-3 flex flex-col gap-2.5 ${low ? 'border-amber-300/80' : ''}">
             <div class="checker rounded-md border h-40 flex items-center justify-center p-2 overflow-hidden">
-              <img src="${src}" alt="${esc(a.file)}" loading="lazy" class="max-w-full max-h-full object-contain" />
+              <img src="${src}" alt="${esc(baseName)}" loading="lazy" class="max-w-full max-h-full object-contain" />
             </div>
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <div class="text-xs font-semibold truncate" title="${esc(a.file)}">${esc(a.file)}</div>
+                <div class="text-xs font-semibold truncate" title="${esc(baseName)}">${esc(baseName)}</div>
                 <div class="text-[11px] text-muted-foreground">${esc(dims)} · ${esc(fmtBytes(a.bytes))} · ${esc(a.format.toUpperCase())}</div>
               </div>
               ${low ? '<span class="badge-outline text-[10px] border-amber-400 text-amber-800 shrink-0">Tiny / Icon</span>' : `<span class="badge-secondary text-[10px] shrink-0">Q ${Math.round(a.qualityScore * 100)}</span>`}

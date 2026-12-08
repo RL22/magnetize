@@ -777,9 +777,9 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
   }
   if (path === '/api/media/reclassify') {
     const slug = need(body.kit, 'kit').trim().toLowerCase();
-    const file = need(body.file, 'file').trim();
+    const rawFile = need(body.file, 'file').trim().replace(/^assets\/defaults\//, '');
     const newRole = need(body.role, 'role').trim() as MediaRole;
-    if (file.includes('/') || file.includes('\\') || file.includes('..')) throw new HttpError(400, 'invalid file name');
+    if (!rawFile || rawFile.includes('/') || rawFile.includes('\\') || rawFile.includes('..')) throw new HttpError(400, 'invalid file name');
     const rolePrefix: Record<MediaRole, string> = {
       product: 'product',
       lifestyle: 'lifestyle',
@@ -792,29 +792,29 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     if (!prefix) throw new HttpError(400, 'invalid media role');
     const kitDir = resolveKitDirForRequest(slug);
     const defaultsDir = join(kitDir, 'assets', 'defaults');
-    const srcPath = join(defaultsDir, file);
+    const srcPath = join(defaultsDir, rawFile);
     if (!existsSync(srcPath)) throw new HttpError(404, 'media file not found');
-    const ext = file.split('.').pop()?.toLowerCase() || 'png';
+    const ext = rawFile.split('.').pop()?.toLowerCase() || 'png';
     let idx = 1;
     let nextName = `${prefix}-${idx}.${ext}`;
-    while (existsSync(join(defaultsDir, nextName)) && nextName !== file) {
+    while (existsSync(join(defaultsDir, nextName)) && nextName !== rawFile) {
       idx++;
       nextName = `${prefix}-${idx}.${ext}`;
     }
-    if (nextName !== file) renameSync(srcPath, join(defaultsDir, nextName));
+    if (nextName !== rawFile) renameSync(srcPath, join(defaultsDir, nextName));
     const manifest = writeMediaManifest(kitDir);
-    return { ok: true, oldFile: file, newFile: nextName, role: newRole, assets: manifest.assets };
+    return { ok: true, oldFile: rawFile, newFile: nextName, role: newRole, assets: manifest.assets };
   }
   if (path === '/api/media/delete') {
     const slug = need(body.kit, 'kit').trim().toLowerCase();
-    const file = need(body.file, 'file').trim();
-    if (file.includes('/') || file.includes('\\') || file.includes('..')) throw new HttpError(400, 'invalid file name');
+    const rawFile = need(body.file, 'file').trim().replace(/^assets\/defaults\//, '');
+    if (!rawFile || rawFile.includes('/') || rawFile.includes('\\') || rawFile.includes('..')) throw new HttpError(400, 'invalid file name');
     const kitDir = resolveKitDirForRequest(slug);
-    const targetPath = join(kitDir, 'assets', 'defaults', file);
+    const targetPath = join(kitDir, 'assets', 'defaults', rawFile);
     if (!existsSync(targetPath)) throw new HttpError(404, 'media file not found');
     rmSync(targetPath, { force: true });
     const manifest = writeMediaManifest(kitDir);
-    return { ok: true, deleted: file, assets: manifest.assets };
+    return { ok: true, deleted: rawFile, assets: manifest.assets };
   }
   if (path === '/api/bridge/submit') {
     if (!body || typeof body.kind !== 'string') throw new HttpError(400, 'missing bridge submission kind');
@@ -898,7 +898,7 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
         }
         if (req.method === 'GET' && url.pathname === '/api/media/file') {
           const slug = url.searchParams.get('kit');
-          const file = (url.searchParams.get('file') || '').trim();
+          const file = (url.searchParams.get('file') || '').trim().replace(/^assets\/defaults\//, '');
           if (!file || file.includes('/') || file.includes('\\') || file.includes('..')) throw new HttpError(400, 'invalid file');
           const kitDir = resolveKitDirForRequest(slug);
           const filePath = join(kitDir, 'assets', 'defaults', file);
