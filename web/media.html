@@ -78,6 +78,8 @@
 
     <div id="media-error" role="alert" class="hidden card border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive"></div>
 
+    <div id="curate-progress" role="status" aria-live="polite" class="hidden card border-sky-300/70 bg-sky-50/60 p-3 text-xs text-sky-900"></div>
+
     <div id="role-filters" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter media by role">
       <button type="button" class="filter-pill active" data-role="all">All</button>
       <button type="button" class="filter-pill" data-role="product">Product</button>
@@ -319,11 +321,12 @@
     }
 
     $('media-kit-select').addEventListener('change', (e) => {
+      stopCuratePolling();
       activeKit = e.target.value;
       const next = new URL(location.href);
       next.searchParams.set('kit', activeKit);
       history.replaceState(null, '', next.pathname + next.search);
-      loadMedia(activeKit);
+      loadMedia(activeKit).then(resumeCurationIfActive);
     });
 
     document.querySelectorAll('#role-filters .filter-pill').forEach((btn) => {
@@ -335,51 +338,166 @@
     });
 
 
-    $('media-curate-btn').addEventListener('click', async () => {
+    // --- Auto-Curate: POST once, then poll the job until it settles ---
+    const CURATE_POLL_MS = 1500;
+    let curateJob = null;
+    let curatePollId = null;
+    let curatePollInFlight = false;
+
+    function curateJobActive(job) {
+      return !!job && (job.state === 'queued' || job.state === 'running');
+    }
+
+    function setCurateBusy(busy) {
       const btn = $('media-curate-btn');
-      if (!allAssets.length) {
-        $('media-status').textContent = 'No media assets to curate.';
-        return;
+      btn.disabled = busy;
+      btn.textContent = busy ? 'Curating…' : 'Auto-Curate';
+      if (busy) $('media-grid').setAttribute('aria-busy', 'true');
+      else $('media-grid').removeAttribute('aria-busy');
+    }
+
+    function setCurateProgress(text) {
+      const el = $('curate-progress');
+      el.textContent = text;
+      el.classList.remove('hidden');
+    }
+
+    function clearCurateProgress() {
+      const el = $('curate-progress');
+      el.textContent = '';
+      el.classList.add('hidden');
+    }
+
+    function curateProgressText(job) {
+      const p = job && job.progress;
+      if (!p) return job && job.state === 'queued' ? 'Curating… queued' : 'Curating…';
+      const batches = Number(p.batches) || 0;
+      const batch = Math.min(Number(p.batch) || 0, batches);
+      return `Curating… ${Number(p.reviewed) || 0} of ${Number(p.total) || 0} (batch ${batch}/${batches})`;
+    }
+
+    function stopCuratePolling() {
+      if (curatePollId !== null) {
+        clearInterval(curatePollId);
+        curatePollId = null;
       }
-      const proceed = window.confirm(`Auto-Curate sends up to 24 assets of "${activeKit}" to the vision curator. Files may be renamed or deleted. Continue?`);
-      if (!proceed) return;
+    }
 
-      const started = Date.now();
-      btn.disabled = true;
-      $('media-error').classList.add('hidden');
-      $('media-grid').setAttribute('aria-busy', 'true');
-      const tick = setInterval(() => {
-        $('media-status').textContent = `Curating… ${Math.round((Date.now() - started) / 1000)}s (vision review runs in batches)`;
-      }, 1000);
-      $('media-status').textContent = 'Curating… 0s (vision review runs in batches)';
-
-      try {
-        const res = await fetch('/api/media/curate', { method: 'POST', headers, body: JSON.stringify({ kit: activeKit }) });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Auto-curate failed');
-
-        allAssets = data.assets || [];
-        const rep = data.report || {};
+    function finishCurateJob(job, assets) {
+      stopCuratePolling();
+      setCurateBusy(false);
+      if (Array.isArray(assets)) allAssets = assets;
+      if (job.state === 'done') {
+        renderGrid();
+        const rep = job.report || {};
         const parts = [
           `kept ${rep.kept ?? 0} of ${rep.reviewed ?? 0}`,
           `renamed ${(rep.renamed || []).length}`,
           `deleted ${(rep.deleted || []).length}`,
         ];
-        if ((rep.undecided || []).length) parts.push(`${rep.undecided.length} undecided`);
-        if ((rep.deferred || []).length) parts.push(`${rep.deferred.length} deferred — run again`);
-        renderGrid();
-        $('media-status').textContent = `Auto-curated in ${Math.round((rep.durationMs ?? 0) / 1000)}s: ${parts.join(' · ')}.`;
+        if ((rep.deferred || []).length) parts.push(`${rep.deferred.length} deferred`);
+        setCurateProgress(`Auto-curated: ${parts.join(' · ')}.`);
+        return;
+      }
+      if (job.state === 'failed') {
+        clearCurateProgress();
+        $('media-error').textContent = `${job.error || 'Auto-curate failed'} — the media library was left unchanged.`;
+        $('media-error').classList.remove('hidden');
+        return;
+      }
+      renderGrid();
+      clearCurateProgress();
+      $('media-status').textContent = 'Curation cancelled.';
+    }
+
+    async function pollCurateOnce() {
+      if (curatePollInFlight) return;
+      curatePollInFlight = true;
+      try {
+        const qs = activeKit ? `?kit=${encodeURIComponent(activeKit)}` : '';
+        const res = await fetch(`/api/media/curate${qs}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not read curation status');
+        curateJob = data.job || null;
+        if (!curateJob) {
+          stopCuratePolling();
+          setCurateBusy(false);
+          clearCurateProgress();
+          return;
+        }
+        if (curateJobActive(curateJob)) {
+          setCurateBusy(true);
+          setCurateProgress(curateProgressText(curateJob));
+          return;
+        }
+        finishCurateJob(curateJob, data.assets);
       } catch (err) {
+        stopCuratePolling();
+        setCurateBusy(false);
+        clearCurateProgress();
         $('media-error').textContent = err.message;
         $('media-error').classList.remove('hidden');
-        $('media-status').textContent = 'Auto-curate failed; library left unchanged.';
       } finally {
-        clearInterval(tick);
-        btn.disabled = false;
-        $('media-grid').removeAttribute('aria-busy');
+        curatePollInFlight = false;
+      }
+    }
+
+    function startCuratePolling() {
+      stopCuratePolling();
+      pollCurateOnce();
+      curatePollId = setInterval(pollCurateOnce, CURATE_POLL_MS);
+    }
+
+    // A job already queued or running for this kit resumes silently: no second confirmation.
+    async function resumeCurationIfActive() {
+      stopCuratePolling();
+      setCurateBusy(false);
+      clearCurateProgress();
+      curateJob = null;
+      try {
+        const qs = activeKit ? `?kit=${encodeURIComponent(activeKit)}` : '';
+        const res = await fetch(`/api/media/curate${qs}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        curateJob = data.job || null;
+        if (!curateJobActive(curateJob)) return;
+        setCurateBusy(true);
+        setCurateProgress(curateProgressText(curateJob));
+        startCuratePolling();
+      } catch {
+        // Status is best-effort on load; the library stays usable without it.
+      }
+    }
+
+    $('media-curate-btn').addEventListener('click', async () => {
+      if (curateJobActive(curateJob)) return;
+      if (!allAssets.length) {
+        $('media-status').textContent = 'No media assets to curate.';
+        return;
+      }
+      const proceed = window.confirm(`Auto-Curate sends every image asset of "${activeKit}" to the vision curator in batches of 8. Files may be renamed or deleted. Continue?`);
+      if (!proceed) return;
+
+      $('media-error').classList.add('hidden');
+      setCurateBusy(true);
+      setCurateProgress('Curating… starting');
+
+      try {
+        const res = await fetch('/api/media/curate', { method: 'POST', headers, body: JSON.stringify({ kit: activeKit, trigger: 'manual' }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Auto-curate failed');
+        curateJob = data.job || null;
+        startCuratePolling();
+      } catch (err) {
+        stopCuratePolling();
+        setCurateBusy(false);
+        clearCurateProgress();
+        $('media-error').textContent = `${err.message} — the media library was left unchanged.`;
+        $('media-error').classList.remove('hidden');
       }
     });
-    loadMedia();
+
+    loadMedia().then(resumeCurationIfActive);
   </script>
 </body>
 </html>

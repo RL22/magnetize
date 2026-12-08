@@ -729,6 +729,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
           <button type="button" class="btn-aa" data-nav="2">← Edit Identity</button>
           <div class="flex flex-wrap items-center gap-3">
+            <span id="media-curation-status" role="status" aria-live="polite" class="hidden text-xs text-muted-foreground"></span>
             <span id="step7-status" class="text-xs text-muted-foreground"></span>
             <button id="approve-kit-btn" type="button" class="btn">Approve Brand Kit &amp; Create First Campaign →</button>
           </div>
@@ -2152,6 +2153,19 @@
 
     const ITEM_STEP_MAP = { logo: 2, fonts: 2, colors: 2, images: 3, layouts: 7, voice_corpus: 4, company: 5, audience: 5 };
 
+    // Save-kit may start a background media curation job; link to it, otherwise render nothing.
+    function renderMediaCurationStatus(mediaCuration) {
+      const el = $('media-curation-status');
+      const url = mediaCuration && typeof mediaCuration.url === 'string' ? mediaCuration.url : '';
+      if (!url) {
+        el.textContent = '';
+        el.classList.add('hidden');
+        return;
+      }
+      el.innerHTML = `Media curation started — <a href="${esc(url)}" class="underline font-medium text-foreground">open the Media library</a>`;
+      el.classList.remove('hidden');
+    }
+
     async function saveAndCheckKit() {
       const brandName = $('brand-name').value.trim();
       if (!brandName) { $('step6-save-status').textContent = 'Enter your brand name in Step 2 first.'; return; }
@@ -2254,6 +2268,7 @@
         `).join('');
 
         goStep(7);
+        renderMediaCurationStatus(data.mediaCuration);
       } catch (err) {
         $('step6-save-status').textContent = `Save failed: ${err?.message || 'Local server unreachable.'}`;
       } finally {

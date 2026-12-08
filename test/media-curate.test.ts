@@ -15,6 +15,7 @@ import {
   sanitizeCurationSlug,
   type CurationDecision,
   type CurationExecFn,
+  type CurationProgress,
 } from '../src/media-curate';
 
 const enc = new TextEncoder();
@@ -253,12 +254,24 @@ describe('curateMedia', () => {
     const names = Array.from({ length: 10 }, (_, i) => `product-${i}.png`);
     const kitDir = makeKit(names);
     const calls: string[][] = [];
+    const progress: CurationProgress[] = [];
 
-    const report = await curateMedia(kitDir, { brandName: 'Northstar', execFn: respondingExec(calls), timeoutMs: 5_000 });
+    const report = await curateMedia(kitDir, {
+      brandName: 'Northstar',
+      execFn: respondingExec(calls),
+      timeoutMs: 5_000,
+      onProgress: (p) => progress.push(p),
+    });
 
     expect(report.ok).toBe(true);
+    expect(report.total).toBe(10);
     expect(report.batches).toBe(2);
     expect(report.reviewed).toBe(10);
+    expect(progress).toEqual([
+      { batch: 0, batches: 2, reviewed: 0, total: 10 },
+      { batch: 1, batches: 2, reviewed: 8, total: 10 },
+      { batch: 2, batches: 2, reviewed: 10, total: 10 },
+    ]);
     expect(report.kept).toBe(10);
     expect(report.deleted).toEqual([]);
     expect(report.renamed.length).toBe(10);
@@ -313,14 +326,44 @@ describe('curateMedia', () => {
     }
   });
 
-  test('respects the per-run asset cap and reports deferred names', async () => {
+  test('runs the whole library with no cap and defers nothing', async () => {
     const names = Array.from({ length: 26 }, (_, i) => `product-${i}.png`);
     const kitDir = makeKit(names);
     const calls: string[][] = [];
-    const report = await curateMedia(kitDir, { execFn: respondingExec(calls), budgetMs: 60_000 });
+    const progress: CurationProgress[] = [];
+    const report = await curateMedia(kitDir, {
+      execFn: respondingExec(calls),
+      onProgress: (p) => progress.push(p),
+    });
+
     expect(report.ok).toBe(true);
-    expect(report.batches).toBe(3);
-    expect(report.reviewed).toBe(24);
-    expect(report.deferred.length).toBe(2);
+    expect(report.total).toBe(26);
+    expect(report.batches).toBe(4);
+    expect(report.reviewed).toBe(26);
+    expect(report.deferred).toEqual([]);
+    expect(report.undecided).toEqual([]);
+    expect(calls.length).toBe(4);
+    expect(progress.map((p) => [p.batch, p.batches, p.reviewed])).toEqual([
+      [0, 4, 0],
+      [1, 4, 8],
+      [2, 4, 16],
+      [3, 4, 24],
+      [4, 4, 26],
+    ]);
+    expect(listDefaults(kitDir).length).toBe(26);
+  });
+
+  test('maxAssets caps the run and reports the untouched tail as deferred', async () => {
+    const names = Array.from({ length: 26 }, (_, i) => `product-${i}.png`);
+    const kitDir = makeKit(names);
+    const calls: string[][] = [];
+    const report = await curateMedia(kitDir, { execFn: respondingExec(calls), maxAssets: 10 });
+
+    expect(report.ok).toBe(true);
+    expect(report.total).toBe(26);
+    expect(report.batches).toBe(2);
+    expect(report.reviewed).toBe(10);
+    expect(report.deferred.length).toBe(16);
+    expect(calls.length).toBe(2);
   });
 });

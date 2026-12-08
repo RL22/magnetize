@@ -29,6 +29,7 @@ import { collectCampaignTraces, buildBrandOntology } from './traces';
 import { buildScopedChangeDirective } from './fast-critic';
 import { buildMediaManifest, writeMediaManifest } from './media-manifest';
 import { curateMedia } from './media-curate';
+import { curationJob, enqueueCuration, latestCurationJob, type CurationJobState, type CurationTrigger } from './media-curate-job';
 import { computeLinkedSetInfo, unlinkVariantSlot } from './inline-guardrails';
 import { listLayoutVariants, patchPlanLayout } from './layout-variants';
 import { rewriteSlot, type RewriteMode } from './slot-rewrite';
@@ -50,15 +51,27 @@ export type ReviewerDeps = {
   probeProviders: typeof detect.probeProviders; pickReviewer: typeof detect.pickReviewer;
   readReview: typeof runner.readReview; runReview: typeof runner.runReview;
   curateMedia: typeof curateMedia;
+  enqueueCuration: typeof enqueueCuration; curationJob: typeof curationJob; latestCurationJob: typeof latestCurationJob;
 };
 type Ctx = { root: string; deps: ReviewerDeps; reviewing: Set<string>; bridge: BridgeHooks };
-const realDeps: ReviewerDeps = { ...detect, ...runner, curateMedia };
+const realDeps: ReviewerDeps = { ...detect, ...runner, curateMedia, enqueueCuration, curationJob, latestCurationJob };
 const PROVIDER_LIST: readonly string[] = ['claude', 'codex', 'agy'];
 
 const PKG = resolve(import.meta.dir, '..');
 
 class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
+}
+
+// Routes that answer 202 hand back this marker so the fetch wrapper can set the status.
+class AcceptedReply {
+  constructor(public payload: unknown) {}
+}
+
+const TRIGGERS: readonly CurationTrigger[] = ['extraction', 'upload', 'manual'];
+
+function curationTrigger(value: unknown): CurationTrigger {
+  return typeof value === 'string' && (TRIGGERS as readonly string[]).includes(value) ? (value as CurationTrigger) : 'manual';
 }
 
 const read = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : null);
@@ -368,6 +381,10 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
           (['og-card', 'post-card', 'carousel', 'banner', 'one-pager', 'text'] as Family[]).map((f) => [f, unlockedLayouts(kit, f)]),
         ),
       };
+    }
+    if (path === '/api/media/curate') {
+      const kitDir = resolveKitDirForRequest(searchParams?.get('kit'));
+      return { job: deps.latestCurationJob(kitDir), assets: buildMediaManifest(kitDir).assets };
     }
     if (path === '/api/media') {
       const requestedSlug = searchParams?.get('kit');
@@ -858,17 +875,20 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
         .map((pattern: string) => ({ pattern: pattern.trim(), reason: 'Brand banned rule' }));
       writeFileSync(join(dir, 'rules', 'banned.json'), JSON.stringify({ patterns }, null, 2) + '\n');
     }
+    let uploadedDefaultImage = false;
     if (Array.isArray(body.triagedFiles)) {
       for (const f of body.triagedFiles) {
         if (!f || typeof f.name !== 'string' || typeof f.role !== 'string' || f.role === 'skip') continue;
         if (typeof f.contentBase64 !== 'string' || !f.contentBase64) continue;
         const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const isDefaultImage = f.role === 'default-image';
         const subDir =
           f.role === 'font' ? join(dir, 'fonts')
-          : f.role === 'default-image' ? join(dir, 'assets', 'defaults')
+          : isDefaultImage ? join(dir, 'assets', 'defaults')
           : join(dir, 'assets');
         mkdirSync(subDir, { recursive: true });
         writeFileSync(join(subDir, safeName), Buffer.from(f.contentBase64, 'base64'));
+        if (isDefaultImage) uploadedDefaultImage = true;
       }
     }
     const oneLiner = typeof body.oneLiner === 'string' ? body.oneLiner.trim() : '';
@@ -887,7 +907,8 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
       const samples = body.voiceSamples.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0);
       writeFileSync(join(dir, 'sources', 'voice-corpus.json'), JSON.stringify({ samples }, null, 2) + '\n');
     }
-    if (Array.isArray(body.capturedImages) && body.capturedImages.length) {
+    const capturedImages = Array.isArray(body.capturedImages) && body.capturedImages.length > 0;
+    if (capturedImages) {
       await downloadCapturedMedia(dir, body.capturedImages);
     }
     if (Array.isArray(body.templateInboxFiles)) {
@@ -907,6 +928,22 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
       accent: typeof body.accent === 'string' ? body.accent : undefined,
       background: typeof body.background === 'string' ? body.background : undefined,
     });
+    // Media curation runs in the background: the save never waits on a vision model. Enqueue last,
+    // so the curator only ever sees a kit whose files and theme are already on disk.
+    const curationTriggerForSave: CurationTrigger | null = capturedImages ? 'extraction' : uploadedDefaultImage ? 'upload' : null;
+    let mediaCuration: { jobId: string; state: CurationJobState; slug: string; url: string } | null = null;
+    if (curationTriggerForSave) {
+      try {
+        const job = deps.enqueueCuration(dir, {
+          trigger: curationTriggerForSave,
+          runner: deps.curateMedia,
+          brandName: loadKit(dir).config.brandName,
+        });
+        mediaCuration = { jobId: job.jobId, state: job.state, slug, url: `/media?kit=${encodeURIComponent(slug)}` };
+      } catch {
+        mediaCuration = null;
+      }
+    }
     return {
       slug,
       kitDir: dir,
@@ -914,6 +951,7 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
       families: [...STUDIO_SMOKE_FAMILIES],
       completeness,
       contrastReport,
+      mediaCuration,
     };
   }
   if (path === '/api/media/reclassify') {
@@ -982,9 +1020,14 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new HttpError(400, 'invalid kit');
     const kitDir = resolveKitDirForRequest(slug);
     const kit = loadKit(kitDir);
-    const report = await deps.curateMedia(kitDir, { brandName: kit.config.brandName, dryRun: body.dryRun === true });
-    if (!report.ok) throw new HttpError(502, `auto-curate failed: ${report.error ?? 'unknown error'}`);
-    return { ok: true, report, assets: buildMediaManifest(kitDir).assets };
+    const before = deps.latestCurationJob(kitDir);
+    // enqueueCuration coalesces a second request onto a queued job for the same kit.
+    const job = deps.enqueueCuration(kitDir, {
+      trigger: curationTrigger(body.trigger),
+      runner: deps.curateMedia,
+      brandName: kit.config.brandName,
+    });
+    return new AcceptedReply({ job, reused: before?.jobId === job.jobId });
   }
   if (path === '/api/bridge/submit') {
     if (!body || typeof body.kind !== 'string') throw new HttpError(400, 'missing bridge submission kind');
@@ -1167,7 +1210,11 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
           return new Response(new Uint8Array(bytes), { headers: { 'content-type': 'image/png', 'cache-control': 'no-store' } });
         }
         const body = req.method === 'POST' ? await req.json().catch(() => ({})) : undefined;
-        return Response.json(await api(ctx, req.method, url.pathname, body ?? {}, url.searchParams), { headers: { 'cache-control': 'no-store' } });
+        const result = await api(ctx, req.method, url.pathname, body ?? {}, url.searchParams);
+        if (result instanceof AcceptedReply) {
+          return Response.json(result.payload, { status: 202, headers: { 'cache-control': 'no-store' } });
+        }
+        return Response.json(result, { headers: { 'cache-control': 'no-store' } });
       } catch (error) {
         const status = error instanceof HttpError ? error.status : 400;
         return Response.json({ error: (error as Error).message }, { status });
