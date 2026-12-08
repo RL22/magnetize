@@ -382,10 +382,24 @@ export function mountDirectEditor(options) {
     controlBar.querySelectorAll('[data-layout-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const next = btn.dataset.layoutId;
-        if (!next) return;
+        if (!next || next === currentLayout) return;
+        const previous = currentLayout;
         currentLayout = next;
         renderControlBar();
-        if (typeof onLayoutChange === 'function') onLayoutChange(next);
+        if (typeof onLayoutChange !== 'function') return;
+        // A refused switch (missing copy, blocked check) leaves the asset on its old layout, so the
+        // pill must go back with it — otherwise the control bar claims a layout the preview is not.
+        Promise.resolve(onLayoutChange(next))
+          .then((result) => {
+            if (result === false) {
+              currentLayout = previous;
+              renderControlBar();
+            }
+          })
+          .catch(() => {
+            currentLayout = previous;
+            renderControlBar();
+          });
       });
     });
 

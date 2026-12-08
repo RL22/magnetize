@@ -10,7 +10,7 @@ import { jobDir, readCurrent, readVersion, verifyVersion } from './assemble';
 import { listStoryIds, storyAssets } from './state';
 import { closeBrowser, renderHtml, renderPreview, renderSlide, renderSlideHtml, slideCount } from './preview';
 import { exportStory } from './export';
-import { activeKitDir, defaultImages, defaultImagesByRoles, KITS_DIR, loadKit, slotsFor, storyKitDir, unlockedLayouts, type Family } from './kit';
+import { activeKitDir, defaultImages, defaultImagesByRoles, KITS_DIR, layoutAllowed, loadKit, slotsFor, storyKitDir, unlockedLayouts, type Family } from './kit';
 import { patchCopySlots, type SlotPatchScope } from './copy-patch';
 import { syncKitTheme } from './kit-theme';
 import { checkKit } from './kit-tools';
@@ -34,6 +34,7 @@ import { discoverMissingMedia } from './asset-discovery';
 import { curationJob, enqueueCuration, latestCurationJob, type CurationJobState, type CurationTrigger } from './media-curate-job';
 import { computeLinkedSetInfo, unlinkVariantSlot } from './inline-guardrails';
 import { listLayoutVariants, patchPlanLayout } from './layout-variants';
+import { readSetSlots, retargetCopySection } from './layout-copy';
 import { rewriteSlot, type RewriteMode } from './slot-rewrite';
 import { reorderCarouselSlides, duplicateCarouselSlide, addCarouselSlide, deleteCarouselSlide } from './carousel-ops';
 import { sanitizeMediaPosition } from './families/shared';
@@ -209,6 +210,34 @@ function hydrateCopySpec(
   const plan = parsePlan(planText, storyId, agent, kit);
   const parsed = parseCopy(copyText, plan.items, storyId, agent, kit);
   return parsed.specs.find((s) => s.jobId === jobId) ?? null;
+}
+
+type JobStateSnapshot = Array<{ path: string; text: string }>;
+
+// The check result that points the review page at a rendered version. blockJobs() nulls it for
+// every asset when copy.md stops parsing, so a failed layout switch restores these.
+function snapshotJobState(root: string, storyId: string, agent: string): JobStateSnapshot {
+  const dir = join(root, 'jobs');
+  if (!existsSync(dir)) return [];
+  const snapshots: JobStateSnapshot = [];
+  for (const id of readdirSync(dir)) {
+    if (!/^[a-z0-9-]+$/.test(id)) continue;
+    const path = join(dir, id, 'current.json');
+    if (!existsSync(path)) continue;
+    const text = readFileSync(path, 'utf8');
+    try {
+      const parsed = JSON.parse(text) as { storyId?: string; agent?: string };
+      if (parsed.storyId !== storyId || parsed.agent !== agent) continue;
+    } catch {
+      continue;
+    }
+    snapshots.push({ path, text });
+  }
+  return snapshots;
+}
+
+function restoreJobState(snapshots: JobStateSnapshot): void {
+  for (const { path, text } of snapshots) writeFileSync(path, text);
 }
 
 function storyView(ctx: Ctx, id: string) {
@@ -517,11 +546,56 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     if (!variants.some((v) => v.id === newLayout)) {
       throw new HttpError(400, `unsupported layout "${newLayout}" for family "${current.family}"`);
     }
+    const brief = readStoryBrief(root, current.storyId);
+    const kit = loadKit(resolveKitDirForRequest(brief?.kit));
+    const family = current.family as Family;
+    if (!layoutAllowed(kit.families[family], newLayout, current.channel)) {
+      throw new HttpError(400, `layout "${newLayout}" is not available on ${current.channel}`);
+    }
     const dir = agentDir(root, current.storyId, current.agent);
     const planPath = join(dir, 'plan.md');
+    const copyPath = join(dir, 'copy.md');
     if (!existsSync(planPath)) throw new HttpError(409, 'plan.md not found');
-    const updatedPlan = patchPlanLayout(readFileSync(planPath, 'utf8'), jobId, newLayout);
+    if (!existsSync(copyPath)) throw new HttpError(409, 'copy.md not found');
+
+    // Slots are layout-specific. Retarget the copy section first: a plan whose layout expects
+    // slots the copy does not carry parses as a failure, and that blocks every asset in the
+    // story, costing the review page all of its previews.
+    const copyBefore = readFileSync(copyPath, 'utf8');
+    const spec = hydrateCopySpec(root, current.storyId, current.agent, jobId, kit);
+    let retarget;
+    try {
+      retarget = retargetCopySection({
+        md: copyBefore,
+        jobId,
+        layout: newLayout,
+        slotDefs: slotsFor(kit, family, newLayout, current.channel),
+        material: readMaterial(root, current.storyId),
+        inherited: readSetSlots(copyBefore, spec?.set),
+        brandStatIds: kit.brandSources.map((s) => s.id),
+      });
+    } catch (err) {
+      throw new HttpError(409, err instanceof Error ? err.message : String(err));
+    }
+    if (retarget.missingRequired.length) {
+      throw new HttpError(
+        409,
+        `switching to "${newLayout}" needs copy for ${retarget.missingRequired.join(', ')} — fill it in copy.md, or keep the current layout`,
+      );
+    }
+
+    const planBefore = readFileSync(planPath, 'utf8');
+    let updatedPlan: string;
+    try {
+      updatedPlan = patchPlanLayout(planBefore, jobId, newLayout);
+    } catch (err) {
+      throw new HttpError(400, err instanceof Error ? err.message : String(err));
+    }
+
+    // Any failure below restores these: a layout switch never costs the page a working preview.
+    const snapshots = snapshotJobState(root, current.storyId, current.agent);
     writeFileSync(planPath, updatedPlan);
+    writeFileSync(copyPath, retarget.md);
     appendEvent(storyDir(root, current.storyId), {
       type: 'plan.accepted',
       person: 'local',
@@ -529,7 +603,19 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
       data: { planHash: textHash(updatedPlan) },
     });
     const result = run(root, current.storyId, current.agent);
-    return { ok: result.exit === 0, exit: result.exit, out: result.out, layout: newLayout };
+    if (result.exit !== 0) {
+      writeFileSync(planPath, planBefore);
+      writeFileSync(copyPath, copyBefore);
+      restoreJobState(snapshots);
+      throw new HttpError(409, `layout switch blocked: ${result.out.split('\n')[0]}`);
+    }
+    return {
+      ok: true,
+      exit: 0,
+      out: result.out,
+      layout: newLayout,
+      copy: { carried: retarget.carried, restored: retarget.restored, seeded: retarget.seeded, stashed: retarget.stashed },
+    };
   }
   if (at(/^\/api\/jobs\/([a-z0-9-]+)\/rewrite-slot$/)) {
     const jobId = m![1];
