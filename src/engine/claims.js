@@ -416,6 +416,13 @@ function buildContext(facts, knownIssues, people, opts) {
   ].filter((p) => p && typeof p.name === 'string' && p.name);
 
   const ownerNames = new Set(brand.owners);
+  // The rule tells writers to name "the customer" — so a kit whose ownerLabel is exactly that must
+  // accept it. Onboarded kits ship no owners list, which made R-NUM-05 unsatisfiable for them.
+  const labelWords = String(brand.ownerLabel ?? '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3 && !['the', 'and', 'for', 'our', 'your', 'source'].includes(w));
+  if (labelWords.length === 1) ownerNames.add(labelWords[0]);
   for (const p of peopleAll) {
     if (/\./.test(p.name) || / from /.test(p.name)) continue;
     for (const nm of p.name.split(/\s+and\s+/)) {

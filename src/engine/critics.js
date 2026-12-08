@@ -76,9 +76,13 @@ function refusalFindings(lines, refuseToSay, footer) {
   return findings;
 }
 
-function readerFindings(text, lines, acronyms) {
+function readerFindings(text, lines, acronyms, keepAsIs = []) {
   const findings = [];
+  // A kit can declare acronyms that are the domain's own term (OASIS, HIPAA) and must never be
+  // expanded in copy aimed at people who use them daily.
+  const keep = new Set(keepAsIs.map((a) => String(a).toLowerCase()));
   for (const [acro, expansion] of Object.entries(acronyms)) {
+    if (keep.has(acro.toLowerCase())) continue;
     const match = new RegExp('\\b' + escapeRegex(acro) + '\\b').exec(text);
     if (!match) continue;
     const start = match.index;
@@ -108,11 +112,16 @@ export function runCritics(draftText, ctx = {}) {
     facts, knownIssues = [], people = [], allowedUrls = [], refuseToSay = DEFAULT_REFUSE_TO_SAY,
     acronyms = DEFAULT_ACRONYMS, skipClaims = false, brand,
   } = ctx;
+  const keepAsIs = Array.isArray(brand && brand.keepAsIs) ? brand.keepAsIs : [];
   const text = String(draftText ?? '').replace(/\r\n?/g, '\n');
   const lines = text.split('\n');
   const claims = skipClaims ? [] : check(draftText, facts, knownIssues, people, { allowedUrls, brand })
     .map((finding) => ({ ...finding, critic: 'claims', line: mapLineNumber(text, finding.sentence) }));
-  const findings = [...claims, ...refusalFindings(lines, refuseToSay, brand?.conceptFooter), ...readerFindings(text, lines, acronyms)];
+  const findings = [
+    ...claims,
+    ...refusalFindings(lines, refuseToSay, brand?.conceptFooter),
+    ...readerFindings(text, lines, acronyms, keepAsIs),
+  ];
   const blocks = findings.filter((finding) => finding.sev === 'BLOCK');
   const reviews = findings.filter((finding) => finding.sev === 'REVIEW');
   const warns = findings.filter((finding) => finding.sev === 'WARN');
