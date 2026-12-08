@@ -39,10 +39,12 @@ _Last verified: 2026-12-08 · `docs/dag-demo-e2e.md` is the plan this runbook ex
 
 | Kit | Assets | Gate | Notes |
 | --- | --- | --- | --- |
-| northstar-clinic | 40 | met | Best "everything works" kit |
-| northstar-labs | 64 | gaps | Missing 1 client.logo |
-| northstar | 27 | gaps | Missing 2 employee.avatar |
-| northstar | 26 | gaps | Only kit with `one-pager`; missing 4 product |
+| northstar-clinic | 40 | **met** | Best "everything works" kit |
+| northstar-labs | 95 | **met** | Gap closed 2026-12-08 (was missing 1 client.logo) |
+| northstar | 40 | **met** | Gap closed 2026-12-08 (was missing 2 employee.avatar) |
+| northstar | 31 | gaps | Only kit with `one-pager`; missing 2 product, 1 client.logo, 1 avatar |
+| ro | 15 | gaps | New extract; 14/20 — missing 4 product, 2 logo, 2 avatar |
+| northwind | 26 | gaps | New extract; 18/20 — missing 5 product, 4 lifestyle, 2 avatar |
 
 ## Fallbacks
 
