@@ -18,11 +18,15 @@ const fixture = flag('--fixture') ?? 'agency-a';
 const agent = (flag('--agent') ?? 'codex') as 'claude' | 'codex';
 // Same fixture text means the same story id, so a stale run can strand an accepted plan hash.
 const fresh = args.includes('--fresh');
+// The writer chooses its own assets; a print PDF needs a one-pager, so the harness can add one line.
+const withOnePager = args.includes('--with-one-pager');
 const timeoutMs = Number(flag('--timeout') ?? 900) * 1000;
 const outDir = flag('--out') ?? 'reports/demo';
 const root = join(PKG, 'data');
-const exportDir = join(tmpdir(), `magnetize-demo-export-${Date.now()}`);
+// Keep the bundle: it is the artifact a demo shows, and the PDF proof lives here.
+const exportDir = join(outDir, 'export');
 mkdirSync(outDir, { recursive: true });
+rmSync(exportDir, { recursive: true, force: true });
 mkdirSync(exportDir, { recursive: true });
 
 const started = Date.now();
@@ -95,14 +99,26 @@ try {
   await post(`/api/stories/${storyId}/confirm`, { agents: [agent] });
   log('confirmed; waiting for the plan');
 
-  const planned = await waitFor('plan', async () => {
-    const view = await get<StoryView>(`/api/stories/${storyId}`);
-    const worker = view.agents.find((a) => a.agent === agent);
-    if (worker?.run?.state === 'failed') throw new Error(`plan run failed: ${worker.run.error ?? 'see agents/${agent}/agent.log'}`);
-    // The driver writes plan.md back as its turn ends; accepting mid-run would strand the hash.
-    const settled = worker?.run?.state !== 'running' && worker?.run?.state !== 'queued';
-    return settled && worker?.plan && worker.plan.items.length > 0 ? worker.plan : null;
-  });
+  const waitForPlan = async (): Promise<{ hash: string; items: unknown[] }> =>
+    waitFor('plan', async () => {
+      const view = await get<StoryView>(`/api/stories/${storyId}`);
+      const worker = view.agents.find((a) => a.agent === agent);
+      if (worker?.run?.state === 'failed') throw new Error(`plan run failed: ${worker.run.error ?? 'see agents/${agent}/agent.log'}`);
+      // The driver writes plan.md back as its turn ends; accepting mid-run would strand the hash.
+      const settled = worker?.run?.state !== 'running' && worker?.run?.state !== 'queued';
+      return settled && worker?.plan && worker.plan.items.length > 0 ? worker.plan : null;
+    });
+
+  let planned = await waitForPlan();
+  if (withOnePager) {
+    const planPath = join(root, 'stories', storyId, 'agents', agent, 'plan.md');
+    const planText = readFileSync(planPath, 'utf8');
+    if (!/^- one-pager\b/m.test(planText)) {
+      writeFileSync(planPath, `${planText.trimEnd()}\n- one-pager · pdf · case-study · print-ready case study · one sheet a rep can leave behind\n`);
+      log('added a one-pager line to the plan (demo steering)');
+      planned = await waitForPlan();
+    }
+  }
   log(`plan ready: ${planned.items.length} items · hash ${planned.hash.slice(0, 8)}`);
 
   await post(`/api/stories/${storyId}/agents/${agent}/plan/accept`, { planHash: planned.hash });
@@ -155,18 +171,20 @@ try {
     if (previousDownloads === undefined) delete process.env.DIALED_DOWNLOADS;
     else process.env.DIALED_DOWNLOADS = previousDownloads;
   }
-  const files = readdirSync(exportDir);
+  // exportStory writes into <base>/<story>-<date>/, so read the dir it reports, not the base.
+  const files = readdirSync(exported.dir);
   const pdfs = files.filter((name) => name.endsWith('.pdf'));
   const onePagerPng = files.some((name) => name.includes('one-pager') && name.endsWith('.png'));
   report.export = { dir: exported.dir, files, pdfs, onePagerPng };
 
   for (const name of pdfs) {
-    const head = readFileSync(join(exportDir, name)).subarray(0, 5).toString('latin1');
+    const head = readFileSync(join(exported.dir, name)).subarray(0, 5).toString('latin1');
     if (head !== '%PDF-') throw new Error(`${name} is not a PDF`);
   }
+  if (withOnePager && pdfs.length === 0) throw new Error('asked for a one-pager but the export has no PDF');
   log(`exported ${files.length} file(s) · ${pdfs.length} PDF(s)`);
 
-  const manifest = JSON.parse(readFileSync(join(exportDir, 'manifest.json'), 'utf8')) as { assets: unknown[] };
+  const manifest = JSON.parse(readFileSync(join(exported.dir, 'manifest.json'), 'utf8')) as { assets: unknown[] };
   report.ok = true;
   report.manifestAssets = manifest.assets.length;
   writeFileSync(join(outDir, 'demo-run.json'), JSON.stringify(report, null, 2) + '\n');
@@ -179,6 +197,5 @@ try {
   process.exitCode = 1;
 } finally {
   await server.stop();
-  rmSync(exportDir, { recursive: true, force: true });
 }
 

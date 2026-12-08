@@ -11,8 +11,19 @@ _Last verified: 2026-12-08 · `docs/dag-demo-e2e.md` is the plan this runbook ex
    - `codex` works headless today.
    - `claude` needs a fresh login: `claude auth login` (its subscription session expires and cannot be renewed non-interactively).
 4. **A story exists** (for the review/export half) — run once if needed:
-   `bun run e2e:demo -- --kit northstar --agent codex`
-   It creates a story, generates, screenshots `/review`, approves, and exports to a temp folder.
+   `bun run e2e:demo -- --kit northstar --agent codex --fresh --with-one-pager`
+   It creates a story, generates, screenshots `/review`, approves, and leaves the bundle in `reports/demo/export/`.
+   `--with-one-pager` adds one line to the agent's plan so the demo has a print PDF to show.
+
+## Last verified run (2026-12-08)
+
+- `bun run e2e` → **PASS**, four kits, zero failed cells.
+- `bun run e2e:demo -- --kit northstar --agent codex --fresh --with-one-pager`:
+  - story `alhh-83cbfd` built from the `agency-a` fixture
+  - **6 assets** in ~110s: post-card, 5-slide carousel, og-card, banner, text, one-pager
+  - `/review` rendered with **0 console errors**
+  - **6/6 approved**, export produced **17 files**, including a native 1275×1650 `one-pager.pdf`
+- Artifacts: `reports/demo/review.png`, `reports/demo/export/` (gitignored).
 
 ## The demo (7 minutes)
 
@@ -40,6 +51,7 @@ _Last verified: 2026-12-08 · `docs/dag-demo-e2e.md` is the plan this runbook ex
 - **Gate shows gaps** → that is the point: click **Continue as is**; the choice is recorded in `media-gaps.json` (`acknowledged: true`).
 - **Sitemap crawl finds nothing** → Auto-Curate still runs on what is on disk; say "discovery is additive, never blocking".
 - **One-pager absent** → only `northstar` ships that family; do not promise PDFs on the other kits.
+- **Broken logo in a preview** → the crawler can save a UI icon as `assets/logo.svg` (Northstar did: an external sprite `<use>` ref). `bun run e2e` now fails that kit; replace the file with a wordmark before demoing.
 
 ## Known limitations (say them before someone finds them)
 
