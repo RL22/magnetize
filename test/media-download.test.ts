@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { downloadCapturedMedia } from '../src/media-download';
@@ -74,5 +74,59 @@ test('downloadCapturedMedia strips Webflow hashes, uses alt context, and dedupli
     expect(res.skipped).toBe(1);
   } finally {
     rmSync(kitDir, { recursive: true, force: true });
+  }
+});
+
+test('a curated logo is never overwritten and sprite-icon SVGs never become the logo', async () => {
+  const b64 = (svg: string) => `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+  const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1]);
+  const fetchFn: FetchFn = async () =>
+    new Response(pngBytes, { status: 200, headers: { 'content-type': 'image/png' } });
+  const logoSvg = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>').toString('base64');
+  const broken = b64('<svg xmlns="http://www.w3.org/2000/svg" aria-label="icon"><use href="/assets/spritemap.abc.svg#icon-arrow"/></svg>');
+
+  // 1. An existing logo survives a scrape.
+  const kept = mkdtempSync(join(tmpdir(), 'mag-media-logo-keep-'));
+  try {
+    mkdirSync(join(kept, 'assets'), { recursive: true });
+    writeFileSync(join(kept, 'assets', 'logo.svg'), 'KEEP');
+    const res = await downloadCapturedMedia(
+      kept,
+      [{ url: 'https://acme.example/logo.png', alt: 'Acme logo', format: 'png', role: 'company.logo' }],
+      fetchFn,
+    );
+    expect(res.saved).toHaveLength(0);
+    expect(res.skipped).toBe(1);
+    expect(readFileSync(join(kept, 'assets', 'logo.svg'), 'utf8')).toBe('KEEP');
+  } finally {
+    rmSync(kept, { recursive: true, force: true });
+  }
+
+  // 2. A sprite-icon SVG is refused instead of becoming the logo.
+  const iconKit = mkdtempSync(join(tmpdir(), 'mag-media-logo-icon-'));
+  try {
+    const res = await downloadCapturedMedia(
+      iconKit,
+      [{ url: broken, alt: 'Arrow icon', format: 'svg', role: 'company.logo' }],
+      fetchFn,
+    );
+    expect(res.saved).toHaveLength(0);
+    expect(existsSync(join(iconKit, 'assets', 'logo.svg'))).toBe(false);
+  } finally {
+    rmSync(iconKit, { recursive: true, force: true });
+  }
+
+  // 3. A self-contained SVG is accepted once.
+  const fresh = mkdtempSync(join(tmpdir(), 'mag-media-logo-fresh-'));
+  try {
+    const res = await downloadCapturedMedia(
+      fresh,
+      [{ url: logoSvg, alt: 'Acme logo', format: 'svg', role: 'company.logo' }],
+      fetchFn,
+    );
+    expect(res.saved.map((s) => s.file)).toEqual(['assets/logo.svg']);
+    expect(existsSync(join(fresh, 'assets', 'logo.svg'))).toBe(true);
+  } finally {
+    rmSync(fresh, { recursive: true, force: true });
   }
 });

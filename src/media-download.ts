@@ -1,6 +1,6 @@
 // Downloads captured site images (up to 50, parallel concurrency 8) into brand-kit/<slug>/assets/defaults/.
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isBlockedUrl, type FetchFn, type SiteImage, type SiteImageRole } from './site-crawler';
 
@@ -141,6 +141,23 @@ export function buildContextualMediaSlug(
   return desc ? `${prefix}-${desc}` : `${prefix}-${fallbackIndex}`;
 }
 
+const LOGO_FILE = /^logo\.(svg|png|jpe?g|webp|avif)$/i;
+
+/** A kit that already ships a logo keeps it: a scrape must never clobber a curated wordmark. */
+function hasExistingLogo(assetsDir: string): boolean {
+  try {
+    return readdirSync(assetsDir).some((name) => LOGO_FILE.test(name));
+  } catch {
+    return false;
+  }
+}
+
+/** Scraped icon SVGs often point at the site's sprite map, which the isolated preview blocks. */
+function usableLogoSvg(bytes: Uint8Array): boolean {
+  const text = Buffer.from(bytes.subarray(0, 8_192)).toString('utf8');
+  return !/\b(?:href|xlink:href)\s*=\s*["']\/(?!\/)/i.test(text) && !/<use\b/i.test(text);
+}
+
 export async function downloadCapturedMedia(
   kitDir: string,
   images: SiteImage[],
@@ -230,17 +247,25 @@ export async function downloadCapturedMedia(
   const usedNames = new Set<string>();
   const seenHashes = new Set<string>();
   const saved: DownloadedMediaResult['saved'] = [];
+  let logoWritten = hasExistingLogo(assetsDir);
 
   for (const item of fetched) {
     if (!item) { skipped++; continue; }
     const contentHash = createHash('sha256').update(item.bytes).digest('hex');
     if (seenHashes.has(contentHash)) { skipped++; continue; }
     seenHashes.add(contentHash);
+    const isLogo = item.role === 'company.logo' || item.role === 'brand-asset';
+    if (isLogo) {
+      // Keep a curated logo; never let a scrape replace it, and never save an unusable icon SVG.
+      if (logoWritten) { skipped++; continue; }
+      if (item.ext === 'svg' && !usableLogoSvg(item.bytes)) { skipped++; continue; }
+    }
     const count = (savedCounts[item.role] ?? 0) + 1;
     savedCounts[item.role] = count;
 
     let relPath: string;
-    if ((item.role === 'company.logo' || item.role === 'brand-asset') && count === 1) {
+    if (isLogo) {
+      logoWritten = true;
       relPath = `assets/logo.${item.ext}`;
     } else {
       const baseSlug = buildContextualMediaSlug({ url: item.url, alt: item.alt }, item.role, count);
