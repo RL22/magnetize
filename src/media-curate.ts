@@ -7,10 +7,8 @@ import { buildMediaManifest, writeMediaManifest, type MediaAssetEntry } from './
 
 export const CURATION_PROMPT_MAX_BYTES = 6000;
 export const CURATION_BATCH_SIZE = 8;
-export const MAX_CURATION_ASSETS = 24;
 export const MAX_CURATION_DECISIONS = 60;
 export const DEFAULT_CURATION_TIMEOUT_MS = 90_000;
-export const DEFAULT_CURATION_BUDGET_MS = 210_000;
 
 const MAX_SLUG_CHARS = 32;
 const MAX_REASON_CHARS = 120;
@@ -85,6 +83,13 @@ export type CurationPlan = {
   renames: CurationRename[];
 };
 
+export type CurationProgress = {
+  batch: number;
+  batches: number;
+  reviewed: number;
+  total: number;
+};
+
 export type CurationReport = {
   ok: boolean;
   durationMs: number;
@@ -96,6 +101,7 @@ export type CurationReport = {
   undecided: string[];
   deferred: string[];
   dryRun: boolean;
+  total: number;
   error?: string;
 };
 
@@ -103,9 +109,11 @@ export type CurationOptions = {
   brandName?: string;
   timeoutMs?: number;
   budgetMs?: number;
+  maxAssets?: number;
   batchSize?: number;
   dryRun?: boolean;
   execFn?: CurationExecFn;
+  onProgress?: (progress: CurationProgress) => void;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -383,13 +391,21 @@ function positiveInt(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : fallback;
 }
 
+// Caps and budgets only bite when the caller passes a positive number; anything else means "no cap".
+function positiveLimit(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+}
+
 /**
- * Runs the vision curator over up to MAX_CURATION_ASSETS assets in batches and applies the result.
+ * Runs the vision curator over the kit's media library in batches and applies the result.
  * Fails closed: any failed batch returns ok:false and leaves the library untouched.
+ * Runs the whole library unless maxAssets or budgetMs cut it short (then those files are reported as deferred).
  */
 export async function curateMedia(kitDir: string, opts: CurationOptions = {}): Promise<CurationReport> {
   const start = Date.now();
   const dryRun = opts.dryRun === true;
+  const manifest = buildMediaManifest(kitDir);
+  const total = manifest.assets.length;
   const report = (over: Partial<CurationReport>): CurationReport => ({
     ok: false,
     durationMs: Date.now() - start,
@@ -401,30 +417,37 @@ export async function curateMedia(kitDir: string, opts: CurationOptions = {}): P
     undecided: [],
     deferred: [],
     dryRun,
+    total,
     ...over,
   });
 
-  const manifest = buildMediaManifest(kitDir);
-  if (manifest.assets.length === 0) return report({ ok: true });
+  if (total === 0) return report({ ok: true });
 
   const execFn = opts.execFn;
   const delegate = execFn ? 'delegate.sh' : resolveDelegateScript();
   if (!delegate) return report({ error: 'delegate.sh is not installed' });
 
   const timeoutMs = positiveInt(opts.timeoutMs, DEFAULT_CURATION_TIMEOUT_MS);
-  const budgetMs = positiveInt(opts.budgetMs, DEFAULT_CURATION_BUDGET_MS);
+  const budgetMs = positiveLimit(opts.budgetMs);
+  const maxAssets = positiveLimit(opts.maxAssets);
   const batchSize = Math.min(positiveInt(opts.batchSize, CURATION_BATCH_SIZE), CURATION_BATCH_SIZE);
+  const onProgress = opts.onProgress;
 
   const brandName = opts.brandName?.trim() || basename(kitDir);
   const allowed = new Map(manifest.assets.map((asset) => [basename(asset.file).toLowerCase(), basename(asset.file)]));
-  const queue = manifest.assets.slice(0, MAX_CURATION_ASSETS);
+  // A prefix of the manifest, so a cursor into it is also a cursor into manifest.assets.
+  const queue = maxAssets === null ? [...manifest.assets] : manifest.assets.slice(0, maxAssets);
+  const plannedBatches = Math.ceil(queue.length / batchSize);
 
   const decisions = new Map<string, CurationDecision>();
   let batches = 0;
   let cursor = 0;
 
+  const progress = (): void => onProgress?.({ batch: batches, batches: plannedBatches, reviewed: decisions.size, total });
+  progress();
+
   while (cursor < queue.length) {
-    if (batches > 0 && Date.now() - start > budgetMs) break;
+    if (batches > 0 && budgetMs !== null && Date.now() - start > budgetMs) break;
 
     const batch = queue.slice(cursor, cursor + batchSize);
     cursor += batch.length;
@@ -454,6 +477,7 @@ export async function curateMedia(kitDir: string, opts: CurationOptions = {}): P
     for (const decision of parsed) {
       if (!decisions.has(decision.file)) decisions.set(decision.file, decision);
     }
+    progress();
   }
 
   if (decisions.size === 0) {

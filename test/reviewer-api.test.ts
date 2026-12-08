@@ -15,7 +15,10 @@ function stubs(over: Partial<ReviewerDeps> = {}) {
     pickReviewer: (writer) => ({ reviewer: writer === 'claude' ? 'codex' : 'claude', sameProvider: false, reason: 'other provider' }),
     readReview: () => null,
     runReview: async (_r, id, w) => { calls.push(`${id}:${w}`); await gate; return review; },
-    curateMedia: async () => ({ ok: true, durationMs: 0, batches: 0, reviewed: 0, kept: 0, deleted: [], renamed: [], undecided: [], deferred: [], dryRun: false }),
+    curateMedia: async () => ({ ok: true, durationMs: 0, batches: 0, reviewed: 0, kept: 0, deleted: [], renamed: [], undecided: [], deferred: [], dryRun: false, total: 0 }),
+    enqueueCuration: () => ({ jobId: 'cur-test', kitDir: '', slug: '', trigger: 'manual', state: 'queued', queuedAt: '', startedAt: null, finishedAt: null, progress: null, report: null, error: null }),
+    curationJob: () => null,
+    latestCurationJob: () => null,
     ...over,
   };
   return { deps, calls, release };
