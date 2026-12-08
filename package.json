@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "test": "bun test ./test",
-    "typecheck": "bunx tsc --noEmit"
+    "typecheck": "bunx tsc --noEmit",
+    "e2e": "bun scripts/e2e/matrix.ts",
+    "e2e:demo": "bun scripts/e2e/demo-run.ts"
   },
   "dependencies": {
     "@anthropic-ai/sandbox-runtime": "^0.0.83",
