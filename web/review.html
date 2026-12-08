@@ -303,6 +303,7 @@
       'og-card': 'Link Preview',
       carousel: 'Carousel',
       banner: 'Banner',
+      'one-pager': 'One-Pager',
       text: 'Written Copy',
     };
     const CHANNEL_LABELS = {
@@ -311,6 +312,7 @@
       email: 'Email',
       instagram: 'Instagram',
       'instagram-story': 'Instagram Story',
+      pdf: 'PDF',
       x: 'X',
     };
     function titleCaseWords(raw) {
@@ -819,6 +821,7 @@
     function defaultSizeForFamily(family) {
       if (family === 'og-card') return { width: 1200, height: 630 };
       if (family === 'banner') return { width: 1200, height: 400 };
+      if (family === 'one-pager') return { width: 1275, height: 1650 };
       return { width: 1080, height: 1350 };
     }
 

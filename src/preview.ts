@@ -85,6 +85,22 @@ export async function renderPreview(root: string, jobId: string, hash: string, k
   });
 }
 
+// PDF of the whole asset at its native page size (the print deliverable for one-pagers).
+export async function renderPdf(root: string, jobId: string, hash: string, kitDir = activeKitDir()): Promise<Uint8Array> {
+  const { spec, html } = load(root, jobId, hash, kitDir);
+  const size = spec.size ?? { width: 1275, height: 1650 };
+  return withPage(async (page) => {
+    await show(page, html, size);
+    return page.pdf({
+      width: `${size.width}px`,
+      height: `${size.height}px`,
+      printBackground: true,
+      margin: { top: '0', right: '0', bottom: '0', left: '0' },
+      preferCSSPageSize: false,
+    });
+  });
+}
+
 // One PNG per file to export: one per carousel slide, otherwise one.
 export async function renderPages(root: string, jobId: string, hash: string, kitDir = activeKitDir()): Promise<Uint8Array[]> {
   const { spec, html } = load(root, jobId, hash, kitDir);

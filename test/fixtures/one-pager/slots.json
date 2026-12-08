@@ -1,0 +1,29 @@
+{
+  "layouts": ["case-study"],
+  "channels": ["pdf", "web"],
+  "sizes": {
+    "case-study": { "width": 1275, "height": 1650 }
+  },
+  "layers": { "surfaces": ["cream", "white"], "defaultSurface": "cream", "backdrop": "none" },
+  "layoutMeta": {
+    "case-study": { "defaultSurface": "cream", "backdrop": "none", "description": "Portrait 1275x1650 case-study sheet" }
+  },
+  "slots": [
+    { "name": "headline", "kind": "free", "maxLen": 95, "required": true },
+    { "name": "subhead", "kind": "free", "maxLen": 110, "required": true },
+    { "name": "atAGlance", "kind": "free", "maxLen": 500, "required": true },
+    { "name": "metric1Value", "kind": "free", "maxLen": 24, "required": true },
+    { "name": "metric1Label", "kind": "free", "maxLen": 65, "required": true },
+    { "name": "metric2Value", "kind": "free", "maxLen": 24 },
+    { "name": "metric2Label", "kind": "free", "maxLen": 65 },
+    { "name": "quote", "kind": "quote-id", "required": true },
+    { "name": "attribution", "kind": "free", "maxLen": 80 },
+    { "name": "challenges", "kind": "free", "maxLen": 700, "required": true },
+    { "name": "solutions", "kind": "free", "maxLen": 700, "required": true },
+    { "name": "benefits", "kind": "free", "maxLen": 900, "required": true },
+    { "name": "partnerLogo", "kind": "image", "mediaRoles": ["client.logo"] },
+    { "name": "ctaLabel", "kind": "free", "maxLen": 45 },
+    { "name": "link", "kind": "url", "required": true },
+    { "name": "altText", "kind": "free", "maxLen": 250, "required": true }
+  ]
+}

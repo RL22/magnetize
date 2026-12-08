@@ -6,7 +6,7 @@ import { appendEvent } from './store';
 import { readMaterial, storyDir } from './source';
 import { readVersion, verifyVersion } from './assemble';
 import { approvedAssets } from './state';
-import { renderPages } from './preview';
+import { renderPages, renderPdf } from './preview';
 import { LABEL } from './families/shared';
 import { loadKit, storyKitDir } from './kit';
 
@@ -70,6 +70,8 @@ export async function exportStory(root: string, storyId: string, out?: string): 
     } else {
       const pages = await renderPages(root, jobId, hash, kitDir);
       pages.forEach((png, i) => written.push(save(pages.length > 1 ? `${name}-${i + 1}.png` : `${name}.png`, png)));
+      // A one-pager is a print deliverable: ship the native-size PDF beside the PNG.
+      if (spec.family === 'one-pager') written.push(save(`${name}.pdf`, await renderPdf(root, jobId, hash, kitDir)));
       written.push(save(`${name}.md`, [`Alt text: ${v.altText}`, '', `Link: ${utmLink(v.link, spec.channel, storyId)}`, ''].join('\n')));
     }
     assets.push({ jobId, agent: spec.agent, hash, family: spec.family, channel: spec.channel, files: written });
