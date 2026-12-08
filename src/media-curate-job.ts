@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
 import { curateMedia, type CurationOptions, type CurationProgress, type CurationReport } from './media-curate';
 
-export type CurationTrigger = 'extraction' | 'upload' | 'manual';
+export type CurationTrigger = 'extraction' | 'upload' | 'manual' | 'gap-crawl';
 export type CurationJobState = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
 
 export type CurationJob = {

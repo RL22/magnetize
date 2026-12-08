@@ -726,6 +726,21 @@
           <div id="smoke-gallery" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
         </div>
 
+        <!-- Media gate: slot-ready coverage is advisory. Only the 8-item completeness rule governs approval. -->
+        <div id="media-gate-panel" class="hidden card p-3.5 space-y-2" role="status" aria-live="polite">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0 space-y-1">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Media Library</div>
+              <p id="media-gate-line" class="text-xs font-semibold"></p>
+              <p id="media-gate-detail" class="text-[11px] text-muted-foreground"></p>
+            </div>
+            <div id="media-gate-actions" class="hidden flex-wrap items-center gap-2 shrink-0">
+              <button id="media-gap-crawl-btn" type="button" class="btn-aa text-xs">Scan sitemap for more</button>
+              <a id="media-library-link" class="btn-aa text-xs" href="/media">Open Media library</a>
+            </div>
+          </div>
+        </div>
+
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
           <button type="button" class="btn-aa" data-nav="2">← Edit Identity</button>
           <div class="flex flex-wrap items-center gap-3">
@@ -2166,6 +2181,142 @@
       el.classList.remove('hidden');
     }
 
+    // --- Step 7: Media gate — 20 counted slot-ready assets, advisory only (never blocks approval) ---
+    const GATE_ROLE_LABELS = {
+      product: 'product',
+      lifestyle: 'lifestyle',
+      decoration: 'decoration',
+      'client.logo': 'client logo',
+      'employee.avatar': 'avatar',
+    };
+    const GATE_POLL_MS = 2000;
+    let mediaGate = null;
+    let gatePollId = null;
+    let gatePollInFlight = false;
+
+    const gateSlug = () => (savedKit && typeof savedKit.slug === 'string' ? savedKit.slug : '');
+
+    function gateHeadline(gate) {
+      const refs = Number(gate.refs) || 0;
+      const refsPart = refs ? ` · ${refs} OG ref${refs === 1 ? '' : 's'}` : '';
+      if (gate.ok === true) return `Media library ready — ${Number(gate.counted) || 0} slot-ready assets${refsPart}`;
+      const deficits = Array.isArray(gate.deficits) ? gate.deficits : [];
+      const missingPart = deficits.length
+        ? ` — missing ${deficits.map((d) => `${Number(d.missing) || 0} ${GATE_ROLE_LABELS[d.role] || d.role}`).join(', ')}`
+        : '';
+      const counted = Number(gate.counted) || 0;
+      const min = Number(gate.minTotal) || 0;
+      // "23/20" reads like a bug: once the volume floor is met, show the volume alone.
+      const head = counted >= min ? `Media library ${counted} slot-ready` : `Media library ${counted}/${min} slot-ready`;
+      return `${head}${missingPart}${refsPart}${refs ? ' (not counted)' : ''}`;
+    }
+
+    function renderMediaGate(gate) {
+      const panel = $('media-gate-panel');
+      mediaGate = gate && typeof gate === 'object' ? gate : null;
+      if (!mediaGate) {
+        panel.classList.add('hidden');
+        return;
+      }
+      const ok = mediaGate.ok === true;
+      panel.classList.remove('hidden');
+      panel.classList.toggle('border-emerald-300/70', ok);
+      panel.classList.toggle('bg-emerald-50/40', ok);
+      panel.classList.toggle('border-amber-300/80', !ok);
+      panel.classList.toggle('bg-amber-50/40', !ok);
+      $('media-gate-line').textContent = gateHeadline(mediaGate);
+      $('media-gate-line').className = ok ? 'text-xs font-semibold text-emerald-900' : 'text-xs font-semibold text-amber-900';
+      $('media-gate-detail').textContent = ok ? '' : 'Upload more, scan the sitemap, or continue as is — media never blocks approval.';
+      const actions = $('media-gate-actions');
+      actions.classList.toggle('hidden', ok);
+      actions.classList.toggle('flex', !ok);
+      $('media-library-link').href = `/media?kit=${encodeURIComponent(gateSlug())}`;
+    }
+
+    function stopGatePolling() {
+      if (gatePollId !== null) {
+        clearInterval(gatePollId);
+        gatePollId = null;
+      }
+    }
+
+    function setGapCrawlBusy(busy) {
+      const btn = $('media-gap-crawl-btn');
+      btn.disabled = busy;
+      btn.textContent = busy ? 'Scanning sitemap…' : 'Scan sitemap for more';
+    }
+
+    function gateProgressText(job) {
+      if (job && job.state === 'queued') return 'Sitemap scan queued…';
+      const p = job && job.progress;
+      if (!p) return 'Scanning the sitemap, then curating what it found…';
+      return `Scanning and curating… ${Number(p.reviewed) || 0} of ${Number(p.total) || 0}`;
+    }
+
+    async function refetchMediaGate(slug) {
+      try {
+        const res = await fetch(`/api/brand-kit?kit=${encodeURIComponent(slug)}`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        const gate = data && data.mediaGate ? data.mediaGate : null;
+        if (gate) renderMediaGate(gate);
+        return gate;
+      } catch {
+        return null;
+      }
+    }
+
+    async function pollMediaGateJob(slug) {
+      if (gatePollInFlight) return;
+      gatePollInFlight = true;
+      try {
+        const res = await fetch(`/api/media/curate?kit=${encodeURIComponent(slug)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not read the media job');
+        const job = data.job || null;
+        if (job && (job.state === 'queued' || job.state === 'running')) {
+          $('media-gate-detail').textContent = gateProgressText(job);
+          return;
+        }
+        stopGatePolling();
+        await refetchMediaGate(slug);
+        setGapCrawlBusy(false);
+        if (job && job.state === 'failed') {
+          $('media-gate-detail').textContent = `${job.error || 'The sitemap scan failed'} — nothing was lost; upload more or continue as is.`;
+        }
+      } catch (err) {
+        stopGatePolling();
+        setGapCrawlBusy(false);
+        $('media-gate-detail').textContent = (err && err.message) || 'Could not read the media job.';
+      } finally {
+        gatePollInFlight = false;
+      }
+    }
+
+    function startGatePolling(slug) {
+      stopGatePolling();
+      setGapCrawlBusy(true);
+      $('media-gate-detail').textContent = 'Reading the sitemap, then crawling pages likely to hold the missing types…';
+      void pollMediaGateJob(slug);
+      gatePollId = setInterval(() => { void pollMediaGateJob(slug); }, GATE_POLL_MS);
+    }
+
+    $('media-gap-crawl-btn').addEventListener('click', async () => {
+      const slug = gateSlug();
+      if (!slug) return;
+      setGapCrawlBusy(true);
+      $('media-gate-detail').textContent = 'Reading the sitemap, then crawling pages likely to hold the missing types…';
+      try {
+        const res = await fetch('/api/media/gap-crawl', { method: 'POST', headers, body: JSON.stringify({ kit: slug }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not start the sitemap scan');
+        startGatePolling(slug);
+      } catch (err) {
+        setGapCrawlBusy(false);
+        $('media-gate-detail').textContent = `${(err && err.message) || 'Could not start the sitemap scan'} — upload more on the Media library instead.`;
+      }
+    });
+
     async function saveAndCheckKit() {
       const brandName = $('brand-name').value.trim();
       if (!brandName) { $('step6-save-status').textContent = 'Enter your brand name in Step 2 first.'; return; }
@@ -2269,6 +2420,9 @@
 
         goStep(7);
         renderMediaCurationStatus(data.mediaCuration);
+        renderMediaGate(data.mediaGate || null);
+        // The save itself may have queued a curation job; refetch the gate once it settles.
+        if (data.mediaCuration && data.mediaCuration.jobId) startGatePolling(data.slug);
       } catch (err) {
         $('step6-save-status').textContent = `Save failed: ${err?.message || 'Local server unreachable.'}`;
       } finally {
@@ -2285,15 +2439,20 @@
     });
 
     // --- Approve Brand Kit -> Activate Kit -> Route to /review?kit=<slug>&new=1 ---
+    // A short media library never blocks this: the 8-item completeness rule owns the button's enabled state.
     $('approve-kit-btn').addEventListener('click', async () => {
       if (!savedKit) return;
+      const gate = mediaGate;
+      const acknowledgeGaps = !!gate && gate.ok !== true;
+      if (acknowledgeGaps && !window.confirm(`Media is at ${Number(gate.counted) || 0}/${Number(gate.minTotal) || 0} slot-ready. Continue as is?`)) return;
       $('approve-kit-btn').disabled = true;
       $('step7-status').textContent = 'Activating brand kit…';
       try {
         const samples = [...document.querySelectorAll('.sample-item')].map((el) => el.value.trim()).filter(Boolean);
         // 1. Activate kit for /review
+        const activateBody = acknowledgeGaps ? { slug: savedKit.slug, acknowledgeGaps: true } : { slug: savedKit.slug };
         const actRes = await fetch('/api/onboarding/activate-kit', {
-          method: 'POST', headers, body: JSON.stringify({ slug: savedKit.slug }),
+          method: 'POST', headers, body: JSON.stringify(activateBody),
         });
         const actData = await actRes.json();
         // 2. Also notify bridge listener if running under `cli bridge`

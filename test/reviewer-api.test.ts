@@ -19,6 +19,8 @@ function stubs(over: Partial<ReviewerDeps> = {}) {
     enqueueCuration: () => ({ jobId: 'cur-test', kitDir: '', slug: '', trigger: 'manual', state: 'queued', queuedAt: '', startedAt: null, finishedAt: null, progress: null, report: null, error: null }),
     curationJob: () => null,
     latestCurationJob: () => null,
+    mediaGateForKit: () => ({ ok: true, counted: 20, minTotal: 20, total: 20, refs: 0, roles: [], deficits: [], summary: '20/20 slot-ready — every role met · 0 OG refs' }),
+    discoverMissingMedia: async () => ({ pages: [], saved: 0, skipped: 0, sitemapUrl: null }),
     ...over,
   };
   return { deps, calls, release };

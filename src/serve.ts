@@ -29,6 +29,8 @@ import { collectCampaignTraces, buildBrandOntology } from './traces';
 import { buildScopedChangeDirective } from './fast-critic';
 import { buildMediaManifest, writeMediaManifest } from './media-manifest';
 import { curateMedia } from './media-curate';
+import { mediaGateForKit } from './media-gate';
+import { discoverMissingMedia } from './asset-discovery';
 import { curationJob, enqueueCuration, latestCurationJob, type CurationJobState, type CurationTrigger } from './media-curate-job';
 import { computeLinkedSetInfo, unlinkVariantSlot } from './inline-guardrails';
 import { listLayoutVariants, patchPlanLayout } from './layout-variants';
@@ -52,9 +54,12 @@ export type ReviewerDeps = {
   readReview: typeof runner.readReview; runReview: typeof runner.runReview;
   curateMedia: typeof curateMedia;
   enqueueCuration: typeof enqueueCuration; curationJob: typeof curationJob; latestCurationJob: typeof latestCurationJob;
+  mediaGateForKit: typeof mediaGateForKit; discoverMissingMedia: typeof discoverMissingMedia;
 };
 type Ctx = { root: string; deps: ReviewerDeps; reviewing: Set<string>; bridge: BridgeHooks };
-const realDeps: ReviewerDeps = { ...detect, ...runner, curateMedia, enqueueCuration, curationJob, latestCurationJob };
+const realDeps: ReviewerDeps = {
+  ...detect, ...runner, curateMedia, enqueueCuration, curationJob, latestCurationJob, mediaGateForKit, discoverMissingMedia,
+};
 const PROVIDER_LIST: readonly string[] = ['claude', 'codex', 'agy'];
 
 const PKG = resolve(import.meta.dir, '..');
@@ -68,7 +73,7 @@ class AcceptedReply {
   constructor(public payload: unknown) {}
 }
 
-const TRIGGERS: readonly CurationTrigger[] = ['extraction', 'upload', 'manual'];
+const TRIGGERS: readonly CurationTrigger[] = ['extraction', 'upload', 'manual', 'gap-crawl'];
 
 function curationTrigger(value: unknown): CurationTrigger {
   return typeof value === 'string' && (TRIGGERS as readonly string[]).includes(value) ? (value as CurationTrigger) : 'manual';
@@ -349,7 +354,8 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
   if (method === 'GET') {
     if (path === '/api/brand-kit') {
       const requestedSlug = searchParams?.get('kit');
-      const kit = loadKit(resolveKitDirForRequest(requestedSlug));
+      const kitDir = resolveKitDirForRequest(requestedSlug);
+      const kit = loadKit(kitDir);
       let audiences: string[] = [];
       let oneLiner = '';
       let offerings: string[] = [];
@@ -377,6 +383,7 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
         offerings,
         kits: listInstalledKits(),
         mode: ctx.bridge.onBridgeSubmit ? 'bridge' : 'serve',
+        mediaGate: deps.mediaGateForKit(kitDir),
         unlockedLayouts: Object.fromEntries(
           (['og-card', 'post-card', 'carousel', 'banner', 'one-pager', 'text'] as Family[]).map((f) => [f, unlockedLayouts(kit, f)]),
         ),
@@ -396,6 +403,7 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
         brandName: kit.config.brandName,
         kits: listInstalledKits(),
         assets: manifest.assets,
+        mediaGate: deps.mediaGateForKit(kitDir),
       };
     }
     if (path === '/api/traces') {
@@ -741,7 +749,18 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     process.env.MAGNETIZE_KIT = slug;
     process.env.DIALED_KIT = slug;
     process.env.DIALED_BRAND_KIT = dir;
-    return { ok: true, slug, kitDir: dir, reviewUrl: `/review?kit=${encodeURIComponent(slug)}&new=1` };
+    // Media gaps are advisory: activation always succeeds and records what the human acknowledged.
+    const mediaGate = deps.mediaGateForKit(dir);
+    const gapsAcknowledged = body.acknowledgeGaps === true;
+    if (!mediaGate.ok) {
+      try {
+        writeFileSync(
+          join(dir, 'media-gaps.json'),
+          JSON.stringify({ at: new Date().toISOString(), acknowledged: gapsAcknowledged, gate: mediaGate }, null, 2) + '\n',
+        );
+      } catch {}
+    }
+    return { ok: true, slug, kitDir: dir, reviewUrl: `/review?kit=${encodeURIComponent(slug)}&new=1`, mediaGate, gapsAcknowledged };
   }
   if (path === '/api/onboarding/parse-guide') {
     const filename = need(body.filename, 'filename');
@@ -944,6 +963,8 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
         mediaCuration = null;
       }
     }
+    // The saved kit's readiness is reported, never enforced: onboarding can finish with media gaps.
+    const mediaGate = deps.mediaGateForKit(dir);
     return {
       slug,
       kitDir: dir,
@@ -952,6 +973,7 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
       completeness,
       contrastReport,
       mediaCuration,
+      mediaGate,
     };
   }
   if (path === '/api/media/reclassify') {
@@ -1025,6 +1047,26 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     const job = deps.enqueueCuration(kitDir, {
       trigger: curationTrigger(body.trigger),
       runner: deps.curateMedia,
+      brandName: kit.config.brandName,
+    });
+    return new AcceptedReply({ job, reused: before?.jobId === job.jobId });
+  }
+  if (path === '/api/media/gap-crawl') {
+    const slug = need(body.kit, 'kit').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new HttpError(400, 'invalid kit');
+    const kitDir = resolveKitDirForRequest(slug);
+    const kit = loadKit(kitDir);
+    const before = deps.latestCurationJob(kitDir);
+    // Discovery runs inside the job and never throws: a failed crawl still curates the media already on disk.
+    const job = deps.enqueueCuration(kitDir, {
+      trigger: 'gap-crawl',
+      runner: async (dir, opts) => {
+        try {
+          const gate = deps.mediaGateForKit(dir);
+          if (gate.deficits.length) await deps.discoverMissingMedia(dir, gate.deficits);
+        } catch {}
+        return deps.curateMedia(dir, opts);
+      },
       brandName: kit.config.brandName,
     });
     return new AcceptedReply({ job, reused: before?.jobId === job.jobId });

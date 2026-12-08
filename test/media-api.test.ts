@@ -1,6 +1,6 @@
 // Job-API behaviour for media curation plus the onboarding save-kit triggers.
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { serve, type ReviewerDeps } from '../src/serve';
@@ -16,6 +16,7 @@ import {
   type EnqueueOptions,
 } from '../src/media-curate-job';
 import type { MediaAssetEntry } from '../src/media-manifest';
+import type { MediaGate } from '../src/media-gate';
 
 const doneReport: CurationReport = {
   ok: true,
@@ -33,6 +34,37 @@ const doneReport: CurationReport = {
 
 const PNG_1X1 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+const metGate = (): MediaGate => ({
+  ok: true,
+  counted: 22,
+  minTotal: 20,
+  total: 26,
+  refs: 4,
+  roles: [
+    { role: 'product', have: 6, need: 6, missing: 0, met: true },
+    { role: 'lifestyle', have: 6, need: 6, missing: 0, met: true },
+  ],
+  deficits: [],
+  summary: '22/20 slot-ready — every role met · 4 OG refs',
+});
+
+const gapGate = (): MediaGate => ({
+  ok: false,
+  counted: 16,
+  minTotal: 20,
+  total: 20,
+  refs: 2,
+  roles: [
+    { role: 'product', have: 4, need: 6, missing: 2, met: false },
+    { role: 'lifestyle', have: 4, need: 6, missing: 2, met: false },
+  ],
+  deficits: [
+    { role: 'product', have: 4, need: 6, missing: 2, met: false },
+    { role: 'lifestyle', have: 4, need: 6, missing: 2, met: false },
+  ],
+  summary: '16/20 slot-ready — missing 2 product, 2 lifestyle · 2 OG refs',
+});
 
 const queuedJob = (kitDir: string, trigger: CurationTrigger = 'manual', jobId = 'job-queued-1'): CurationJob => ({
   jobId,
@@ -59,6 +91,8 @@ const deps = (over: Partial<ReviewerDeps> = {}): ReviewerDeps => ({
   enqueueCuration,
   curationJob,
   latestCurationJob,
+  mediaGateForKit: () => metGate(),
+  discoverMissingMedia: async () => ({ pages: [], saved: 0, skipped: 0, sitemapUrl: null }),
   ...over,
 });
 
@@ -70,7 +104,12 @@ const tempRoot = (): string => {
   return dir;
 };
 
+// activate-kit sets the active kit in process.env; a leak here breaks every later test file.
+const ENV_KEYS = ['MAGNETIZE_HOME', 'MAGNETIZE_KIT', 'DIALED_KIT', 'DIALED_BRAND_KIT'] as const;
+let envSnapshot: Array<[string, string | undefined]> = [];
+
 beforeEach(() => {
+  envSnapshot = ENV_KEYS.map((key) => [key, process.env[key]]);
   resetCurationJobs();
 });
 
@@ -79,6 +118,10 @@ afterEach(async () => {
   resetCurationJobs();
   while (servers.length) await servers.pop()!.stop();
   while (roots.length) rmSync(roots.pop()!, { recursive: true, force: true });
+  for (const [key, value] of envSnapshot) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
 });
 
 const start = (d: ReviewerDeps) => {
@@ -240,9 +283,13 @@ test('saving a kit with an uploaded default image enqueues an upload curation jo
     const data = (await res.json()) as {
       slug: string;
       kitDir: string;
+      mediaGate: MediaGate;
       mediaCuration: { jobId: string; state: string; slug: string; url: string } | null;
     };
 
+    expect(data.mediaGate.ok).toBe(true);
+    expect(data.mediaGate.minTotal).toBe(20);
+    expect(data.mediaGate.summary).toContain('slot-ready');
     expect(data.mediaCuration).toEqual({
       jobId: 'job-upload-1',
       state: 'queued',
@@ -329,4 +376,247 @@ test('a failing enqueue leaves the save successful with mediaCuration null', asy
     if (previousHome === undefined) delete process.env.MAGNETIZE_HOME;
     else process.env.MAGNETIZE_HOME = previousHome;
   }
+});
+
+
+test('GET /api/brand-kit and GET /api/media report mediaGate for the resolved kit', async () => {
+  const asked: string[] = [];
+  const s = start(
+    deps({
+      mediaGateForKit: (kitDir) => {
+        asked.push(kitDir);
+        return gapGate();
+      },
+    }),
+  );
+
+  const brandRes = await fetch(`${s.url}/api/brand-kit?kit=sample`);
+  expect(brandRes.status).toBe(200);
+  const brand = (await brandRes.json()) as { slug: string; mediaGate: MediaGate };
+  expect(brand.slug).toBe('sample');
+  expect(brand.mediaGate).toEqual(gapGate());
+
+  const mediaRes = await fetch(`${s.url}/api/media?kit=sample`);
+  expect(mediaRes.status).toBe(200);
+  const media = (await mediaRes.json()) as { slug: string; mediaGate: MediaGate; assets: unknown[] };
+  expect(media.slug).toBe('sample');
+  expect(media.mediaGate).toEqual(gapGate());
+  expect(Array.isArray(media.assets)).toBe(true);
+
+  // Both reads score the same resolved kit directory the response describes.
+  expect(asked.length).toBe(2);
+  expect(asked.every((dir) => dir.endsWith('/sample'))).toBe(true);
+});
+
+const activateHome = (): string => {
+  const home = tempRoot();
+  process.env.MAGNETIZE_HOME = home;
+  mkdirSync(join(home, 'brand-kit', 'acme-gaps'), { recursive: true });
+  return home;
+};
+
+type ActivateReply = {
+  ok: boolean;
+  slug: string;
+  kitDir: string;
+  reviewUrl: string;
+  mediaGate: MediaGate;
+  gapsAcknowledged: boolean;
+};
+
+test('activate-kit returns the gate and records unacknowledged gaps without blocking', async () => {
+  const previousHome = process.env.MAGNETIZE_HOME;
+  const home = activateHome();
+  const server = serve(tempRoot(), 0, deps({ mediaGateForKit: () => gapGate() }));
+  servers.push(server);
+
+  try {
+    const res = await post(server.url, '/api/onboarding/activate-kit', { slug: 'acme-gaps' });
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as ActivateReply;
+    expect(data.ok).toBe(true);
+    expect(data.slug).toBe('acme-gaps');
+    expect(data.kitDir).toBe(join(home, 'brand-kit', 'acme-gaps'));
+    expect(data.reviewUrl).toBe('/review?kit=acme-gaps&new=1');
+    expect(data.mediaGate.ok).toBe(false);
+    expect(data.mediaGate.deficits.map((d) => d.role)).toEqual(['product', 'lifestyle']);
+    expect(data.gapsAcknowledged).toBe(false);
+
+    const gaps = JSON.parse(readFileSync(join(data.kitDir, 'media-gaps.json'), 'utf8')) as {
+      at: string;
+      acknowledged: boolean;
+      gate: MediaGate;
+    };
+    expect(gaps.acknowledged).toBe(false);
+    expect(gaps.gate).toEqual(gapGate());
+    expect(Number.isNaN(Date.parse(gaps.at))).toBe(false);
+  } finally {
+    if (previousHome === undefined) delete process.env.MAGNETIZE_HOME;
+    else process.env.MAGNETIZE_HOME = previousHome;
+  }
+});
+
+test('activate-kit records an acknowledged gap and still succeeds', async () => {
+  const previousHome = process.env.MAGNETIZE_HOME;
+  const home = activateHome();
+  const server = serve(tempRoot(), 0, deps({ mediaGateForKit: () => gapGate() }));
+  servers.push(server);
+
+  try {
+    const res = await post(server.url, '/api/onboarding/activate-kit', { slug: 'acme-gaps', acknowledgeGaps: true });
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as ActivateReply;
+    expect(data.gapsAcknowledged).toBe(true);
+    expect(data.mediaGate.ok).toBe(false);
+
+    const gaps = JSON.parse(readFileSync(join(home, 'brand-kit', 'acme-gaps', 'media-gaps.json'), 'utf8')) as {
+      acknowledged: boolean;
+      gate: MediaGate;
+    };
+    expect(gaps.acknowledged).toBe(true);
+    expect(gaps.gate.ok).toBe(false);
+  } finally {
+    if (previousHome === undefined) delete process.env.MAGNETIZE_HOME;
+    else process.env.MAGNETIZE_HOME = previousHome;
+  }
+});
+
+test('activate-kit writes no media-gaps.json when the gate is met', async () => {
+  const previousHome = process.env.MAGNETIZE_HOME;
+  const home = activateHome();
+  const server = serve(tempRoot(), 0, deps({ mediaGateForKit: () => metGate() }));
+  servers.push(server);
+
+  try {
+    const res = await post(server.url, '/api/onboarding/activate-kit', { slug: 'acme-gaps' });
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as ActivateReply;
+    expect(data.mediaGate.ok).toBe(true);
+    expect(data.gapsAcknowledged).toBe(false);
+    expect(existsSync(join(home, 'brand-kit', 'acme-gaps', 'media-gaps.json'))).toBe(false);
+  } finally {
+    if (previousHome === undefined) delete process.env.MAGNETIZE_HOME;
+    else process.env.MAGNETIZE_HOME = previousHome;
+  }
+});
+
+test('POST /api/media/gap-crawl answers 202 and its runner discovers before curating', async () => {
+  const calls: string[] = [];
+  const discovered: Array<{ kitDir: string; roles: string[] }> = [];
+  const enqueued: EnqueueOptions[] = [];
+  const s = start(
+    deps({
+      mediaGateForKit: () => gapGate(),
+      discoverMissingMedia: async (kitDir, deficits) => {
+        calls.push('discover');
+        discovered.push({ kitDir, roles: deficits.map((d) => d.role) });
+        return { pages: ['https://acme.test/about'], saved: 3, skipped: 1, sitemapUrl: 'https://acme.test/sitemap.xml' };
+      },
+      curateMedia: async () => {
+        calls.push('curate');
+        return doneReport;
+      },
+      enqueueCuration: (kitDir, opts = {}) => {
+        enqueued.push(opts);
+        return queuedJob(kitDir, opts.trigger ?? 'manual', 'job-gap-1');
+      },
+      latestCurationJob: () => null,
+    }),
+  );
+
+  const res = await post(s.url, '/api/media/gap-crawl', { kit: 'sample' });
+  expect(res.status).toBe(202);
+  const data = (await res.json()) as { job: CurationJob; reused: boolean };
+  expect(data.reused).toBe(false);
+  expect(data.job.jobId).toBe('job-gap-1');
+  expect(data.job.state).toBe('queued');
+  expect(data.job.trigger).toBe('gap-crawl');
+
+  // The route never awaits the job: nothing has run yet.
+  expect(calls).toEqual([]);
+  expect(enqueued.length).toBe(1);
+  expect(enqueued[0]!.trigger).toBe('gap-crawl');
+  expect(typeof enqueued[0]!.brandName).toBe('string');
+  const run = enqueued[0]!.runner;
+  expect(typeof run).toBe('function');
+
+  const report = await run!(data.job.kitDir, {});
+  expect(report.ok).toBe(true);
+  expect(calls).toEqual(['discover', 'curate']);
+  expect(discovered).toEqual([{ kitDir: data.job.kitDir, roles: ['product', 'lifestyle'] }]);
+});
+
+test('the gap-crawl runner skips discovery when the gate has no deficits', async () => {
+  const calls: string[] = [];
+  const enqueued: EnqueueOptions[] = [];
+  const s = start(
+    deps({
+      mediaGateForKit: () => metGate(),
+      discoverMissingMedia: async () => {
+        calls.push('discover');
+        return { pages: [], saved: 0, skipped: 0, sitemapUrl: null };
+      },
+      curateMedia: async () => {
+        calls.push('curate');
+        return doneReport;
+      },
+      enqueueCuration: (kitDir, opts = {}) => {
+        enqueued.push(opts);
+        return queuedJob(kitDir, opts.trigger ?? 'manual', 'job-gap-met');
+      },
+    }),
+  );
+
+  expect((await post(s.url, '/api/media/gap-crawl', { kit: 'sample' })).status).toBe(202);
+  const report = await enqueued[0]!.runner!('/kit/path', {});
+  expect(report.ok).toBe(true);
+  expect(calls).toEqual(['curate']);
+});
+
+test('a throwing discovery still curates the media already on disk', async () => {
+  const calls: string[] = [];
+  const enqueued: EnqueueOptions[] = [];
+  const s = start(
+    deps({
+      mediaGateForKit: () => gapGate(),
+      discoverMissingMedia: async () => {
+        calls.push('discover');
+        throw new Error('crawl exploded');
+      },
+      curateMedia: async () => {
+        calls.push('curate');
+        return doneReport;
+      },
+      enqueueCuration: (kitDir, opts = {}) => {
+        enqueued.push(opts);
+        return queuedJob(kitDir, opts.trigger ?? 'manual', 'job-gap-2');
+      },
+    }),
+  );
+
+  const res = await post(s.url, '/api/media/gap-crawl', { kit: 'sample' });
+  expect(res.status).toBe(202);
+  const run = enqueued[0]!.runner;
+  expect(typeof run).toBe('function');
+
+  const report = await run!('/kit/path', {});
+  expect(report.ok).toBe(true);
+  expect(calls).toEqual(['discover', 'curate']);
+});
+
+test('gap-crawl rejects a malformed kit slug before anything is enqueued', async () => {
+  const enqueued: string[] = [];
+  const s = start(
+    deps({
+      enqueueCuration: (kitDir, opts = {}) => {
+        enqueued.push(kitDir);
+        return queuedJob(kitDir, opts.trigger ?? 'manual');
+      },
+    }),
+  );
+
+  expect((await post(s.url, '/api/media/gap-crawl', { kit: '../etc' })).status).toBe(400);
+  expect((await post(s.url, '/api/media/gap-crawl', {})).status).toBe(400);
+  expect((await post(s.url, '/api/media/gap-crawl', { kit: 'Not A Slug' })).status).toBe(400);
+  expect(enqueued.length).toBe(0);
 });
