@@ -28,7 +28,7 @@ export type SurfaceRef =
 
 export type BackdropNode = {
   type: 'Backdrop';
-  kind: 'none' | 'brand-gradient' | 'mesh' | 'photo-bleed' | 'grid-paper' | 'acoustic-matrix';
+  kind: 'none' | 'brand-gradient' | 'mesh' | 'photo-bleed' | 'grid-paper' | 'stripe-bars';
   opacity?: number;
   scrim?: number;
   mediaSlot?: string;
@@ -594,9 +594,9 @@ function renderNode(
         const gridBg = `linear-gradient(to right, ${lineColor} 1px, transparent 1px), linear-gradient(to bottom, ${lineColor} 1px, transparent 1px)`;
         return `<div class="bp-backdrop" data-primitive="Backdrop" data-kind="grid-paper" style="background-image:${gridBg};background-size:60px 60px;"></div>`;
       }
-      if (node.kind === 'acoustic-matrix') {
+      if (node.kind === 'stripe-bars') {
         const stripe = `repeating-linear-gradient(90deg, ${surfaceCtx.accent} 0 28px, ${surfaceCtx.primary} 28px 44px, transparent 44px 52px)`;
-        return `<div class="bp-backdrop" data-primitive="Backdrop" data-kind="acoustic-matrix" style="height:8px;bottom:auto;background:${stripe};opacity:${clamp(node.opacity ?? 1, 0.2, 1)};"></div>`;
+        return `<div class="bp-backdrop" data-primitive="Backdrop" data-kind="stripe-bars" style="height:8px;bottom:auto;background:${stripe};opacity:${clamp(node.opacity ?? 1, 0.2, 1)};"></div>`;
       }
       // photo-bleed
       const media = node.mediaSlot
