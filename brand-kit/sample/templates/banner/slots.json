@@ -56,6 +56,18 @@
       "help": "Product UI screenshot (default:product-*)."
     },
     {
+      "name": "mediaPosition",
+      "kind": "media-position",
+      "maxLen": 24,
+      "required": false,
+      "help": "Optional focal point for the image, e.g. \"50% 30%\" (default: centre).",
+      "layouts": [
+        "co-brand",
+        "header",
+        "product-strip"
+      ]
+    },
+    {
       "name": "altText",
       "kind": "free",
       "maxLen": 250,

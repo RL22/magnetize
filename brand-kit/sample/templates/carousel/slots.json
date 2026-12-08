@@ -1,22 +1,137 @@
 {
   "slots": [
-    { "name": "eyebrow", "kind": "free", "maxLen": 40 },
-    { "name": "title", "kind": "free", "maxLen": 80, "required": true },
-    { "name": "surface", "kind": "enum", "values": ["alabaster", "night", "cream"], "required": false, "layouts": ["product-walkthrough", "customer-spotlight"], "help": "Optional cover slide surface theme." },
-    { "name": "problem", "kind": "free", "maxLen": 160, "required": true },
-    { "name": "change", "kind": "free", "maxLen": 160, "required": true },
-    { "name": "stat", "kind": "number-id", "required": true, "layouts": ["story", "product-walkthrough"] },
-    { "name": "statLabel", "kind": "free", "maxLen": 100, "required": true, "layouts": ["story", "product-walkthrough"] },
-    { "name": "quote", "kind": "quote-id", "required": true, "layouts": ["story", "customer-spotlight"] },
-    { "name": "productImage", "kind": "image", "required": true, "mediaRoles": ["product", "og:image"], "layouts": ["product-walkthrough"], "help": "Product UI or device screenshot (default:product-*)." },
-    { "name": "image", "kind": "image", "required": true, "mediaRoles": ["lifestyle", "og:image"], "layouts": ["customer-spotlight"], "help": "Customer or lifestyle photo (default:lifestyle-*)." },
-    { "name": "cta", "kind": "free", "maxLen": 40, "required": true },
-    { "name": "altText", "kind": "free", "maxLen": 250, "required": true },
-    { "name": "link", "kind": "url", "required": true }
+    {
+      "name": "eyebrow",
+      "kind": "free",
+      "maxLen": 40
+    },
+    {
+      "name": "title",
+      "kind": "free",
+      "maxLen": 80,
+      "required": true
+    },
+    {
+      "name": "surface",
+      "kind": "enum",
+      "values": [
+        "alabaster",
+        "night",
+        "cream"
+      ],
+      "required": false,
+      "layouts": [
+        "product-walkthrough",
+        "customer-spotlight"
+      ],
+      "help": "Optional cover slide surface theme."
+    },
+    {
+      "name": "problem",
+      "kind": "free",
+      "maxLen": 160,
+      "required": true
+    },
+    {
+      "name": "change",
+      "kind": "free",
+      "maxLen": 160,
+      "required": true
+    },
+    {
+      "name": "stat",
+      "kind": "number-id",
+      "required": true,
+      "layouts": [
+        "story",
+        "product-walkthrough"
+      ]
+    },
+    {
+      "name": "statLabel",
+      "kind": "free",
+      "maxLen": 100,
+      "required": true,
+      "layouts": [
+        "story",
+        "product-walkthrough"
+      ]
+    },
+    {
+      "name": "quote",
+      "kind": "quote-id",
+      "required": true,
+      "layouts": [
+        "story",
+        "customer-spotlight"
+      ]
+    },
+    {
+      "name": "productImage",
+      "kind": "image",
+      "required": true,
+      "mediaRoles": [
+        "product",
+        "og:image"
+      ],
+      "layouts": [
+        "product-walkthrough"
+      ],
+      "help": "Product UI or device screenshot (default:product-*)."
+    },
+    {
+      "name": "image",
+      "kind": "image",
+      "required": true,
+      "mediaRoles": [
+        "lifestyle",
+        "og:image"
+      ],
+      "layouts": [
+        "customer-spotlight"
+      ],
+      "help": "Customer or lifestyle photo (default:lifestyle-*)."
+    },
+    {
+      "name": "mediaPosition",
+      "kind": "media-position",
+      "maxLen": 24,
+      "required": false,
+      "help": "Optional focal point for the image, e.g. \"50% 30%\" (default: centre).",
+      "layouts": [
+        "customer-spotlight",
+        "product-walkthrough"
+      ]
+    },
+    {
+      "name": "cta",
+      "kind": "free",
+      "maxLen": 40,
+      "required": true
+    },
+    {
+      "name": "altText",
+      "kind": "free",
+      "maxLen": 250,
+      "required": true
+    },
+    {
+      "name": "link",
+      "kind": "url",
+      "required": true
+    }
   ],
-  "layouts": ["story", "product-walkthrough", "customer-spotlight"],
+  "layouts": [
+    "story",
+    "product-walkthrough",
+    "customer-spotlight"
+  ],
   "layers": {
-    "surfaces": ["alabaster", "night", "cream"],
+    "surfaces": [
+      "alabaster",
+      "night",
+      "cream"
+    ],
     "defaultSurface": "alabaster",
     "backdrop": "wave"
   },
@@ -27,22 +142,37 @@
       "description": "5-slide narrative carousel (Problem -> Change -> Stat -> Quote -> CTA)"
     },
     "product-walkthrough": {
-      "requiresMedia": ["product"],
+      "requiresMedia": [
+        "product"
+      ],
       "defaultSurface": "night",
       "backdrop": "wave",
       "description": "4-slide product showcase carousel with framed UI screenshot"
     },
     "customer-spotlight": {
-      "requiresMedia": ["lifestyle"],
+      "requiresMedia": [
+        "lifestyle"
+      ],
       "defaultSurface": "alabaster",
       "backdrop": "wave",
       "description": "4-slide customer story carousel with photo cover and quote"
     }
   },
-  "channels": ["linkedin"],
+  "channels": [
+    "linkedin"
+  ],
   "sizes": {
-    "story": { "width": 1080, "height": 1350 },
-    "product-walkthrough": { "width": 1080, "height": 1350 },
-    "customer-spotlight": { "width": 1080, "height": 1350 }
+    "story": {
+      "width": 1080,
+      "height": 1350
+    },
+    "product-walkthrough": {
+      "width": 1080,
+      "height": 1350
+    },
+    "customer-spotlight": {
+      "width": 1080,
+      "height": 1350
+    }
   }
 }

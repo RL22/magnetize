@@ -237,6 +237,20 @@
       "help": "default:<key> from the kit defaults; keys are listed in the check output."
     },
     {
+      "name": "mediaPosition",
+      "kind": "media-position",
+      "maxLen": 24,
+      "required": false,
+      "help": "Optional focal point for the image, e.g. \"50% 30%\" (default: centre).",
+      "layouts": [
+        "announcement",
+        "before-after",
+        "photo-headline",
+        "product-stat",
+        "quote"
+      ]
+    },
+    {
       "name": "altText",
       "kind": "free",
       "maxLen": 250,
