@@ -269,7 +269,13 @@
   </main>
 
   <script type="module">
+    import { mountDirectEditor } from '/web/review-editor.js';
+    import { mountCarouselFilmstrip } from '/web/review-carousel.js';
+
     const headers = { 'content-type': 'application/json', 'x-magnetize': 'page' };
+    let activeDirectEditor = null;
+    let activeCarouselFilmstrip = null;
+    let inlineSaveTimer = null;
     const $ = (id) => document.getElementById(id);
     const params = new URLSearchParams(location.search);
     let creatingNew = params.get('new') === '1';
@@ -846,7 +852,8 @@
               <span class="carousel-counter text-xs font-medium tabular-nums text-muted-foreground" aria-live="polite">Slide 1 of ${a.slides}</span>
               <button type="button" class="btn-aa carousel-next" aria-label="Next slide">Next</button>
             </div>
-            <div class="flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Carousel slide selector">
+            <div class="carousel-filmstrip-host pt-1" data-job="${esc(a.jobId)}"></div>
+            <div class="hidden flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Carousel slide selector">
               ${dots}
             </div>
           </div>
@@ -1608,6 +1615,10 @@
         });
       });
 
+      if (activeDirectEditor) { try { activeDirectEditor.destroy(); } catch {} activeDirectEditor = null; }
+      if (activeCarouselFilmstrip) { try { activeCarouselFilmstrip.destroy(); } catch {} activeCarouselFilmstrip = null; }
+      if (inlineSaveTimer) { clearTimeout(inlineSaveTimer); inlineSaveTimer = null; }
+
       const selectedAsset = assets.find((a) => a.jobId === selectedJobId) || assets[0];
       const isSelectedBlocked = Boolean(selectedAsset && !selectedAsset.hash && (selectedAsset.findings || []).some((f) => f.sev === 'BLOCK'));
       grid.innerHTML = selectedAsset ? renderAssetCard(selectedAsset, isSelectedBlocked) : '';
@@ -1615,6 +1626,151 @@
       const wireContainer = $('campaign-review-section');
       wireImageFallbacks(grid);
       wireCarousels(grid);
+
+      if (selectedAsset && !isSelectedBlocked) {
+        const stageEl = grid.querySelector('.live-iframe-stage');
+        const surfaceSlot = (selectedAsset.slots || []).find((s) => s.name === 'surface');
+        const surfaceOptions = surfaceSlot && Array.isArray(surfaceSlot.options)
+          ? surfaceSlot.options.map((opt) => ({ id: opt.value, label: opt.label }))
+          : [];
+        const planHashForAsset = (currentView?.agents || []).find((ag) => ag.agent === selectedAsset.agent)?.planHash || '';
+
+        const patchSlotsNow = async (updates, scopeOverride) => {
+          clearReviewError();
+          try {
+            $('review-status').textContent = 'Saving edit & re-rendering…';
+            const res = await apiFetch(`/api/jobs/${encodeURIComponent(selectedAsset.jobId)}/slots`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                hash: selectedAsset.hash,
+                planHash: planHashForAsset,
+                scope: scopeOverride || (selectedAsset.set ? 'set' : 'variant'),
+                slots: updates,
+              }),
+            });
+            $('review-status').textContent = res.ok ? 'Saved & re-rendered.' : 'Saved with check warnings.';
+            await loadStoryView(currentStoryId, { silent: true });
+          } catch (err) {
+            showReviewError(`Inline edit failed: ${err.message}`);
+          }
+        };
+
+        if (stageEl) {
+          activeDirectEditor = mountDirectEditor({
+            stageEl,
+            asset: {
+              jobId: selectedAsset.jobId,
+              storyId: currentStoryId,
+              kitSlug: selectedAsset.kitSlug || activeKitSlug,
+              slots: selectedAsset.slots || [],
+              slotDefs: selectedAsset.slots || [],
+              setName: selectedAsset.set || null,
+              linkedSetCount: selectedAsset.linkedSet?.siblingCount ? selectedAsset.linkedSet.siblingCount + 1 : 1,
+              bannedWords: selectedAsset.bannedWords || [],
+              allowedUrls: selectedAsset.allowedUrls || [],
+              surfaceOptions,
+              currentSurface: surfaceSlot?.value || '',
+              layoutVariants: selectedAsset.layoutVariants || [],
+              currentLayout: selectedAsset.layout || '',
+            },
+            onSlotChange(slotName, value, scope) {
+              const panel = document.getElementById(`edit-${selectedAsset.jobId}`);
+              const input = panel?.querySelector(`.slot-input[data-slot="${CSS.escape(slotName)}"]`);
+              if (input && input.value !== value) input.value = value;
+              if (inlineSaveTimer) clearTimeout(inlineSaveTimer);
+              inlineSaveTimer = setTimeout(() => {
+                patchSlotsNow({ [slotName]: value }, scope);
+              }, 700);
+            },
+            async onMediaChange(slotName, mediaPath, focalPoint) {
+              const updates = {};
+              if (slotName && mediaPath) updates[slotName] = mediaPath;
+              if (focalPoint) updates.mediaPosition = focalPoint;
+              if (Object.keys(updates).length) await patchSlotsNow(updates, 'variant');
+            },
+            async onSurfaceChange(surface) {
+              if (surface) await patchSlotsNow({ surface }, 'variant');
+            },
+            async onLayoutChange(layout) {
+              if (!layout) return;
+              clearReviewError();
+              try {
+                $('review-status').textContent = `Switching layout to ${layout}…`;
+                await apiFetch(`/api/jobs/${encodeURIComponent(selectedAsset.jobId)}/layout`, {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify({ layout }),
+                });
+                $('review-status').textContent = `Layout updated to ${layout}.`;
+                await loadStoryView(currentStoryId, { silent: true });
+              } catch (err) {
+                showReviewError(`Layout switch failed: ${err.message}`);
+              }
+            },
+            async onMicroRewrite(slotName, mode, currentValue) {
+              const slotMeta = (selectedAsset.slots || []).find((s) => s.name === slotName);
+              const firstWarn = (selectedAsset.findings || []).find((f) => !f.slot || f.slot === slotName);
+              return await apiFetch(`/api/jobs/${encodeURIComponent(selectedAsset.jobId)}/rewrite-slot`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                  slotName,
+                  text: currentValue,
+                  mode,
+                  maxChars: slotMeta?.maxLen || undefined,
+                  warningMessage: firstWarn?.message || undefined,
+                }),
+              });
+            },
+            async onUnlinkSlot(slotName, value) {
+              clearReviewError();
+              try {
+                $('review-status').textContent = `Unlinking ${slotName} for this variant…`;
+                await apiFetch(`/api/jobs/${encodeURIComponent(selectedAsset.jobId)}/unlink-slot`, {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify({ slotName, value, setName: selectedAsset.set }),
+                });
+                $('review-status').textContent = `Unlinked ${slotName} from shared set.`;
+                await loadStoryView(currentStoryId, { silent: true });
+              } catch (err) {
+                showReviewError(`Could not unlink slot: ${err.message}`);
+              }
+            },
+          });
+        }
+
+        const filmstripHost = grid.querySelector('.carousel-filmstrip-host');
+        const viewerEl = grid.querySelector('.carousel-viewer');
+        if (filmstripHost && viewerEl && selectedAsset.family === 'carousel') {
+          activeCarouselFilmstrip = mountCarouselFilmstrip({
+            containerEl: filmstripHost,
+            viewerEl,
+            jobId: selectedAsset.jobId,
+            hash: selectedAsset.hash || '',
+            storyId: currentStoryId,
+            totalSlides: selectedAsset.slides || 1,
+            activeSlide: Number(viewerEl.dataset.slide || 1),
+            onSelectSlide() {},
+            async onSlideAction(action, payload) {
+              clearReviewError();
+              try {
+                $('review-status').textContent = `Updating carousel (${action})…`;
+                await apiFetch(`/api/jobs/${encodeURIComponent(selectedAsset.jobId)}/carousel-slides`, {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify({ action, ...(payload || {}) }),
+                });
+                $('review-status').textContent = `Carousel updated (${action}).`;
+                await loadStoryView(currentStoryId, { silent: true });
+              } catch (err) {
+                showReviewError(`Carousel update failed: ${err.message}`);
+              }
+            },
+          });
+        }
+      }
 
       wireContainer.querySelectorAll('.approve-one-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {

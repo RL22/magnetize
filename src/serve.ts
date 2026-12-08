@@ -28,6 +28,11 @@ import { parsePlan } from './plan';
 import { collectCampaignTraces, buildBrandOntology } from './traces';
 import { buildScopedChangeDirective } from './fast-critic';
 import { buildMediaManifest, writeMediaManifest } from './media-manifest';
+import { computeLinkedSetInfo, unlinkVariantSlot } from './inline-guardrails';
+import { listLayoutVariants, patchPlanLayout } from './layout-variants';
+import { rewriteSlot, type RewriteMode } from './slot-rewrite';
+import { reorderCarouselSlides, duplicateCarouselSlide, addCarouselSlide, deleteCarouselSlide } from './carousel-ops';
+import { sanitizeMediaPosition } from './families/shared';
 import type { MediaRole } from './kit';
 import { readBrandLogo } from './onboarding';
 import * as detect from './reviewer-detect';
@@ -217,42 +222,64 @@ function storyView(ctx: Ctx, id: string) {
         reviewing: ctx.reviewing.has(`${id}:${agent}`),
       };
     }),
-    assets: storyAssets(root, id).map((a) => {
-      const version = a.hash ? readVersion(root, a.jobId, a.hash) : null;
-      const spec = version?.spec ?? hydrateCopySpec(root, id, a.agent, a.jobId, kit);
-      let slides = 0;
-      try { if (a.family === 'carousel' && a.hash) slides = slideCount(root, a.jobId, a.hash, kit.dir); } catch {}
-      const slotDefs = spec ? slotsFor(kit, spec.family, spec.layout, spec.channel) : [];
-      const slotSources = spec?.slotSources ?? {};
-      const slots = spec
-        ? slotDefs.map((def) => {
-            const rawVal = spec.slots[def.name] ?? version?.resolved.values[def.name] ?? '';
-            const src = slotSources[def.name];
-            const provenance: 'locked' | 'linked' | 'overridden' | 'direct' =
-              def.locked ? 'locked' : src === 'linked' ? 'linked' : src === 'overridden' ? 'overridden' : 'direct';
-            const options = slotOptionsFor(def, kit, material);
-            return {
-              name: def.name,
-              value: String(rawVal),
-              provenance,
-              required: Boolean(def.required),
-              locked: Boolean(def.locked),
-              maxLen: def.maxLen ?? null,
-              kind: def.kind ?? 'free',
-              options,
-              values: options ? options.map((o) => o.value) : null,
-            };
-          })
-        : [];
-      return {
-        ...a,
-        slides,
-        size: spec?.size ?? null,
-        set: spec?.set ?? null,
-        slots,
-        text: a.family === 'text' && version ? version.resolved.values : null,
-      };
-    }),
+    assets: (() => {
+      const rawAssets = storyAssets(root, id);
+      const specsByJob = new Map<string, AssetSpec | null>();
+      for (const a of rawAssets) {
+        const version = a.hash ? readVersion(root, a.jobId, a.hash) : null;
+        specsByJob.set(a.jobId, version?.spec ?? hydrateCopySpec(root, id, a.agent, a.jobId, kit));
+      }
+      const linkedInput = rawAssets.map((a) => ({
+        jobId: a.jobId,
+        setName: specsByJob.get(a.jobId)?.set ?? null,
+        channel: a.channel,
+        family: a.family,
+      }));
+      const bannedWords = (kit.rules?.patterns ?? []).map((p) => p.pattern).filter(Boolean);
+      const allowedUrls = [...new Set([...kit.claims.allowedUrls, ...material.urls])];
+      return rawAssets.map((a) => {
+        const version = a.hash ? readVersion(root, a.jobId, a.hash) : null;
+        const spec = specsByJob.get(a.jobId) ?? null;
+        let slides = 0;
+        try { if (a.family === 'carousel' && a.hash) slides = slideCount(root, a.jobId, a.hash, kit.dir); } catch {}
+        const slotDefs = spec ? slotsFor(kit, spec.family, spec.layout, spec.channel) : [];
+        const slotSources = spec?.slotSources ?? {};
+        const slots = spec
+          ? slotDefs.map((def) => {
+              const rawVal = spec.slots[def.name] ?? version?.resolved.values[def.name] ?? '';
+              const src = slotSources[def.name];
+              const provenance: 'locked' | 'linked' | 'overridden' | 'direct' =
+                def.locked ? 'locked' : src === 'linked' ? 'linked' : src === 'overridden' ? 'overridden' : 'direct';
+              const options = slotOptionsFor(def, kit, material);
+              return {
+                name: def.name,
+                value: String(rawVal),
+                provenance,
+                required: Boolean(def.required),
+                locked: Boolean(def.locked),
+                maxLen: def.maxLen ?? null,
+                kind: def.kind ?? 'free',
+                options,
+                values: options ? options.map((o) => o.value) : null,
+              };
+            })
+          : [];
+        return {
+          ...a,
+          slides,
+          size: spec?.size ?? null,
+          set: spec?.set ?? null,
+          layout: spec?.layout ?? null,
+          layoutVariants: listLayoutVariants(a.family),
+          linkedSet: computeLinkedSetInfo(linkedInput, a.jobId),
+          bannedWords,
+          allowedUrls,
+          kitSlug: brief?.kit ?? null,
+          slots,
+          text: a.family === 'text' && version ? version.resolved.values : null,
+        };
+      });
+    })(),
   };
 }
 
@@ -429,6 +456,11 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     if (!rawSlots) throw new HttpError(400, 'missing slots');
     const updates: Record<string, string> = {};
     for (const [k, v] of Object.entries(rawSlots)) {
+      if (k === 'mediaPosition' && typeof v === 'string') {
+        const cleanPos = sanitizeMediaPosition(v);
+        if (cleanPos) updates.mediaPosition = cleanPos;
+        continue;
+      }
       const def = slotDefs.get(k);
       if (!def) continue;
       if (def.locked) throw new HttpError(409, `slot "${k}" is locked by the brand kit`);
@@ -448,6 +480,113 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     writeFileSync(copyPath, patched);
     const result = run(root, current.storyId, current.agent);
     return { ok: result.exit === 0, exit: result.exit, out: result.out, scope };
+  }
+  if (at(/^\/api\/jobs\/([a-z0-9-]+)\/layout$/)) {
+    const jobId = m![1];
+    const current = readCurrent(root, jobId);
+    if (!current) throw new HttpError(404, 'no such asset');
+    const newLayout = need(body.layout, 'layout').trim();
+    const variants = listLayoutVariants(current.family);
+    if (!variants.some((v) => v.id === newLayout)) {
+      throw new HttpError(400, `unsupported layout "${newLayout}" for family "${current.family}"`);
+    }
+    const dir = agentDir(root, current.storyId, current.agent);
+    const planPath = join(dir, 'plan.md');
+    if (!existsSync(planPath)) throw new HttpError(409, 'plan.md not found');
+    const updatedPlan = patchPlanLayout(readFileSync(planPath, 'utf8'), jobId, newLayout);
+    writeFileSync(planPath, updatedPlan);
+    appendEvent(storyDir(root, current.storyId), {
+      type: 'plan.accepted',
+      person: 'local',
+      agent: current.agent,
+      data: { planHash: textHash(updatedPlan) },
+    });
+    const result = run(root, current.storyId, current.agent);
+    return { ok: result.exit === 0, exit: result.exit, out: result.out, layout: newLayout };
+  }
+  if (at(/^\/api\/jobs\/([a-z0-9-]+)\/rewrite-slot$/)) {
+    const jobId = m![1];
+    const current = readCurrent(root, jobId);
+    if (!current) throw new HttpError(404, 'no such asset');
+    const slotName = need(body.slotName, 'slotName').trim();
+    const text = typeof body.text === 'string' ? body.text : '';
+    const modeRaw = typeof body.mode === 'string' ? body.mode.trim() : 'shorten';
+    const mode: RewriteMode =
+      modeRaw === 'shorten' || modeRaw === 'punchier' || modeRaw === 'fix-warning' || modeRaw === 'custom'
+        ? modeRaw
+        : 'shorten';
+    const brief = readStoryBrief(root, current.storyId);
+    const kit = loadKit(resolveKitDirForRequest(brief?.kit));
+    const material = readMaterial(root, current.storyId);
+    const bannedWords = (kit.rules?.patterns ?? []).map((p) => p.pattern).filter(Boolean);
+    const allowedUrls = [...new Set([...kit.claims.allowedUrls, ...material.urls])];
+    const maxChars = typeof body.maxChars === 'number' && Number.isFinite(body.maxChars) ? body.maxChars : undefined;
+    const warningMessage = typeof body.warningMessage === 'string' ? body.warningMessage : undefined;
+    const instruction = typeof body.instruction === 'string' ? body.instruction : undefined;
+    return await rewriteSlot({
+      slotName,
+      text,
+      mode,
+      maxChars,
+      bannedWords,
+      allowedUrls,
+      warningMessage,
+      instruction,
+      brandName: kit.config.brandName || kit.config.name,
+    });
+  }
+  if (at(/^\/api\/jobs\/([a-z0-9-]+)\/carousel-slides$/)) {
+    const jobId = m![1];
+    const current = readCurrent(root, jobId);
+    if (!current) throw new HttpError(404, 'no such asset');
+    const action = need(body.action, 'action').trim();
+    const dir = agentDir(root, current.storyId, current.agent);
+    const copyPath = join(dir, 'copy.md');
+    if (!existsSync(copyPath)) throw new HttpError(409, 'copy.md not found');
+    const rawMd = readFileSync(copyPath, 'utf8');
+    let nextMd: string;
+    try {
+      if (action === 'reorder') {
+        nextMd = reorderCarouselSlides(rawMd, jobId, Number(body.fromIndex), Number(body.toIndex));
+      } else if (action === 'duplicate') {
+        nextMd = duplicateCarouselSlide(rawMd, jobId, Number(body.index));
+      } else if (action === 'add') {
+        const afterIdx = typeof body.afterIndex === 'number' ? body.afterIndex : undefined;
+        const tmpl = body.template && typeof body.template === 'object' ? (body.template as { headline?: string; body?: string }) : undefined;
+        nextMd = addCarouselSlide(rawMd, jobId, afterIdx, tmpl);
+      } else if (action === 'delete') {
+        nextMd = deleteCarouselSlide(rawMd, jobId, Number(body.index));
+      } else {
+        throw new HttpError(400, `unknown carousel action "${action}"`);
+      }
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      throw new HttpError(400, err instanceof Error ? err.message : String(err));
+    }
+    writeFileSync(copyPath, nextMd);
+    const result = run(root, current.storyId, current.agent);
+    return { ok: result.exit === 0, exit: result.exit, out: result.out, action };
+  }
+  if (at(/^\/api\/jobs\/([a-z0-9-]+)\/unlink-slot$/)) {
+    const jobId = m![1];
+    const current = readCurrent(root, jobId);
+    if (!current) throw new HttpError(404, 'no such asset');
+    const slotName = need(body.slotName, 'slotName').trim();
+    const value = typeof body.value === 'string' ? body.value : '';
+    const brief = readStoryBrief(root, current.storyId);
+    const kit = loadKit(resolveKitDirForRequest(brief?.kit));
+    const spec = current.hash
+      ? readVersion(root, jobId, current.hash).spec
+      : hydrateCopySpec(root, current.storyId, current.agent, jobId, kit);
+    const setName = typeof body.setName === 'string' && body.setName.trim() ? body.setName.trim() : (spec?.set ?? '');
+    if (!setName) throw new HttpError(400, 'asset is not linked to a set');
+    const dir = agentDir(root, current.storyId, current.agent);
+    const copyPath = join(dir, 'copy.md');
+    if (!existsSync(copyPath)) throw new HttpError(409, 'copy.md not found');
+    const patched = unlinkVariantSlot(readFileSync(copyPath, 'utf8'), { jobId, setName, slotName, value });
+    writeFileSync(copyPath, patched);
+    const result = run(root, current.storyId, current.agent);
+    return { ok: result.exit === 0, exit: result.exit, out: result.out, scope: 'variant' };
   }
   if (at(/^\/api\/stories\/([a-z0-9-]+)\/agents\/(claude|codex)\/copy-inline$/)) {
     const [, id, agent] = m!;
@@ -909,6 +1048,16 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
         if (req.method === 'GET' && url.pathname === '/review') {
           return new Response(Bun.file(join(PKG, 'web/review.html')), {
             headers: { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY' },
+          });
+        }
+        if (req.method === 'GET' && url.pathname === '/web/review-editor.js') {
+          return new Response(Bun.file(join(PKG, 'web/review-editor.js')), {
+            headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' },
+          });
+        }
+        if (req.method === 'GET' && url.pathname === '/web/review-carousel.js') {
+          return new Response(Bun.file(join(PKG, 'web/review-carousel.js')), {
+            headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' },
           });
         }
         if (req.method === 'GET' && url.pathname === '/onboarding') {

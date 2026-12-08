@@ -62,3 +62,69 @@ export function imageUri(kit: Kit, value: string): string {
   if (!file) throw new Error(`unknown default image "${value}"`);
   return dataUri(join(kit.dir, 'assets', 'defaults', file), mimeFor(file));
 }
+
+const MEDIA_POSITION_RE = /^\d{1,3}%\s+\d{1,3}%$/;
+
+export function sanitizeMediaPosition(raw: string | undefined): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return MEDIA_POSITION_RE.test(trimmed) ? trimmed.replace(/\s+/, ' ') : null;
+}
+
+export function resolveMediaPosition(values: Record<string, string>, spec?: AssetSpec): string | null {
+  return sanitizeMediaPosition(values.mediaPosition ?? spec?.slots?.mediaPosition);
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function injectAttr(openTag: string, attr: string, value: string): string {
+  if (new RegExp(`\\b${escapeRegExp(attr)}=`, 'i').test(openTag)) return openTag;
+  return openTag.replace(/(\s*\/?)>$/, ` ${attr}="${esc(value)}"$1>`);
+}
+
+function injectObjectPosition(openTag: string, pos: string): string {
+  const styleRe = /\bstyle="([^"]*)"/i;
+  if (styleRe.test(openTag)) {
+    return openTag.replace(styleRe, (_m, existing: string) => {
+      const cleaned = existing.replace(/object-position\s*:[^;]*;?/gi, '').trim();
+      const sep = cleaned && !cleaned.endsWith(';') ? ';' : '';
+      return `style="${cleaned}${sep}object-position:${pos};"`;
+    });
+  }
+  return openTag.replace(/(\s*\/?)>$/, ` style="object-position:${pos};"$1>`);
+}
+
+// Instrument raw HTML template elements inside <body> with data-slot / data-media-slot
+// (and optional object-position) before placeholder expansion so DOM structure stays identical.
+export function annotateTemplateSlots(
+  html: string,
+  textSlots: Record<string, string>,
+  mediaSlots: Record<string, string> = {},
+  mediaPosition: string | null = null,
+): string {
+  const bodyIdx = html.search(/<body\b[^>]*>/i);
+  const head = bodyIdx >= 0 ? html.slice(0, bodyIdx) : '';
+  let body = bodyIdx >= 0 ? html.slice(bodyIdx) : html;
+
+  for (const [placeholder, slotName] of Object.entries(textSlots)) {
+    const ph = escapeRegExp(placeholder);
+    const re = new RegExp(`(<[a-zA-Z][a-zA-Z0-9-]*\\b[^>]*>)(\\s*(?:&ldquo;|“)?\\s*\\{\\{${ph}\\}\\})`, 'g');
+    body = body.replace(re, (_m, openTag: string, trailing: string) => {
+      return `${injectAttr(openTag, 'data-slot', slotName)}${trailing}`;
+    });
+  }
+
+  for (const [placeholder, slotName] of Object.entries(mediaSlots)) {
+    const ph = escapeRegExp(placeholder);
+    const re = new RegExp(`<img\\b[^>]*\\bsrc="\\{\\{${ph}\\}\\}"[^>]*>`, 'gi');
+    body = body.replace(re, (imgTag: string) => {
+      let updated = injectAttr(imgTag, 'data-media-slot', slotName);
+      if (mediaPosition) updated = injectObjectPosition(updated, mediaPosition);
+      return updated;
+    });
+  }
+
+  return head + body;
+}
