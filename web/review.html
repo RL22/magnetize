@@ -724,9 +724,21 @@
       return '';
     }
 
-    function renderCriticBanner(allCriticNotes) {
+    function renderCriticBanner(allCriticNotes, agents = []) {
       const banner = $('critic-banner');
       if (!allCriticNotes.length) {
+        const completed = agents.find((ag) => ag.review && ag.review.status === 'ok');
+        const errored = agents.find((ag) => ag.review && ag.review.status && ag.review.status !== 'ok');
+        if (completed) {
+          banner.classList.remove('hidden');
+          banner.innerHTML = `<div class="card border-emerald-200 bg-emerald-50/40 px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-emerald-900"><span><strong>✓ Second Opinion Complete</strong> (${esc(completed.review.reviewer || 'critic')}) — 0 issues found across this campaign.</span></div>`;
+          return;
+        }
+        if (errored) {
+          banner.classList.remove('hidden');
+          banner.innerHTML = `<div class="card border-amber-200 bg-amber-50/60 px-4 py-2.5 text-xs text-amber-900"><strong>Second Opinion (${esc(errored.review.status)}):</strong> ${esc(errored.review.reason || 'Critic did not return findings.')}</div>`;
+          return;
+        }
         banner.classList.add('hidden');
         banner.innerHTML = '';
         return;
@@ -1105,35 +1117,55 @@
 
     function updateRunProgress(view) {
       const banner = $('run-progress-banner');
+      const cancelBtn = $('cancel-run-btn');
       const activeRuns = (view.agents || [])
         .map((ag) => ag.run)
         .filter((r) => r && (r.state === 'running' || r.state === 'queued'));
-      if (!activeRuns.length) {
+      const reviewingAgents = (view.agents || []).filter((ag) => ag.reviewing);
+      if (!activeRuns.length && !reviewingAgents.length) {
         activeRunId = '';
         runStartedAt = 0;
         banner.classList.add('hidden');
         stopPolling();
         return;
       }
-      const nextRunId = activeRuns[0].runId || activeRuns[0].id || '';
-      const serverStart = activeRuns[0].startedAt ? Date.parse(activeRuns[0].startedAt) : NaN;
-      if (nextRunId !== activeRunId || !runStartedAt) {
-        runStartedAt = Number.isFinite(serverStart) ? serverStart : Date.now();
+      if (activeRuns.length) {
+        const nextRunId = activeRuns[0].runId || activeRuns[0].id || '';
+        const serverStart = activeRuns[0].startedAt ? Date.parse(activeRuns[0].startedAt) : NaN;
+        if (nextRunId !== activeRunId || !runStartedAt) {
+          runStartedAt = Number.isFinite(serverStart) ? serverStart : Date.now();
+        }
+        activeRunId = nextRunId;
+        if (cancelBtn) cancelBtn.classList.remove('hidden');
+        const agentsLabel = activeRuns.map((r) => r.agent).join(', ');
+        const anyAccepted = (view.agents || []).some((ag) => ag.accepted);
+        const renderProgress = () => {
+          const secs = Math.max(0, Math.floor((Date.now() - runStartedAt) / 1000));
+          const label = anyAccepted
+            ? `Writing copy and rendering previews (${agentsLabel}) · ${secs}s…`
+            : `Drafting campaign plan (${agentsLabel}) · ${secs}s…`;
+          $('run-progress-text').textContent = label;
+        };
+        renderProgress();
+        banner.classList.remove('hidden');
+        stopPolling();
+        runTickTimer = setInterval(renderProgress, 1000);
+        pollTimer = setTimeout(() => loadStoryView(currentStoryId, { silent: true }), 2000);
+        return;
       }
-      activeRunId = nextRunId;
-      const agentsLabel = activeRuns.map((r) => r.agent).join(', ');
-      const anyAccepted = (view.agents || []).some((ag) => ag.accepted);
-      const renderProgress = () => {
+      // Second-opinion critic is running in background
+      activeRunId = '';
+      if (!runStartedAt) runStartedAt = Date.now();
+      if (cancelBtn) cancelBtn.classList.add('hidden');
+      const revLabel = reviewingAgents.map((a) => a.agent).join(', ');
+      const renderCriticProgress = () => {
         const secs = Math.max(0, Math.floor((Date.now() - runStartedAt) / 1000));
-        const label = anyAccepted
-          ? `Writing copy and rendering previews (${agentsLabel}) · ${secs}s…`
-          : `Drafting campaign plan (${agentsLabel}) · ${secs}s…`;
-        $('run-progress-text').textContent = label;
+        $('run-progress-text').textContent = `Running second opinion critic (${revLabel}) · ${secs}s…`;
       };
-      renderProgress();
+      renderCriticProgress();
       banner.classList.remove('hidden');
       stopPolling();
-      runTickTimer = setInterval(renderProgress, 1000);
+      runTickTimer = setInterval(renderCriticProgress, 1000);
       pollTimer = setTimeout(() => loadStoryView(currentStoryId, { silent: true }), 2000);
     }
 
@@ -1181,8 +1213,9 @@
           await apiFetch(`/api/stories/${encodeURIComponent(currentStoryId)}/agents/${encodeURIComponent(agent)}/review`, {
             method: 'POST', headers, body: JSON.stringify({}),
           });
-          $('review-status').textContent = `Second opinion started for ${agent}. Refresh in a few seconds to view notes.`;
-          setTimeout(() => loadStoryView(currentStoryId, { silent: true }), 3000);
+          runStartedAt = Date.now();
+          $('review-status').textContent = `Second opinion started for ${agent}…`;
+          await loadStoryView(currentStoryId, { silent: true });
         } catch (err) {
           showReviewError(`Could not run second opinion: ${err.message}`);
         }
@@ -1250,7 +1283,7 @@
 
       const allCriticNotes = (currentView.agents || [])
         .flatMap((ag) => (ag.review?.findings || []).map((f) => ({ ...f, agent: ag.agent })));
-      renderCriticBanner(allCriticNotes);
+      renderCriticBanner(allCriticNotes, currentView.agents || []);
 
       const blockedPanel = $('blocked-assets-panel');
       const railWrap = $('variant-rail-wrap');
