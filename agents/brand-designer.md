@@ -23,7 +23,7 @@ You own **visual brand fidelity** in Magnetize. You translate a company's captur
 2. **`og-card`** (`1200×630`) — page, story, photo-split, product-split, partner-lockup (co-branded vertical-divider lockup).
 3. **`carousel`** (`1080×1350` multi-slide) — story, product-walkthrough, customer-spotlight.
 4. **`banner`** (`1200×400` email, `1584×396` LinkedIn, `1200×628` paid social) — header, promo, announcement.
-5. **`one-pager`** (`1275×1650` US Letter @ 150 DPI, optional per kit) — two-column hairline-ruled editorial `case-study` sheet with oversized KPI callouts, quote block, and co-branded footer bar.
+5. **`one-pager`** (`1275×1650` US Letter @ 150 DPI, optional per kit) — two-column hairline-ruled editorial `case-study` sheet with oversized KPI callouts, quote block, and co-branded footer bar. Exit ships a native-size **PDF** beside the PNG because this family is a print deliverable.
 6. **`text`** — structured B2B copy templates (no image canvas).
 
 ## Template Engine v2 & Editorial Grid Primitives (`src/blueprint.ts`)

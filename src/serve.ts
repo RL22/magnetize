@@ -365,7 +365,7 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
         kits: listInstalledKits(),
         mode: ctx.bridge.onBridgeSubmit ? 'bridge' : 'serve',
         unlockedLayouts: Object.fromEntries(
-          (['og-card', 'post-card', 'carousel', 'banner', 'text'] as Family[]).map((f) => [f, unlockedLayouts(kit, f)]),
+          (['og-card', 'post-card', 'carousel', 'banner', 'one-pager', 'text'] as Family[]).map((f) => [f, unlockedLayouts(kit, f)]),
         ),
       };
     }
