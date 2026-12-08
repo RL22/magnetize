@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { contrastRatio, pickReadableText } from '../kit-completeness';
-import { asset, esc, figure, fill, fontCss, imageUri, template, type ToHtml } from './shared';
+import { annotateTemplateSlots, asset, esc, figure, fill, fontCss, imageUri, resolveMediaPosition, template, type ToHtml } from './shared';
 
 function brandSurfaceCss(surface: string, colors: Record<string, string>): string {
   const primary = colors.primary || '#18181b';
@@ -46,20 +46,30 @@ export const ogCard: ToHtml = ({ values: v, agency }, spec, kit) => {
   const logoSrc = asset(kit, useDarkLogo ? 'logo-on-dark.svg' : 'logo.svg');
   const backdrop = meta?.backdrop ?? kit.families['og-card'].layers?.backdrop ?? 'wave';
 
+  const mediaPos = resolveMediaPosition(v, spec);
+  const posAttr = mediaPos ? ` style="object-position:${mediaPos};"` : '';
+
   let panel = '';
   if (spec.layout === 'story') {
-    panel = `<aside class="right-panel"><div class="og-stat-value">${figure(v.stat)}</div><div class="og-stat-label">${esc(v.statLabel)}</div><div class="og-stat-note">${esc(agency)}</div></aside>`;
+    panel = `<aside class="right-panel"><div class="og-stat-value" data-slot="stat">${figure(v.stat)}</div><div class="og-stat-label" data-slot="statLabel">${esc(v.statLabel)}</div><div class="og-stat-note">${esc(agency)}</div></aside>`;
   } else if (spec.layout === 'photo-split' && v.image) {
-    panel = `<aside class="right-panel media-panel"><img class="og-photo" src="${imageUri(kit, v.image)}" alt="${esc(v.altText || kit.config.brandName)}"></aside>`;
+    panel = `<aside class="right-panel media-panel"><img class="og-photo" data-media-slot="image"${posAttr} src="${imageUri(kit, v.image)}" alt="${esc(v.altText || kit.config.brandName)}"></aside>`;
   } else if (spec.layout === 'product-split' && v.productImage) {
-    panel = `<aside class="right-panel media-panel"><img class="og-product" src="${imageUri(kit, v.productImage)}" alt="${esc(v.altText || kit.config.brandName)}"></aside>`;
+    panel = `<aside class="right-panel media-panel"><img class="og-product" data-media-slot="productImage"${posAttr} src="${imageUri(kit, v.productImage)}" alt="${esc(v.altText || kit.config.brandName)}"></aside>`;
   } else if (spec.layout === 'partner-lockup' && v.partnerLogo) {
-    panel = `<aside class="right-panel partner-lockup-box"><img class="partner-mark" src="${logoSrc}" alt="${esc(kit.config.logoAlt)}"><span class="partner-lockup-x">×</span><img class="partner-mark" src="${imageUri(kit, v.partnerLogo)}" alt="Partner logo"></aside>`;
+    panel = `<aside class="right-panel partner-lockup-box"><img class="partner-mark" src="${logoSrc}" alt="${esc(kit.config.logoAlt)}"><span class="partner-lockup-x">×</span><img class="partner-mark" data-media-slot="partnerLogo"${posAttr} src="${imageUri(kit, v.partnerLogo)}" alt="Partner logo"></aside>`;
   } else if (v.brandStat) {
-    panel = `<aside class="right-panel"><div class="og-stat-note">${esc(v.brandStat)}</div></aside>`;
+    panel = `<aside class="right-panel"><div class="og-stat-note" data-slot="brandStat">${esc(v.brandStat)}</div></aside>`;
   }
 
-  const html = fill(template(kit, 'og-card'), {
+  const tpl = annotateTemplateSlots(template(kit, 'og-card'), {
+    eyebrow: 'eyebrow',
+    headlineHtml: 'headline',
+    description: 'description',
+    ctaUrl: 'link',
+  });
+
+  const html = fill(tpl, {
     title: esc(kit.config.brandName),
     fontCss: fontCss(kit),
     surfaceClass: `surface-${esc(surface)}`,

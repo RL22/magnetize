@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { contrastRatio, pickReadableText } from '../kit-completeness';
-import { esc, fill, fontCss, imageUri, style, template, asset, type ToHtml } from './shared';
+import { annotateTemplateSlots, asset, esc, fill, fontCss, imageUri, resolveMediaPosition, style, template, type ToHtml } from './shared';
 
 function resolveBannerSurface(surface: string, colors: Record<string, string>): { bg: string; ink: string; border: string; panel: string } {
   const primary = colors.primary || '#18181b';
@@ -29,8 +29,15 @@ function resolveBannerSurface(surface: string, colors: Record<string, string>): 
 
 export const banner: ToHtml = ({ values: v }, spec, kit) => {
   const size = spec.size!;
+  const mediaPos = resolveMediaPosition(v, spec);
   if (spec.layout === 'header') {
-    return fill(template(kit, 'banner'), {
+    const tpl = annotateTemplateSlots(
+      template(kit, 'banner'),
+      { headline: 'headline' },
+      { image: 'image' },
+      mediaPos,
+    );
+    return fill(tpl, {
       title: esc(kit.config.brandName),
       width: String(size.width),
       height: String(size.height),
@@ -48,11 +55,12 @@ export const banner: ToHtml = ({ values: v }, spec, kit) => {
   const useDarkLogo = surface === 'night' && existsSync(join(kit.dir, 'assets', 'logo-on-dark.svg'));
   const logoSrc = asset(kit, useDarkLogo ? 'logo-on-dark.svg' : 'logo.svg');
   const font = esc(kit.tokens.fonts?.sans || 'Plus Jakarta Sans');
+  const posAttr = mediaPos ? ` style="object-position:${mediaPos};"` : '';
 
   const rightHtml = spec.layout === 'co-brand' && v.partnerLogo
-    ? `<div class="lockup"><img class="mark" src="${logoSrc}" alt="${esc(kit.config.logoAlt)}"><span class="x">×</span><img class="mark" src="${imageUri(kit, v.partnerLogo)}" alt="Partner logo"></div>`
+    ? `<div class="lockup"><img class="mark" src="${logoSrc}" alt="${esc(kit.config.logoAlt)}"><span class="x">×</span><img class="mark" data-media-slot="partnerLogo"${posAttr} src="${imageUri(kit, v.partnerLogo)}" alt="Partner logo"></div>`
     : v.productImage
-      ? `<div class="showcase"><img src="${imageUri(kit, v.productImage)}" alt="${esc(v.altText || kit.config.brandName)}"></div>`
+      ? `<div class="showcase"><img data-media-slot="productImage"${posAttr} src="${imageUri(kit, v.productImage)}" alt="${esc(v.altText || kit.config.brandName)}"></div>`
       : '';
 
   return `<!doctype html>
@@ -76,7 +84,7 @@ html, body { width: ${size.width}px; height: ${size.height}px; overflow: hidden;
 <div class="wrap">
   <div class="left">
     <img class="brand-logo" src="${logoSrc}" alt="${esc(kit.config.logoAlt)}">
-    <div class="headline" data-text-box>${esc(v.headline)}</div>
+    <div class="headline" data-text-box data-slot="headline">${esc(v.headline)}</div>
   </div>
   <div class="right">${rightHtml}</div>
 </div></body></html>`;
