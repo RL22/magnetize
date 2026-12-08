@@ -10,7 +10,7 @@ import { jobDir, readCurrent, readVersion, verifyVersion } from './assemble';
 import { listStoryIds, storyAssets } from './state';
 import { closeBrowser, renderHtml, renderPreview, renderSlide, renderSlideHtml, slideCount } from './preview';
 import { exportStory } from './export';
-import { activeKitDir, defaultImages, defaultImagesByRoles, KITS_DIR, loadKit, slotsFor, unlockedLayouts, type Family } from './kit';
+import { activeKitDir, defaultImages, defaultImagesByRoles, KITS_DIR, loadKit, slotsFor, storyKitDir, unlockedLayouts, type Family } from './kit';
 import { patchCopySlots, type SlotPatchScope } from './copy-patch';
 import { syncKitTheme } from './kit-theme';
 import { checkKit } from './kit-tools';
@@ -132,6 +132,19 @@ function slotOptionsFor(
   material: ReturnType<typeof readMaterial>,
 ): Array<{ value: string; label: string }> | null {
   if (def.kind === 'enum') {
+    if (def.name === 'surface') {
+      const c = kit.tokens.colors ?? {};
+      const bg = c.background || c.surface || '#ffffff';
+      const dark = c.darkBackground || c.primary || '#10151b';
+      const warm = c.secondary || c.accent || '#faf6ef';
+      const labels: Record<string, string> = {
+        alabaster: `Brand Light (${bg})`,
+        night: `Brand Dark (${dark})`,
+        cream: `Brand Tint (${warm})`,
+        white: 'Clean White (#ffffff)',
+      };
+      return (def.values ?? []).map((v) => ({ value: v, label: labels[v] ?? v }));
+    }
     return (def.values ?? []).map((v) => ({ value: v, label: v }));
   }
   if (def.kind === 'brand-stat') {
@@ -269,7 +282,7 @@ function approve(root: string, jobId: string, hash: string) {
   if (!asset.hash || asset.hash !== hash) throw new HttpError(409, 'this version changed; review it again');
   if (asset.findings.some((f) => f.sev === 'BLOCK')) throw new HttpError(409, 'blocked assets cannot be approved');
   if (asset.changesRequested) throw new HttpError(409, 'changes were requested on this version');
-  verifyVersion(root, jobId, hash);
+  verifyVersion(root, jobId, hash, storyKitDir(root, current.storyId));
   if (!asset.approved) appendEvent(storyDir(root, current.storyId), { type: 'asset.approved', person: 'local', agent: current.agent, data: { jobId, hash } });
 }
 
@@ -444,7 +457,7 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     if (plan === null) throw new HttpError(409, 'there is no plan yet');
     if (action === 'accept') {
       if (body.planHash !== textHash(plan)) throw new HttpError(409, 'the plan changed; review it again');
-      const { errors } = parsePlan(plan, id, agent, loadKit(activeKitDir()));
+      const { errors } = parsePlan(plan, id, agent, loadKit(storyKitDir(root, id)));
       if (errors.length) throw new HttpError(409, 'the plan has errors');
       appendEvent(storyDir(root, id), { type: 'plan.accepted', person: 'local', agent, data: { planHash: textHash(plan) } });
     } else {

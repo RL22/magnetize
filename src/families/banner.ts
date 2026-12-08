@@ -1,13 +1,31 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { contrastRatio, pickReadableText } from '../kit-completeness';
 import { esc, fill, fontCss, imageUri, style, template, asset, type ToHtml } from './shared';
 
-const SURFACE_STYLES: Record<string, { bg: string; ink: string; border: string; panel: string }> = {
-  alabaster: { bg: '#f5f6f7', ink: '#111827', border: 'rgba(17,24,39,0.12)', panel: '#ffffff' },
-  white: { bg: '#ffffff', ink: '#111827', border: 'rgba(17,24,39,0.12)', panel: '#f8fafc' },
-  cream: { bg: '#faf6ef', ink: '#1c1917', border: 'rgba(28,25,23,0.12)', panel: '#ffffff' },
-  night: { bg: '#10151b', ink: '#f8fafc', border: 'rgba(248,250,252,0.16)', panel: 'rgba(255,255,255,0.06)' },
-};
+function resolveBannerSurface(surface: string, colors: Record<string, string>): { bg: string; ink: string; border: string; panel: string } {
+  const primary = colors.primary || '#18181b';
+  const secondary = colors.secondary || colors.accent || primary;
+  const lightBg = colors.background || '#ffffff';
+  const rawDark = colors.darkBackground || (contrastRatio('#ffffff', primary) >= 4.5 ? primary : '#10151b');
+  const darkBg = contrastRatio('#ffffff', rawDark) >= 4.5 ? rawDark : '#10151b';
+
+  if (surface === 'night') {
+    return { bg: darkBg, ink: '#f8fafc', border: 'rgba(248,250,252,0.16)', panel: 'rgba(255,255,255,0.07)' };
+  }
+  if (surface === 'cream') {
+    return { bg: `color-mix(in srgb, ${secondary} 14%, #ffffff)`, ink: '#111827', border: 'rgba(17,24,39,0.12)', panel: '#ffffff' };
+  }
+  if (surface === 'white') {
+    return { bg: '#ffffff', ink: '#111827', border: 'rgba(17,24,39,0.12)', panel: '#f8fafc' };
+  }
+  return {
+    bg: `color-mix(in srgb, ${primary} 5%, ${lightBg})`,
+    ink: pickReadableText(lightBg, '#111827', '#ffffff'),
+    border: 'rgba(17,24,39,0.12)',
+    panel: '#ffffff',
+  };
+}
 
 export const banner: ToHtml = ({ values: v }, spec, kit) => {
   const size = spec.size!;
@@ -26,7 +44,7 @@ export const banner: ToHtml = ({ values: v }, spec, kit) => {
   }
 
   const surface = v.surface || kit.families.banner.layoutMeta?.[spec.layout]?.defaultSurface || 'alabaster';
-  const pal = SURFACE_STYLES[surface] ?? SURFACE_STYLES.alabaster;
+  const pal = resolveBannerSurface(surface, kit.tokens.colors ?? {});
   const useDarkLogo = surface === 'night' && existsSync(join(kit.dir, 'assets', 'logo-on-dark.svg'));
   const logoSrc = asset(kit, useDarkLogo ? 'logo-on-dark.svg' : 'logo.svg');
   const font = esc(kit.tokens.fonts?.sans || 'Plus Jakarta Sans');

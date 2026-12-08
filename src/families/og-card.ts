@@ -1,6 +1,43 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { contrastRatio, pickReadableText } from '../kit-completeness';
 import { asset, esc, figure, fill, fontCss, imageUri, template, type ToHtml } from './shared';
+
+function brandSurfaceCss(surface: string, colors: Record<string, string>): string {
+  const primary = colors.primary || '#18181b';
+  const secondary = colors.secondary || colors.accent || primary;
+  const accent = colors.accent || primary;
+  const lightBg = colors.background || '#ffffff';
+  const rawDark = colors.darkBackground || (contrastRatio('#ffffff', primary) >= 4.5 ? primary : '#10151b');
+  const darkBg = contrastRatio('#ffffff', rawDark) >= 4.5 ? rawDark : '#10151b';
+
+  let bg = lightBg;
+  if (surface === 'night') bg = darkBg;
+  else if (surface === 'cream') bg = `color-mix(in srgb, ${secondary} 14%, #ffffff)`;
+  else if (surface === 'white') bg = '#ffffff';
+  else if (surface === 'alabaster') bg = `color-mix(in srgb, ${primary} 5%, ${lightBg})`;
+
+  const isDark = surface === 'night';
+  const ink = isDark ? '#f8fafc' : pickReadableText(lightBg, '#111827', '#ffffff');
+  const body = isDark ? 'rgba(248,250,252,0.82)' : 'rgba(17,24,39,0.74)';
+  const safeAccent = isDark
+    ? (contrastRatio(accent, darkBg) >= 3.5 ? accent : '#f8fafc')
+    : (contrastRatio(primary, '#ffffff') >= 4.5 ? primary : '#111827');
+  const panelBg = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.92)';
+  const panelBorder = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(17,24,39,0.12)';
+
+  return `<style>
+    .surface-${esc(surface)} {
+      --s-bg: ${bg};
+      --s-ink: ${ink};
+      --s-body: ${body};
+      --s-eyebrow: ${safeAccent};
+      --s-accent: ${safeAccent};
+      --s-panel-bg: ${panelBg};
+      --s-panel-border: ${panelBorder};
+    }
+  </style>`;
+}
 
 export const ogCard: ToHtml = ({ values: v, agency }, spec, kit) => {
   const meta = kit.families['og-card'].layoutMeta?.[spec.layout];
@@ -22,7 +59,7 @@ export const ogCard: ToHtml = ({ values: v, agency }, spec, kit) => {
     panel = `<aside class="right-panel"><div class="og-stat-note">${esc(v.brandStat)}</div></aside>`;
   }
 
-  return fill(template(kit, 'og-card'), {
+  const html = fill(template(kit, 'og-card'), {
     title: esc(kit.config.brandName),
     fontCss: fontCss(kit),
     surfaceClass: `surface-${esc(surface)}`,
@@ -38,4 +75,5 @@ export const ogCard: ToHtml = ({ values: v, agency }, spec, kit) => {
     footerText: '',
     ctaUrl: esc(v.link.replace(/^https?:\/\//, '')),
   });
+  return html.replace('</head>', `${brandSurfaceCss(surface, kit.tokens.colors ?? {})}</head>`);
 };

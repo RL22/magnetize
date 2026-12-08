@@ -116,7 +116,7 @@ export function run(root: string, storyId: string, agent: string, hold?: (markRe
     if (comments) return { exit: 0, out: comments };
     const { specs, errors } = parseCopy(copy, items, storyId, agent, kit);
     // A parse error can hide or replace text, so no section is trusted until all parse.
-    const results = errors.length ? [] : assemble(root, specs);
+    const results = errors.length ? [] : assemble(root, specs, kit.dir);
     if (errors.length) blockJobs(root, storyId, agent, `copy.md has errors: ${errors[0].message}`);
     const all = results.flatMap((r) => r.findings);
     findings = [...errors, ...all];
