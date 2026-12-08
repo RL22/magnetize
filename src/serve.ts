@@ -633,6 +633,10 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
   }
   if (at(/^\/api\/stories\/([a-z0-9-]+)\/agents\/(claude|codex)\/plan\/(accept|revise)$/)) {
     const [, id, agent, action] = m!;
+    // A writer still mid-turn rewrites plan.md after acceptance, which strands the accepted hash.
+    if (action === 'accept' && status().some((run) => run.storyId === id && run.agent === agent && (run.state === 'queued' || run.state === 'running'))) {
+      throw new HttpError(409, 'the writer is still working on this plan; wait for the run to finish');
+    }
     const plan = read(join(agentDir(root, id, agent), 'plan.md'));
     if (plan === null) throw new HttpError(409, 'there is no plan yet');
     if (action === 'accept') {

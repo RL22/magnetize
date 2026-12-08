@@ -1,0 +1,48 @@
+# Magnetize — Demo Runbook
+
+_Last verified: 2026-12-08 · `docs/dag-demo-e2e.md` is the plan this runbook executes._
+
+## Pre-flight (5 minutes, before anyone is watching)
+
+1. **Harness green** — `bun run e2e`
+   Expect `PASS` and a table of the four kits. `fail` cells block the demo; `warn` cells are talking points.
+2. **Server up** — `bun src/cli.ts serve` → <http://127.0.0.1:4790/onboarding>
+3. **Writer authenticated** — the generation step runs the local agent CLI.
+   - `codex` works headless today.
+   - `claude` needs a fresh login: `claude auth login` (its subscription session expires and cannot be renewed non-interactively).
+4. **A story exists** (for the review/export half) — run once if needed:
+   `bun run e2e:demo -- --kit northstar --agent codex`
+   It creates a story, generates, screenshots `/review`, approves, and exports to a temp folder.
+
+## The demo (7 minutes)
+
+| Step | Where | Say / show |
+| --- | --- | --- |
+| 1 | `/onboarding` | "One URL becomes a brand kit." Show tokens, voice corpus, and the **media gate** card. |
+| 2 | `/media` | Click **Auto-Curate**. Point at the live batch progress (`12 of 26 (batch 2/3)`) — it is a background job, the page stays usable. |
+| 3 | `/media` | Read the gate line. If buckets are short, **Find missing assets** ranks sitemap pages by what is actually missing (customers → logos, team → portraits). |
+| 4 | `/review?story=<id>` | Plan gate → live HTML previews → approve. Mention the one-pager renders at 1275×1650. |
+| 5 | `/review` → Export | Export bundle: PNG per asset, **PDF for one-pagers**, `.md` copy, `manifest.json`. |
+
+## Kit status (from the harness)
+
+| Kit | Assets | Gate | Notes |
+| --- | --- | --- | --- |
+| northstar-clinic | 40 | met | Best "everything works" kit |
+| northstar-labs | 64 | gaps | Missing 1 client.logo |
+| northstar | 27 | gaps | Missing 2 employee.avatar |
+| northstar | 26 | gaps | Only kit with `one-pager`; missing 4 product |
+
+## Fallbacks
+
+- **Writer fails instantly** → `agents/<agent>/agent.log` says `Failed to authenticate`. Switch to `--agent codex` or run `claude auth login`.
+- **Generation is slow on stage** → use the pre-generated story already in `data/stories` instead of clicking Generate.
+- **Gate shows gaps** → that is the point: click **Continue as is**; the choice is recorded in `media-gaps.json` (`acknowledged: true`).
+- **Sitemap crawl finds nothing** → Auto-Curate still runs on what is on disk; say "discovery is additive, never blocking".
+- **One-pager absent** → only `northstar` ships that family; do not promise PDFs on the other kits.
+
+## Known limitations (say them before someone finds them)
+
+- Client logos and portraits depend on what the brand publishes; the gate never blocks approval.
+- Curation renames and deletes files by design; every run writes `assets/curation.json` for audit.
+- Local-only: loopback server, no telemetry, no cloud calls except the chosen agent CLI.
