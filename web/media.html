@@ -60,6 +60,7 @@
         </nav>
       </div>
       <div class="flex items-center gap-2.5">
+        <button type="button" id="media-gap-crawl-btn" class="btn-aa text-xs" title="Crawl the site sitemap for pages likely to hold the missing asset types, then curate what it finds">Find missing assets</button>
         <button type="button" id="media-curate-btn" class="btn-aa text-xs" title="Vision-review, reclassify, rename, and prune this library">Auto-Curate</button>
         <label for="media-kit-select" class="sr-only">Brand Kit</label>
         <select id="media-kit-select" class="select h-9 text-xs w-48" aria-label="Switch brand kit"></select>
@@ -75,6 +76,8 @@
       </div>
       <span id="media-status" role="status" aria-live="polite" class="text-xs text-muted-foreground"></span>
     </div>
+
+    <p id="media-gate-line" class="hidden text-xs font-medium"></p>
 
     <div id="media-error" role="alert" class="hidden card border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive"></div>
 
@@ -272,6 +275,7 @@
         $('media-edit-dialog').close();
         $('media-status').textContent = `Updated ${data.oldFile} → ${data.newFile} (${roleMap[role]?.label || role}).`;
         renderGrid();
+        void loadMediaGate();
       } catch (err) {
         $('edit-dialog-error').textContent = err.message;
         $('edit-dialog-error').classList.remove('hidden');
@@ -294,12 +298,61 @@
         $('media-edit-dialog').close();
         $('media-status').textContent = `Deleted ${file.replace(/^assets\/defaults\//, '')}.`;
         renderGrid();
+        void loadMediaGate();
       } catch (err) {
         $('edit-dialog-error').textContent = err.message;
         $('edit-dialog-error').classList.remove('hidden');
         $('edit-delete-btn').disabled = false;
       }
     });
+
+    // --- Slot-ready media gate: 20 counted assets, OG cards reported as refs and never counted ---
+    const GATE_ROLE_LABELS = {
+      product: 'product',
+      lifestyle: 'lifestyle',
+      decoration: 'decoration',
+      'client.logo': 'client logo',
+      'employee.avatar': 'avatar',
+    };
+
+    function gateHeadline(gate) {
+      const refs = Number(gate.refs) || 0;
+      const refsPart = refs ? ` · ${refs} OG ref${refs === 1 ? '' : 's'}` : '';
+      if (gate.ok === true) return `Media library ready — ${Number(gate.counted) || 0} slot-ready assets${refsPart}`;
+      const deficits = Array.isArray(gate.deficits) ? gate.deficits : [];
+      const missingPart = deficits.length
+        ? ` — missing ${deficits.map((d) => `${Number(d.missing) || 0} ${GATE_ROLE_LABELS[d.role] || d.role}`).join(', ')}`
+        : '';
+      const counted = Number(gate.counted) || 0;
+      const min = Number(gate.minTotal) || 0;
+      // "23/20" reads like a bug: once the volume floor is met, show the volume alone.
+      const head = counted >= min ? `Media library ${counted} slot-ready` : `Media library ${counted}/${min} slot-ready`;
+      return `${head}${missingPart}${refsPart}${refs ? ' (not counted)' : ''}`;
+    }
+
+    function renderGate(gate) {
+      const el = $('media-gate-line');
+      if (!gate || typeof gate !== 'object') {
+        el.textContent = '';
+        el.className = 'hidden text-xs font-medium';
+        return;
+      }
+      el.textContent = gateHeadline(gate);
+      el.className = gate.ok === true ? 'text-xs font-medium text-emerald-800' : 'text-xs font-medium text-amber-800';
+    }
+
+    // The gate drives the "Find missing assets" affordance; it never blocks editing or approval.
+    async function loadMediaGate() {
+      try {
+        const qs = activeKit ? `?kit=${encodeURIComponent(activeKit)}` : '';
+        const res = await fetch(`/api/media${qs}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        renderGate(data.mediaGate);
+      } catch {
+        // Advisory only: the library stays usable when the gate cannot be read.
+      }
+    }
 
     async function loadMedia(slug = activeKit) {
       $('media-error').classList.add('hidden');
@@ -314,6 +367,7 @@
         sel.innerHTML = (data.kits || []).map((k) => `<option value="${esc(k.slug)}">${esc(k.brandName)}${k.isSample ? ' (sample)' : ''}</option>`).join('');
         sel.value = activeKit;
         renderGrid();
+        renderGate(data.mediaGate);
       } catch (err) {
         $('media-error').textContent = err.message;
         $('media-error').classList.remove('hidden');
@@ -352,6 +406,7 @@
       const btn = $('media-curate-btn');
       btn.disabled = busy;
       btn.textContent = busy ? 'Curating…' : 'Auto-Curate';
+      $('media-gap-crawl-btn').disabled = busy;
       if (busy) $('media-grid').setAttribute('aria-busy', 'true');
       else $('media-grid').removeAttribute('aria-busy');
     }
@@ -369,11 +424,12 @@
     }
 
     function curateProgressText(job) {
+      const verb = job && job.trigger === 'gap-crawl' ? 'Finding missing assets' : 'Curating';
       const p = job && job.progress;
-      if (!p) return job && job.state === 'queued' ? 'Curating… queued' : 'Curating…';
+      if (!p) return job && job.state === 'queued' ? `${verb}… queued` : `${verb}…`;
       const batches = Number(p.batches) || 0;
       const batch = Math.min(Number(p.batch) || 0, batches);
-      return `Curating… ${Number(p.reviewed) || 0} of ${Number(p.total) || 0} (batch ${batch}/${batches})`;
+      return `${verb}… ${Number(p.reviewed) || 0} of ${Number(p.total) || 0} (batch ${batch}/${batches})`;
     }
 
     function stopCuratePolling() {
@@ -387,6 +443,8 @@
       stopCuratePolling();
       setCurateBusy(false);
       if (Array.isArray(assets)) allAssets = assets;
+      // New assets may have arrived (gap crawl) or assets moved roles: re-read the gate line.
+      void loadMediaGate();
       if (job.state === 'done') {
         renderGrid();
         const rep = job.report || {};
@@ -396,7 +454,7 @@
           `deleted ${(rep.deleted || []).length}`,
         ];
         if ((rep.deferred || []).length) parts.push(`${rep.deferred.length} deferred`);
-        setCurateProgress(`Auto-curated: ${parts.join(' · ')}.`);
+        setCurateProgress(`${job.trigger === 'gap-crawl' ? 'Gap crawl' : 'Auto-curated'}: ${parts.join(' · ')}.`);
         return;
       }
       if (job.state === 'failed') {
@@ -486,6 +544,32 @@
         const res = await fetch('/api/media/curate', { method: 'POST', headers, body: JSON.stringify({ kit: activeKit, trigger: 'manual' }) });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Auto-curate failed');
+        curateJob = data.job || null;
+        startCuratePolling();
+      } catch (err) {
+        stopCuratePolling();
+        setCurateBusy(false);
+        clearCurateProgress();
+        $('media-error').textContent = `${err.message} — the media library was left unchanged.`;
+        $('media-error').classList.remove('hidden');
+      }
+    });
+
+    // --- Find missing assets: sitemap gap-crawl, then the same poller watches the job ---
+    $('media-gap-crawl-btn').addEventListener('click', async () => {
+      if (curateJobActive(curateJob)) return;
+      if (!activeKit) {
+        $('media-status').textContent = 'Pick a brand kit first.';
+        return;
+      }
+      $('media-error').classList.add('hidden');
+      setCurateBusy(true);
+      setCurateProgress('Finding missing assets… reading the sitemap');
+
+      try {
+        const res = await fetch('/api/media/gap-crawl', { method: 'POST', headers, body: JSON.stringify({ kit: activeKit }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Gap crawl failed');
         curateJob = data.job || null;
         startCuratePolling();
       } catch (err) {
