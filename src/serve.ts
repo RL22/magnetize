@@ -1,6 +1,6 @@
 // Review page and its API. Loopback only. Every human decision (confirm, accept, approve, export) lives here.
 import { strictClaims } from './policy';
-import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { appendEvent, readEvents } from './store';
 import { addStory, confirm, isConfirmed, readMaterial, storyDir } from './source';
@@ -27,6 +27,8 @@ import { parseCopy, type AssetSpec } from './copy';
 import { parsePlan } from './plan';
 import { collectCampaignTraces, buildBrandOntology } from './traces';
 import { buildScopedChangeDirective } from './fast-critic';
+import { buildMediaManifest, writeMediaManifest } from './media-manifest';
+import type { MediaRole } from './kit';
 import { readBrandLogo } from './onboarding';
 import * as detect from './reviewer-detect';
 import * as runner from './reviewer';
@@ -336,6 +338,18 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
         unlockedLayouts: Object.fromEntries(
           (['og-card', 'post-card', 'carousel', 'banner', 'text'] as Family[]).map((f) => [f, unlockedLayouts(kit, f)]),
         ),
+      };
+    }
+    if (path === '/api/media') {
+      const requestedSlug = searchParams?.get('kit');
+      const kitDir = resolveKitDirForRequest(requestedSlug);
+      const kit = loadKit(kitDir);
+      const manifest = buildMediaManifest(kitDir);
+      return {
+        slug: kit.config.name,
+        brandName: kit.config.brandName,
+        kits: listInstalledKits(),
+        assets: manifest.assets,
       };
     }
     if (path === '/api/traces') {
@@ -761,6 +775,47 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
       contrastReport,
     };
   }
+  if (path === '/api/media/reclassify') {
+    const slug = need(body.kit, 'kit').trim().toLowerCase();
+    const file = need(body.file, 'file').trim();
+    const newRole = need(body.role, 'role').trim() as MediaRole;
+    if (file.includes('/') || file.includes('\\') || file.includes('..')) throw new HttpError(400, 'invalid file name');
+    const rolePrefix: Record<MediaRole, string> = {
+      product: 'product',
+      lifestyle: 'lifestyle',
+      decoration: 'graphic',
+      'client.logo': 'client-logo',
+      'employee.avatar': 'avatar',
+      'og:image': 'og-image',
+    };
+    const prefix = rolePrefix[newRole];
+    if (!prefix) throw new HttpError(400, 'invalid media role');
+    const kitDir = resolveKitDirForRequest(slug);
+    const defaultsDir = join(kitDir, 'assets', 'defaults');
+    const srcPath = join(defaultsDir, file);
+    if (!existsSync(srcPath)) throw new HttpError(404, 'media file not found');
+    const ext = file.split('.').pop()?.toLowerCase() || 'png';
+    let idx = 1;
+    let nextName = `${prefix}-${idx}.${ext}`;
+    while (existsSync(join(defaultsDir, nextName)) && nextName !== file) {
+      idx++;
+      nextName = `${prefix}-${idx}.${ext}`;
+    }
+    if (nextName !== file) renameSync(srcPath, join(defaultsDir, nextName));
+    const manifest = writeMediaManifest(kitDir);
+    return { ok: true, oldFile: file, newFile: nextName, role: newRole, assets: manifest.assets };
+  }
+  if (path === '/api/media/delete') {
+    const slug = need(body.kit, 'kit').trim().toLowerCase();
+    const file = need(body.file, 'file').trim();
+    if (file.includes('/') || file.includes('\\') || file.includes('..')) throw new HttpError(400, 'invalid file name');
+    const kitDir = resolveKitDirForRequest(slug);
+    const targetPath = join(kitDir, 'assets', 'defaults', file);
+    if (!existsSync(targetPath)) throw new HttpError(404, 'media file not found');
+    rmSync(targetPath, { force: true });
+    const manifest = writeMediaManifest(kitDir);
+    return { ok: true, deleted: file, assets: manifest.assets };
+  }
   if (path === '/api/bridge/submit') {
     if (!body || typeof body.kind !== 'string') throw new HttpError(400, 'missing bridge submission kind');
     ctx.bridge.onBridgeSubmit?.(body as BridgeSubmission);
@@ -838,6 +893,24 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
         }
         if (req.method === 'GET' && url.pathname === '/onboarding') {
           return new Response(Bun.file(join(PKG, 'web/onboarding.html')), {
+            headers: { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY' },
+          });
+        }
+        if (req.method === 'GET' && url.pathname === '/api/media/file') {
+          const slug = url.searchParams.get('kit');
+          const file = (url.searchParams.get('file') || '').trim();
+          if (!file || file.includes('/') || file.includes('\\') || file.includes('..')) throw new HttpError(400, 'invalid file');
+          const kitDir = resolveKitDirForRequest(slug);
+          const filePath = join(kitDir, 'assets', 'defaults', file);
+          if (!existsSync(filePath)) throw new HttpError(404, 'file not found');
+          const ext = file.split('.').pop()?.toLowerCase() || '';
+          const ct = ext === 'svg' ? 'image/svg+xml' : ext === 'webp' ? 'image/webp' : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'avif' ? 'image/avif' : 'image/png';
+          return new Response(Bun.file(filePath), {
+            headers: { 'content-type': ct, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+          });
+        }
+        if (req.method === 'GET' && url.pathname === '/media') {
+          return new Response(Bun.file(join(PKG, 'web/media.html')), {
             headers: { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY' },
           });
         }

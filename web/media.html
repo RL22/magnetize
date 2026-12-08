@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Magnetize — Brand Media Library</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@0.3.2/dist/basecoat.cdn.min.css" />
+  <style>
+    :root {
+      --aa-ink: #18181b;
+      --aa-muted: #52525b;
+      --aa-surface: #ffffff;
+      --aa-subtle: #f4f4f5;
+      --aa-border: #d4d4d8;
+    }
+    a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 2px solid var(--aa-ink);
+      outline-offset: 2px;
+    }
+    .btn-aa {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
+      padding: 0.38rem 0.75rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 600;
+      background: var(--aa-surface); color: var(--aa-ink); border: 1px solid var(--aa-border);
+      cursor: pointer; transition: background 140ms, border-color 140ms;
+      min-height: 2rem;
+    }
+    .btn-aa:hover:not(:disabled) { background: var(--aa-subtle); border-color: #a1a1aa; }
+    .btn-aa:disabled { opacity: 0.5; cursor: not-allowed; }
+    .filter-pill {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      padding: 0.3rem 0.65rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+      border: 1px solid var(--aa-border); background: var(--aa-surface); color: var(--aa-muted);
+      cursor: pointer;
+    }
+    .filter-pill.active { background: var(--aa-ink); color: #ffffff; border-color: var(--aa-ink); }
+    .checker {
+      background-color: #f4f4f5;
+      background-image: linear-gradient(45deg, #e4e4e7 25%, transparent 25%),
+        linear-gradient(-45deg, #e4e4e7 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e4e4e7 75%),
+        linear-gradient(-45deg, transparent 75%, #e4e4e7 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+  </style>
+</head>
+<body class="bg-background text-foreground min-h-screen antialiased">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 btn-aa">Skip to main content</a>
+
+  <header class="border-b bg-card">
+    <div class="max-w-6xl mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-5">
+        <span class="font-semibold tracking-tight text-lg">Magnetize</span>
+        <nav aria-label="Primary navigation" class="flex items-center gap-1">
+          <a href="/onboarding" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">Brand Setup</a>
+          <a href="/media" aria-current="page" class="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-zinc-900 text-white">Media</a>
+          <a href="/review" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">Campaigns</a>
+          <a href="/traces" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">Activity</a>
+        </nav>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <label for="media-kit-select" class="sr-only">Brand Kit</label>
+        <select id="media-kit-select" class="select h-9 text-xs w-48" aria-label="Switch brand kit"></select>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="max-w-6xl mx-auto px-6 py-5 space-y-5">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <div>
+        <h1 class="text-xl font-semibold tracking-tight">Brand Media Library</h1>
+        <p class="text-xs text-muted-foreground">Inspect scraped and uploaded assets, fix misclassified roles, or remove low-quality icons.</p>
+      </div>
+      <span id="media-status" role="status" aria-live="polite" class="text-xs text-muted-foreground"></span>
+    </div>
+
+    <div id="media-error" role="alert" class="hidden card border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive"></div>
+
+    <div id="role-filters" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter media by role">
+      <button type="button" class="filter-pill active" data-role="all">All</button>
+      <button type="button" class="filter-pill" data-role="product">Product</button>
+      <button type="button" class="filter-pill" data-role="lifestyle">Lifestyle</button>
+      <button type="button" class="filter-pill" data-role="client.logo">Client Logos</button>
+      <button type="button" class="filter-pill" data-role="employee.avatar">Avatars</button>
+      <button type="button" class="filter-pill" data-role="og:image">OG Images</button>
+      <button type="button" class="filter-pill" data-role="decoration">Decorations</button>
+      <button type="button" class="filter-pill" data-role="low-quality">Low-Res / Tiny</button>
+    </div>
+
+    <div id="media-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+  </main>
+
+  <script type="module">
+    const headers = { 'content-type': 'application/json', 'x-magnetize': 'page' };
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const params = new URLSearchParams(location.search);
+    let activeKit = params.get('kit') || '';
+    let activeRole = 'all';
+    let allAssets = [];
+
+    const ROLES = [
+      { value: 'product', label: 'Product UI' },
+      { value: 'lifestyle', label: 'Lifestyle Photo' },
+      { value: 'client.logo', label: 'Client Logo' },
+      { value: 'employee.avatar', label: 'Team / Speaker Avatar' },
+      { value: 'og:image', label: 'OG / Hero Image' },
+      { value: 'decoration', label: 'Decoration / Graphic' },
+    ];
+
+    function isLowQuality(a) {
+      return a.bytes < 5000 || (a.width > 0 && a.width < 220) || (a.height > 0 && a.height < 120);
+    }
+
+    function fmtBytes(n) {
+      if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+      if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+      return `${n} B`;
+    }
+
+    function renderGrid() {
+      const grid = $('media-grid');
+      const items = allAssets.filter((a) => {
+        if (activeRole === 'all') return true;
+        if (activeRole === 'low-quality') return isLowQuality(a);
+        return a.role === activeRole;
+      });
+      $('media-status').textContent = `Showing ${items.length} of ${allAssets.length} asset(s)`;
+
+      if (!items.length) {
+        grid.innerHTML = '<div class="card sm:col-span-2 lg:col-span-3 p-6 text-sm text-muted-foreground">No media assets match this filter.</div>';
+        return;
+      }
+
+      grid.innerHTML = items.map((a) => {
+        const low = isLowQuality(a);
+        const dims = a.width && a.height ? `${a.width}×${a.height}` : 'unknown dims';
+        const src = `/api/media/file?kit=${encodeURIComponent(activeKit)}&file=${encodeURIComponent(a.file)}&v=${a.bytes}`;
+        return `
+          <article class="card p-3 flex flex-col gap-2.5 ${low ? 'border-amber-300/80' : ''}">
+            <div class="checker rounded-md border h-40 flex items-center justify-center p-2 overflow-hidden">
+              <img src="${src}" alt="${esc(a.file)}" loading="lazy" class="max-w-full max-h-full object-contain" />
+            </div>
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold truncate" title="${esc(a.file)}">${esc(a.file)}</div>
+                <div class="text-[11px] text-muted-foreground">${esc(dims)} · ${esc(fmtBytes(a.bytes))} · ${esc(a.format.toUpperCase())}</div>
+              </div>
+              ${low ? '<span class="badge-outline text-[10px] border-amber-400 text-amber-800 shrink-0">Tiny / Icon</span>' : `<span class="badge-secondary text-[10px] shrink-0">Q ${Math.round(a.qualityScore * 100)}</span>`}
+            </div>
+            <div class="mt-auto pt-2 border-t flex items-center gap-2">
+              <select class="select h-8 text-xs flex-1 role-select" data-file="${esc(a.file)}" aria-label="Role for ${esc(a.file)}">
+                ${ROLES.map((r) => `<option value="${r.value}" ${a.role === r.value ? 'selected' : ''}>${r.label}</option>`).join('')}
+              </select>
+              <button type="button" class="btn-aa text-xs text-destructive delete-btn shrink-0" data-file="${esc(a.file)}">Delete</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.role-select').forEach((sel) => {
+        sel.addEventListener('change', async () => {
+          const file = sel.dataset.file;
+          const role = sel.value;
+          sel.disabled = true;
+          $('media-error').classList.add('hidden');
+          try {
+            const res = await fetch('/api/media/reclassify', {
+              method: 'POST', headers, body: JSON.stringify({ kit: activeKit, file, role }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not reclassify');
+            allAssets = data.assets || [];
+            $('media-status').textContent = `Reclassified ${file} → ${data.newFile} (${role}).`;
+            renderGrid();
+          } catch (err) {
+            $('media-error').textContent = err.message;
+            $('media-error').classList.remove('hidden');
+            sel.disabled = false;
+          }
+        });
+      });
+
+      grid.querySelectorAll('.delete-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const file = btn.dataset.file;
+          btn.disabled = true;
+          $('media-error').classList.add('hidden');
+          try {
+            const res = await fetch('/api/media/delete', {
+              method: 'POST', headers, body: JSON.stringify({ kit: activeKit, file }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not delete');
+            allAssets = data.assets || [];
+            $('media-status').textContent = `Deleted ${file}.`;
+            renderGrid();
+          } catch (err) {
+            $('media-error').textContent = err.message;
+            $('media-error').classList.remove('hidden');
+            btn.disabled = false;
+          }
+        });
+      });
+    }
+
+    async function loadMedia(slug = activeKit) {
+      $('media-error').classList.add('hidden');
+      try {
+        const qs = slug ? `?kit=${encodeURIComponent(slug)}` : '';
+        const res = await fetch(`/api/media${qs}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to load media');
+        activeKit = data.slug;
+        allAssets = data.assets || [];
+        const sel = $('media-kit-select');
+        sel.innerHTML = (data.kits || []).map((k) => `<option value="${esc(k.slug)}">${esc(k.brandName)}${k.isSample ? ' (sample)' : ''}</option>`).join('');
+        sel.value = activeKit;
+        renderGrid();
+      } catch (err) {
+        $('media-error').textContent = err.message;
+        $('media-error').classList.remove('hidden');
+      }
+    }
+
+    $('media-kit-select').addEventListener('change', (e) => {
+      activeKit = e.target.value;
+      const next = new URL(location.href);
+      next.searchParams.set('kit', activeKit);
+      history.replaceState(null, '', next.pathname + next.search);
+      loadMedia(activeKit);
+    });
+
+    document.querySelectorAll('#role-filters .filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeRole = btn.dataset.role || 'all';
+        document.querySelectorAll('#role-filters .filter-pill').forEach((b) => b.classList.toggle('active', b === btn));
+        renderGrid();
+      });
+    });
+
+    loadMedia();
+  </script>
+</body>
+</html>

@@ -116,10 +116,26 @@ export function checkSpec(spec: AssetSpec, material: Material, kit: Kit, storyTe
     } else if (def.kind === 'brand-stat' && !kit.brandSources.some((b) => b.id === value)) {
       add('BLOCK', def.name, `"${value}" is not a brand source ID`, kit.brandSources.map((b) => `${b.id} ${b.value}`));
     } else if (def.kind === 'url') {
-      // Exact match (normalizing trailing slash and optional www. prefix): a path would be unchecked text on the rendered card.
-      const normUrl = (u: string) => u.replace(/\/$/, '').replace(/^(https?:\/\/)www\./i, '$1').toLowerCase();
-      const ok = [...kit.claims.allowedUrls, ...material.urls].some((u) => normUrl(value) === normUrl(u));
-      if (!ok) add('BLOCK', def.name, 'URL is not allowed', [...kit.claims.allowedUrls, ...material.urls]);
+      // Match allowed base URL (origin + pathname, normalizing trailing slash & optional www.) and permit utm_* query params only.
+      const matchAllowedUrl = (candidate: string, allowed: string): boolean => {
+        try {
+          const c = new URL(candidate);
+          const a = new URL(allowed);
+          const normHost = (h: string) => h.replace(/^www\./i, '').toLowerCase();
+          const normPath = (p: string) => p.replace(/\/$/, '');
+          if (c.protocol !== a.protocol || normHost(c.hostname) !== normHost(a.hostname) || normPath(c.pathname) !== normPath(a.pathname)) {
+            return false;
+          }
+          for (const key of c.searchParams.keys()) {
+            if (!/^utm_[a-z0-9_]+$/i.test(key)) return false;
+          }
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      const ok = [...kit.claims.allowedUrls, ...material.urls].some((u) => matchAllowedUrl(value, u));
+      if (!ok) add('BLOCK', def.name, 'URL is not allowed (only allowed base URLs with optional utm_* parameters)', [...kit.claims.allowedUrls, ...material.urls]);
     } else if (def.kind === 'image') {
       const allKeys = Object.keys(defaultImages(kit)).map((k) => `default:${k}`);
       const roleFiltered = def.mediaRoles?.length

@@ -94,6 +94,7 @@
         <span class="font-semibold tracking-tight text-lg">Magnetize</span>
         <nav aria-label="Primary navigation" class="flex items-center gap-1">
           <a href="/onboarding" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">Brand Setup</a>
+          <a href="/media" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">Media</a>
           <a href="/review" aria-current="page" class="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-zinc-900 text-white">Campaigns</a>
           <a href="/traces" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">Activity</a>
         </nav>
@@ -1417,7 +1418,25 @@
               const options = Array.isArray(s.options) && s.options.length
                 ? s.options
                 : (Array.isArray(s.values) && s.values.length ? s.values.map((v) => ({ value: v, label: v })) : null);
-              const controlHtml = options
+              const isUrlSlot = s.kind === 'url';
+              let urlBase = s.value || '';
+              let urlUtm = '';
+              if (isUrlSlot && s.value) {
+                const qIdx = s.value.indexOf('?');
+                if (qIdx >= 0) {
+                  urlBase = s.value.slice(0, qIdx);
+                  urlUtm = s.value.slice(qIdx + 1);
+                }
+              }
+              const controlHtml = isUrlSlot && options
+                ? `<div class="space-y-1.5">
+                    <select id="${fieldId}" data-slot="${esc(s.name)}" class="select h-8 text-xs slot-input url-base-select" ${s.locked ? 'disabled' : ''}>
+                      ${!options.some((o) => o.value === urlBase) && urlBase ? `<option value="${esc(urlBase)}" selected>${esc(urlBase)}</option>` : ''}
+                      ${options.map((opt) => `<option value="${esc(opt.value)}" ${urlBase === opt.value ? 'selected' : ''}>${esc(opt.label)}</option>`).join('')}
+                    </select>
+                    <input type="text" data-utm-for="${esc(s.name)}" class="input h-7 text-[11px] font-mono url-utm-input" value="${esc(urlUtm)}" placeholder="Optional UTM params: utm_source=linkedin&utm_campaign=q4" ${s.locked ? 'disabled' : ''} />
+                  </div>`
+                : options
                 ? `<select id="${fieldId}" data-slot="${esc(s.name)}" class="select h-8 text-xs slot-input" ${s.locked ? 'disabled' : ''}>
                     ${s.required ? '' : `<option value="">(none / default)</option>`}
                     ${!options.some((o) => o.value === s.value) && s.value ? `<option value="${esc(s.value)}" selected>${esc(s.value)} (invalid — pick below)</option>` : ''}
@@ -1652,7 +1671,14 @@
           if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
           const slots = {};
           box?.querySelectorAll('.slot-input:not(:disabled)').forEach((el) => {
-            if (el.dataset.slot) slots[el.dataset.slot] = el.value;
+            if (!el.dataset.slot) return;
+            let val = el.value;
+            if (el.classList.contains('url-base-select')) {
+              const utmEl = box.querySelector(`.url-utm-input[data-utm-for="${CSS.escape(el.dataset.slot)}"]`);
+              const rawUtm = (utmEl?.value || '').trim().replace(/^\?+/, '');
+              if (rawUtm) val = `${val}?${rawUtm}`;
+            }
+            slots[el.dataset.slot] = val;
           });
           if (!Object.keys(slots).length) {
             if (errEl) {
