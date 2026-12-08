@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { inferMediaRole, type MediaRole } from './kit';
+import { detectAnimation, type AnimationKind } from './media-anim';
 
 export type MediaFormat = 'png' | 'jpeg' | 'webp' | 'svg' | 'avif';
 
@@ -19,6 +20,7 @@ export type MediaAssetEntry = {
   height: number;
   aspectRatio: number;
   qualityScore: number;
+  animated: AnimationKind | null;
 };
 
 export type MediaManifest = {
@@ -342,6 +344,7 @@ export function buildMediaManifest(kitDir: string): MediaManifest {
     const height = dims?.height ?? 0;
     const aspectRatio = width > 0 && height > 0 ? round4(width / height) : 0;
     const qualityScore = computeQualityScore(item.format, bytes, width, height);
+    const animated = detectAnimation(buf, item.format);
 
     // Avoid stem collisions (e.g. lifestyle-2.svg + lifestyle-2.webp)
     const hasCollision = (stemCounts.get(item.stem) ?? 0) > 1;
@@ -357,6 +360,7 @@ export function buildMediaManifest(kitDir: string): MediaManifest {
       height,
       aspectRatio,
       qualityScore,
+      animated,
     });
   }
 
