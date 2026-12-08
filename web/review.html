@@ -1440,7 +1440,20 @@
                   urlUtm = s.value.slice(qIdx + 1);
                 }
               }
-              const controlHtml = isUrlSlot && options
+              const swatchOptions = s.name === 'surface' && options && options.some((o) => o.color) ? options : null;
+              const swatchHtml = swatchOptions
+                ? `<div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Brand surface">
+                    <input type="hidden" id="${fieldId}" class="slot-input" data-slot="surface" value="${esc(s.value)}" />
+                    ${swatchOptions.map((opt) => `
+                      <button type="button"
+                        class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors ${opt.value === s.value ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100'}"
+                        data-swatch-slot="surface" data-swatch-value="${esc(opt.value)}" aria-pressed="${opt.value === s.value}">
+                        <span class="inline-block w-3 h-3 rounded-full border border-black/15 shrink-0" style="background:${esc(opt.color || '#e4e4e7')};" aria-hidden="true"></span>
+                        <span>${esc(opt.label)}</span>
+                      </button>`).join('')}
+                  </div>`
+                : null;
+              const controlHtml = swatchHtml ? swatchHtml : isUrlSlot && options
                 ? `<div class="space-y-1.5">
                     <select id="${fieldId}" data-slot="${esc(s.name)}" class="select h-8 text-xs slot-input url-base-select" ${s.locked ? 'disabled' : ''}>
                       ${!options.some((o) => o.value === urlBase) && urlBase ? `<option value="${esc(urlBase)}" selected>${esc(urlBase)}</option>` : ''}
@@ -1636,7 +1649,7 @@
         const stageEl = grid.querySelector('.live-iframe-stage');
         const surfaceSlot = (selectedAsset.slots || []).find((s) => s.name === 'surface');
         const surfaceOptions = surfaceSlot && Array.isArray(surfaceSlot.options)
-          ? surfaceSlot.options.map((opt) => ({ id: opt.value, label: opt.label }))
+          ? surfaceSlot.options.map((opt) => ({ id: opt.value, label: opt.label, color: opt.color }))
           : [];
         const planHashForAsset = (currentView?.agents || []).find((ag) => ag.agent === selectedAsset.agent)?.planHash || '';
 
@@ -1810,6 +1823,30 @@
           if (isOpen) {
             panel.querySelector('.slot-input:not(:disabled)')?.focus();
           }
+        });
+      });
+
+      // Surface swatches in the quick-edit panel write into the hidden slot input, so Save
+      // collects them exactly like every other field.
+      wireContainer.querySelectorAll('[data-swatch-slot]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const slotName = btn.dataset.swatchSlot;
+          const value = btn.dataset.swatchValue;
+          if (!slotName || !value) return;
+          const panel = btn.closest('[id^="edit-"]');
+          const input = panel?.querySelector(`.slot-input[data-slot="${CSS.escape(slotName)}"]`);
+          if (input) input.value = value;
+          panel?.querySelectorAll(`[data-swatch-slot="${CSS.escape(slotName)}"]`).forEach((peer) => {
+            const active = peer.dataset.swatchValue === value;
+            peer.setAttribute('aria-pressed', String(active));
+            peer.classList.toggle('border-zinc-900', active);
+            peer.classList.toggle('bg-zinc-900', active);
+            peer.classList.toggle('text-white', active);
+            peer.classList.toggle('border-zinc-300', !active);
+            peer.classList.toggle('bg-white', !active);
+            peer.classList.toggle('text-zinc-800', !active);
+          });
+          $('review-status').textContent = `Surface set to ${value} — save to apply.`;
         });
       });
 
