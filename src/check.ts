@@ -6,6 +6,7 @@ import type { Material } from './source';
 import { defaultImages, defaultImagesByRoles, slotsFor, type Kit, type SlotDef } from './kit';
 import { maxLenFor, type AssetSpec } from './copy';
 import { strictClaims } from './policy';
+import { sanitizeMediaPosition } from './families/shared';
 
 export type Severity = 'BLOCK' | 'REVIEW' | 'WARN';
 export type Finding = { sev: Severity; jobId: string; slot: string; line: number; message: string; allowed?: string[] };
@@ -147,6 +148,12 @@ export function checkSpec(spec: AssetSpec, material: Material, kit: Kit, storyTe
           ? `"${value}" does not match allowed media roles (${def.mediaRoles.join(', ')})`
           : `"${value}" is not a default image`;
         add('BLOCK', def.name, hint, allowedKeys);
+      }
+    } else if (def.kind === 'media-position') {
+      // A focal point like "50% 30%" is coordinates, not prose: validating it as copy would read
+      // the percentages as unsourced claims.
+      if (!sanitizeMediaPosition(value)) {
+        add('BLOCK', def.name, `"${value}" is not a focal point · use two percentages, e.g. "50% 30%"`);
       }
     } else if (def.kind === 'enum') {
       const allowed = def.values ?? [];
