@@ -40,18 +40,27 @@ test('downloadCapturedMedia saves product, lifestyle, decoration (inline SVG), a
   }
 });
 
-test('downloadCapturedMedia strips Webflow hashes, uses alt context, and deduplicates collisions', async () => {
+test('downloadCapturedMedia strips Webflow hashes, uses alt context, and deduplicates collisions and identical bytes', async () => {
   const kitDir = mkdtempSync(join(tmpdir(), 'mag-media-ctx-'));
   try {
-    const fakePng = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-    const fetchFn: FetchFn = async () =>
-      new Response(fakePng, { status: 200, headers: { 'content-type': 'image/png' } });
+    let n = 0;
+    const fetchFn: FetchFn = async (input) => {
+      const u = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      // Return identical bytes for duplicate-bytes URL to test SHA-256 content dedupe
+      if (u.includes('dup-bytes')) {
+        return new Response(new Uint8Array([137, 80, 78, 71, 99, 99, 99, 99]), { status: 200, headers: { 'content-type': 'image/png' } });
+      }
+      n++;
+      return new Response(new Uint8Array([137, 80, 78, 71, 13, 10, 26, n]), { status: 200, headers: { 'content-type': 'image/png' } });
+    };
 
     const images: SiteImage[] = [
       { url: 'https://cdn.example.com/64a1b2c3d4e5f60718293a4b_employer-portal-2x.png', alt: 'Product UI', format: 'png', role: 'product' },
       { url: 'https://cdn.example.com/logo1.png', alt: 'Charter Communications logo', format: 'png', role: 'client.logo' },
       { url: 'https://cdn.example.com/logo2.png', alt: 'Charter Communications logo', format: 'png', role: 'client.logo' },
       { url: 'https://cdn.example.com/89abcdef0123456789.png', alt: 'Image', format: 'png', role: 'decoration' },
+      { url: 'https://cdn.example.com/dup-bytes-a.png', alt: 'OG Hero A', format: 'png', role: 'og:image' },
+      { url: 'https://cdn.example.com/dup-bytes-b.png', alt: 'OG Hero B', format: 'png', role: 'og:image' },
     ];
 
     const res = await downloadCapturedMedia(kitDir, images, fetchFn);
@@ -60,7 +69,9 @@ test('downloadCapturedMedia strips Webflow hashes, uses alt context, and dedupli
       'assets/defaults/client-logo-charter-communications.png',
       'assets/defaults/client-logo-charter-communications-2.png',
       'assets/defaults/graphic-1.png',
+      'assets/defaults/og-image-hero.png',
     ]);
+    expect(res.skipped).toBe(1);
   } finally {
     rmSync(kitDir, { recursive: true, force: true });
   }

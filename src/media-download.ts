@@ -1,4 +1,5 @@
 // Downloads captured site images (up to 50, parallel concurrency 8) into brand-kit/<slug>/assets/defaults/.
+import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isBlockedUrl, type FetchFn, type SiteImage, type SiteImageRole } from './site-crawler';
@@ -227,10 +228,14 @@ export async function downloadCapturedMedia(
 
   const savedCounts: Record<string, number> = {};
   const usedNames = new Set<string>();
+  const seenHashes = new Set<string>();
   const saved: DownloadedMediaResult['saved'] = [];
 
   for (const item of fetched) {
     if (!item) { skipped++; continue; }
+    const contentHash = createHash('sha256').update(item.bytes).digest('hex');
+    if (seenHashes.has(contentHash)) { skipped++; continue; }
+    seenHashes.add(contentHash);
     const count = (savedCounts[item.role] ?? 0) + 1;
     savedCounts[item.role] = count;
 
