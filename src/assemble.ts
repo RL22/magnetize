@@ -12,15 +12,16 @@ import { ogCard } from './families/og-card';
 import { postCard } from './families/post-card';
 import { text } from './families/text';
 import { banner } from './families/banner';
+import { onePager } from './families/one-pager';
 import type { Resolved, ToHtml } from './families/shared';
 
-const FAMILIES: Record<string, ToHtml> = { 'post-card': postCard, carousel, 'og-card': ogCard, text, banner };
+const FAMILIES: Record<string, ToHtml> = { 'post-card': postCard, carousel, 'og-card': ogCard, text, banner, 'one-pager': onePager };
 
 export const toHtml = (resolved: Resolved, spec: AssetSpec, kit: Kit) => FAMILIES[spec.family](resolved, spec, kit);
 
 export function resolveSlots(spec: AssetSpec, material: Material, kit: Kit, storyText: string): Resolved {
   const values: Record<string, string> = {};
-  const kinds = new Map(kit.families[spec.family].slots.map((s) => [s.name, s.kind]));
+  const kinds = new Map((kit.families[spec.family]?.slots ?? []).map((s) => [s.name, s.kind]));
   for (const [name, raw] of Object.entries(spec.slots)) {
     const kind = kinds.get(name);
     if (!raw) continue;

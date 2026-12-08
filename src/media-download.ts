@@ -153,16 +153,16 @@ export async function downloadCapturedMedia(
   const limits: Record<SiteImageRole, number> = {
     'company.logo': 2,
     'brand-asset': 2,
-    icon: 8,
-    product: 10,
-    'client.logo': 6,
-    'client.avatar': 4,
-    'employee.avatar': 4,
-    'og:image': 5,
-    thumbnail: 4,
-    lifestyle: 6,
-    decoration: 6,
-    'default-image': 4,
+    icon: 0,
+    product: 16,
+    'client.logo': 10,
+    'client.avatar': 6,
+    'employee.avatar': 6,
+    'og:image': 8,
+    thumbnail: 6,
+    lifestyle: 14,
+    decoration: 8,
+    'default-image': 6,
   };
 
   // Pre-select up to MAX_TOTAL_SAVED candidates honoring per-role limits

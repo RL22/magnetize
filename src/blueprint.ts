@@ -28,7 +28,7 @@ export type SurfaceRef =
 
 export type BackdropNode = {
   type: 'Backdrop';
-  kind: 'none' | 'brand-gradient' | 'mesh' | 'photo-bleed';
+  kind: 'none' | 'brand-gradient' | 'mesh' | 'photo-bleed' | 'grid-paper' | 'acoustic-matrix';
   opacity?: number;
   scrim?: number;
   mediaSlot?: string;
@@ -76,6 +76,7 @@ export type TextBlockNode = {
   maxLines?: ResponsiveValue<number>;
   format?: 'plain' | 'domain-only';
   align?: 'left' | 'center' | 'right';
+  accentBar?: boolean;
   hideWhen?: AspectBucket[];
 };
 
@@ -588,6 +589,15 @@ function renderNode(
         const grad = `linear-gradient(135deg, ${surfaceCtx.primary} 0%, transparent 48%, ${surfaceCtx.accent} 100%)`;
         return `<div class="bp-backdrop" data-primitive="Backdrop" data-kind="mesh" style="opacity:${opacity};background:${grad};"></div>`;
       }
+      if (node.kind === 'grid-paper') {
+        const lineColor = hexToRgba(surfaceCtx.ink, clamp(node.opacity ?? 0.08, 0.03, 0.25));
+        const gridBg = `linear-gradient(to right, ${lineColor} 1px, transparent 1px), linear-gradient(to bottom, ${lineColor} 1px, transparent 1px)`;
+        return `<div class="bp-backdrop" data-primitive="Backdrop" data-kind="grid-paper" style="background-image:${gridBg};background-size:60px 60px;"></div>`;
+      }
+      if (node.kind === 'acoustic-matrix') {
+        const stripe = `repeating-linear-gradient(90deg, ${surfaceCtx.accent} 0 28px, ${surfaceCtx.primary} 28px 44px, transparent 44px 52px)`;
+        return `<div class="bp-backdrop" data-primitive="Backdrop" data-kind="acoustic-matrix" style="height:8px;bottom:auto;background:${stripe};opacity:${clamp(node.opacity ?? 1, 0.2, 1)};"></div>`;
+      }
       // photo-bleed
       const media = node.mediaSlot
         ? resolveMediaAsset(env, node.mediaSlot, ['lifestyle', 'product'])
@@ -725,8 +735,9 @@ function renderNode(
             ? '0.08em'
             : 'normal';
       const transform = node.role === 'eyebrow' ? 'uppercase' : 'none';
+      const accentBarCss = node.accentBar ? `border-left:4px solid ${surfaceCtx.accent};padding-left:18px;` : '';
 
-      return `<div class="bp-text" data-primitive="TextBlock" data-slot="${esc(node.slot)}" data-role="${esc(node.role)}" data-text-box="true" style="font-family:${fontFamily};font-size:${fittedSize}px;font-weight:${weight};line-height:${lineHeight};letter-spacing:${tracking};text-transform:${transform};text-align:${align};color:${color};">${esc(text)}</div>`;
+      return `<div class="bp-text" data-primitive="TextBlock" data-slot="${esc(node.slot)}" data-role="${esc(node.role)}" data-text-box="true" style="font-family:${fontFamily};font-size:${fittedSize}px;font-weight:${weight};line-height:${lineHeight};letter-spacing:${tracking};text-transform:${transform};text-align:${align};color:${color};${accentBarCss}">${esc(text)}</div>`;
     }
 
     case 'MediaSlot': {

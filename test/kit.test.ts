@@ -31,7 +31,7 @@ test('5 families load', () => {
 
 test('image families require altText and link', () => {
   const kit = loadKit(DEFAULT_KIT_DIR);
-  const families: Family[] = ['post-card', 'carousel', 'og-card', 'banner'];
+  const families = ['post-card', 'carousel', 'og-card', 'banner'] as const;
   for (const family of families) {
     const { layouts, channels } = kit.families[family];
     for (const layout of layouts) {

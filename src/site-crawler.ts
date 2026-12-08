@@ -6,6 +6,7 @@ export type FetchFn = (input: string | URL | Request, init?: RequestInit) => Pro
 
 export type CrawlSiteOptions = {
   maxPages?: number;
+  minPages?: number;
   timeoutMs?: number;
   fetchFn?: FetchFn;
 };
@@ -1502,6 +1503,7 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
 
   const envMax = Number(process.env.MAGNETIZE_CRAWL_MAX_PAGES || 10);
   const maxPages = Math.max(1, options.maxPages ?? (Number.isFinite(envMax) && envMax > 0 ? envMax : 10));
+  const minPages = Math.max(1, Math.min(maxPages, options.minPages ?? 1));
   const timeoutMs = options.timeoutMs ?? 10_000;
   const fetchFn: FetchFn = options.fetchFn ?? globalThis.fetch;
 
@@ -1739,10 +1741,12 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   ingestPage(homeUrl, homeHtml, true);
 
   const quotasMet = (): boolean => {
-    const p = allImages.filter((i) => i.role === 'product').length;
-    const l = allImages.filter((i) => i.role === 'lifestyle').length;
-    const d = allImages.filter((i) => i.role === 'decoration').length;
-    return allImages.length >= 20 && p >= 4 && l >= 4 && d >= 2 && dedupeCap(allCopy, 15).length >= 6;
+    if (crawledPages.length < minPages) return false;
+    const usable = allImages.filter((i) => i.role !== 'icon');
+    const p = usable.filter((i) => i.role === 'product').length;
+    const l = usable.filter((i) => i.role === 'lifestyle').length;
+    const d = usable.filter((i) => i.role === 'decoration').length;
+    return usable.length >= 20 && p >= 4 && l >= 4 && d >= 2 && dedupeCap(allCopy, 15).length >= 6;
   };
 
   // 2. Crawl sub-pages in bounded batches while target media quota (20 images) or copy remains unmet

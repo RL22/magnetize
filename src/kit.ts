@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-export type Family = 'post-card' | 'carousel' | 'og-card' | 'text' | 'banner';
+export type Family = 'post-card' | 'carousel' | 'og-card' | 'text' | 'banner' | 'one-pager';
 export type MediaRole = 'product' | 'lifestyle' | 'decoration' | 'client.logo' | 'employee.avatar' | 'og:image';
 export type SurfaceName = 'alabaster' | 'night' | 'cream' | 'white';
 export type BackdropKind = 'none' | 'wave' | 'gradient' | 'photo-bleed';
@@ -48,10 +48,10 @@ export type FamilyDef = {
   layoutMeta?: Record<string, LayoutMeta>;
 };
 
-export const sizeFor = (def: FamilyDef, layout: string, channel: string): Size | null =>
-  def.sizes[`${layout}@${channel}`] ?? def.sizes[layout] ?? null;
-export const layoutAllowed = (def: FamilyDef, layout: string, channel: string) =>
-  def.layouts.includes(layout) && def.channels.includes(channel) && (def.combos?.[layout]?.includes(channel) ?? true);
+export const sizeFor = (def: FamilyDef | undefined, layout: string, channel: string): Size | null =>
+  def ? (def.sizes[`${layout}@${channel}`] ?? def.sizes[layout] ?? null) : null;
+export const layoutAllowed = (def: FamilyDef | undefined, layout: string, channel: string) =>
+  Boolean(def && def.layouts.includes(layout) && def.channels.includes(channel) && (def.combos?.[layout]?.includes(channel) ?? true));
 
 export type Tokens = { colors: Record<string, string>; fonts: { sans: string; mono: string } };
 export type BrandSource = { id: string; text: string; value: string; attribution: string; url: string };
@@ -70,7 +70,7 @@ export type Kit = {
   claims: BrandRules;
   playbooks: Playbook[];
   tokens: Tokens;
-  families: Record<Family, FamilyDef>;
+  families: Record<Exclude<Family, 'one-pager'>, FamilyDef> & Partial<Record<'one-pager', FamilyDef>>;
   brandSources: BrandSource[];
   rules: KitRules;
 };
@@ -150,19 +150,24 @@ export function loadKit(dir: string): Kit {
     return read<FamilyDef>('templates', name, 'slots.json');
   }
 
+  const families: Record<string, FamilyDef> = {
+    'post-card': family('post-card'),
+    carousel: family('carousel'),
+    'og-card': family('og-card'),
+    text: family('text'),
+    banner: family('banner'),
+  };
+  if (existsSync(join(dir, 'templates', 'one-pager', 'slots.json'))) {
+    families['one-pager'] = family('one-pager');
+  }
+
   return {
     dir,
     config: read<KitConfig>('kit.json'),
     claims: read<BrandRules>('rules', 'claims.json'),
     playbooks: playbooks(dir),
     tokens: read<Tokens>('tokens.json'),
-    families: {
-      'post-card': family('post-card'),
-      carousel: family('carousel'),
-      'og-card': family('og-card'),
-      text: family('text'),
-      banner: family('banner'),
-    },
+    families: families as Kit['families'],
     brandSources: read<{ sources: BrandSource[] }>('sources', 'brand.json').sources,
     rules: read<KitRules>('rules', 'banned.json'),
   };
@@ -170,7 +175,7 @@ export function loadKit(dir: string): Kit {
 
 export function slotsFor(kit: Kit, family: Family, layout: string, channel: string): SlotDef[] {
   const spec = kit.families[family];
-  if (!layoutAllowed(spec, layout, channel)) return [];
+  if (!spec || !layoutAllowed(spec, layout, channel)) return [];
   return spec.slots.filter((slot) =>
     (!slot.layouts || slot.layouts.includes(layout)) && (!slot.channels || slot.channels.includes(channel)),
   );
@@ -190,7 +195,7 @@ export function inferMediaRole(key: string): MediaRole {
   if (lower.startsWith('lifestyle-')) return 'lifestyle';
   if (lower.startsWith('client-logo-')) return 'client.logo';
   if (lower.startsWith('og-image-')) return 'og:image';
-  if (lower.startsWith('avatar-') || lower.startsWith('employee-avatar-')) return 'employee.avatar';
+  if (lower.startsWith('avatar-') || lower.startsWith('employee-avatar-') || lower.startsWith('client-avatar-')) return 'employee.avatar';
   return 'decoration';
 }
 
