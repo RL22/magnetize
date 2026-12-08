@@ -22,7 +22,7 @@ export type LayerConfig = {
 export type SlotDef = {
   name: string;
   // image: "default:<key>", a file in the kit's assets/defaults/.
-  kind: 'free' | 'quote-id' | 'number-id' | 'brand-stat' | 'url' | 'image' | 'enum';
+  kind: 'free' | 'quote-id' | 'number-id' | 'brand-stat' | 'url' | 'image' | 'enum' | 'media-position';
   values?: string[];
   mediaRoles?: MediaRole[];
   maxLen?: number;
