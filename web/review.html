@@ -95,6 +95,7 @@
         <nav aria-label="Primary navigation" class="flex items-center gap-1">
           <a href="/onboarding" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">Brand Setup</a>
           <a href="/review" aria-current="page" class="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-zinc-900 text-white">Campaigns</a>
+          <a href="/traces" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">Activity</a>
         </nav>
       </div>
       <div class="flex items-center gap-2.5">
@@ -194,16 +195,16 @@
     <!-- Active Sources & Asset Review -->
     <section id="campaign-review-section" aria-labelledby="assets-heading" class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <h2 id="assets-heading" class="sr-only">Campaign Assets</h2>
-          <label for="story-select" class="label">Campaign</label>
-          <select id="story-select" class="select w-60"></select>
-          <button id="new-campaign-btn" type="button" class="btn-aa">+ New Campaign</button>
+          <label for="story-select" class="label shrink-0">Campaign</label>
+          <select id="story-select" class="select w-64 max-w-sm truncate"></select>
+          <button id="new-campaign-btn" type="button" class="btn-aa shrink-0">+ New Campaign</button>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button id="second-opinion-btn" type="button" class="hidden btn-aa">Run Second Opinion</button>
-          <button id="approve-clean-btn" type="button" class="btn-aa" disabled>Approve All Ready (0)</button>
-          <button id="export-btn" type="button" class="btn-aa" disabled>Export Approved Bundle (0/0)</button>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="second-opinion-btn" type="button" class="hidden btn-aa shrink-0">Second Opinion</button>
+          <button id="approve-clean-btn" type="button" class="btn-aa shrink-0" disabled>Approve All Ready (0)</button>
+          <button id="export-btn" type="button" class="btn-aa shrink-0" disabled>Export Approved Bundle (0/0)</button>
         </div>
       </div>
 
@@ -285,6 +286,8 @@
     let runTickTimer = null;
     let activeRunId = '';
     let runStartedAt = 0;
+    let secondOpinionAvailable = false;
+    let lastCounts = { readyCount: 0, approvedCount: 0, total: 0 };
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -527,6 +530,23 @@
       }
       syncIntakeToggleLabel();
       syncStepperPills();
+      syncToolbarActions();
+    }
+
+    function syncToolbarActions() {
+      const secondOpinionBtn = $('second-opinion-btn');
+      const approveBtn = $('approve-clean-btn');
+      const exportBtn = $('export-btn');
+      if (secondOpinionBtn) {
+        secondOpinionBtn.classList.toggle('hidden', !(activeStage === 'review' && secondOpinionAvailable));
+      }
+      if (approveBtn) {
+        approveBtn.classList.toggle('hidden', !(activeStage === 'review' && lastCounts.readyCount > 0));
+      }
+      if (exportBtn) {
+        const showExport = activeStage === 'export' || (activeStage === 'review' && lastCounts.approvedCount > 0);
+        exportBtn.classList.toggle('hidden', !showExport);
+      }
     }
 
     function stopPolling() {
@@ -541,6 +561,7 @@
     }
 
     function setCtaHierarchy(readyCount, approvedCount, total) {
+      lastCounts = { readyCount, approvedCount, total };
       const approveBtn = $('approve-clean-btn');
       const exportBtn = $('export-btn');
       approveBtn.textContent = `Approve All Ready (${readyCount})`;
@@ -549,15 +570,16 @@
       exportBtn.disabled = approvedCount === 0;
 
       if (approvedCount > 0) {
-        exportBtn.className = 'btn btn-sm';
-        approveBtn.className = 'btn-aa';
+        exportBtn.className = 'btn btn-sm shrink-0';
+        approveBtn.className = 'btn-aa shrink-0';
       } else if (readyCount > 0) {
-        approveBtn.className = 'btn btn-sm';
-        exportBtn.className = 'btn-aa';
+        approveBtn.className = 'btn btn-sm shrink-0';
+        exportBtn.className = 'btn-aa shrink-0';
       } else {
-        approveBtn.className = 'btn-aa';
-        exportBtn.className = 'btn-aa';
+        approveBtn.className = 'btn-aa shrink-0';
+        exportBtn.className = 'btn-aa shrink-0';
       }
+      syncToolbarActions();
     }
 
     function renderSkeletons() {
@@ -731,7 +753,7 @@
         const errored = agents.find((ag) => ag.review && ag.review.status && ag.review.status !== 'ok');
         if (completed) {
           banner.classList.remove('hidden');
-          banner.innerHTML = `<div class="card border-emerald-200 bg-emerald-50/40 px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-emerald-900"><span><strong>✓ Second Opinion Complete</strong> (${esc(completed.review.reviewer || 'critic')}) — 0 issues found across this campaign.</span></div>`;
+          banner.innerHTML = `<div class="card border-emerald-200 bg-emerald-50/40 px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-emerald-900"><span><strong>✓ Second Opinion Complete</strong> — 0 issues found across this campaign.</span></div>`;
           return;
         }
         if (errored) {
@@ -1013,13 +1035,12 @@
           </div>
         `).join('');
         return `
-          <section class="card space-y-3 border-primary/40" aria-label="Proposed campaign plan for ${esc(ag.agent)}">
+          <section class="card space-y-3 border-primary/40" aria-label="Proposed campaign plan">
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h3 class="font-semibold text-sm">Proposed Campaign Plan (${items.length} ${items.length === 1 ? 'asset' : 'assets'})</h3>
                 <p class="text-xs text-muted-foreground">Review the proposed formats and angles below. Accepting generates copy and live previews for every asset.</p>
               </div>
-              <span class="badge-outline text-[11px]">${esc(ag.agent)}</span>
             </div>
             ${errors.length ? `<ul class="text-xs text-destructive space-y-1 bg-destructive/5 border border-destructive/30 rounded p-2.5">${errors.map((e) => `<li>✗ Line ${e.line}: ${esc(e.message)}</li>`).join('')}</ul>` : ''}
             ${items.length ? `<div class="space-y-2">${cardsHtml}</div>` : '<p class="text-xs text-muted-foreground">No asset lines found in plan.md yet.</p>'}
@@ -1047,7 +1068,7 @@
               await apiFetch(`/api/stories/${encodeURIComponent(currentStoryId)}/agents/${encodeURIComponent(btn.dataset.agent)}/plan/accept`, {
                 method: 'POST', headers, body: JSON.stringify({ planHash: btn.dataset.planHash }),
               });
-              $('review-status').textContent = `Plan accepted for ${btn.dataset.agent}. Writing copy and rendering assets…`;
+              $('review-status').textContent = 'Plan accepted. Writing copy and rendering assets…';
               await loadStoryView(currentStoryId);
             } catch (err) {
               showReviewError(`Could not accept plan: ${err.message}`, {
@@ -1096,7 +1117,7 @@
               await apiFetch(`/api/stories/${encodeURIComponent(currentStoryId)}/agents/${encodeURIComponent(agent)}/plan/revise`, {
                 method: 'POST', headers, body: JSON.stringify({ text }),
               });
-              $('review-status').textContent = `Plan revision requested for ${agent}.`;
+              $('review-status').textContent = 'Plan revision requested.';
               await loadStoryView(currentStoryId);
             } catch (err) {
               showReviewError(`Plan revision failed: ${err.message}`);
@@ -1137,13 +1158,12 @@
         }
         activeRunId = nextRunId;
         if (cancelBtn) cancelBtn.classList.remove('hidden');
-        const agentsLabel = activeRuns.map((r) => r.agent).join(', ');
         const anyAccepted = (view.agents || []).some((ag) => ag.accepted);
         const renderProgress = () => {
           const secs = Math.max(0, Math.floor((Date.now() - runStartedAt) / 1000));
           const label = anyAccepted
-            ? `Writing copy and rendering previews (${agentsLabel}) · ${secs}s…`
-            : `Drafting campaign plan (${agentsLabel}) · ${secs}s…`;
+            ? `Writing copy and rendering previews · ${secs}s…`
+            : `Drafting campaign plan · ${secs}s…`;
           $('run-progress-text').textContent = label;
         };
         renderProgress();
@@ -1157,10 +1177,9 @@
       activeRunId = '';
       if (!runStartedAt) runStartedAt = Date.now();
       if (cancelBtn) cancelBtn.classList.add('hidden');
-      const revLabel = reviewingAgents.map((a) => a.agent).join(', ');
       const renderCriticProgress = () => {
         const secs = Math.max(0, Math.floor((Date.now() - runStartedAt) / 1000));
-        $('run-progress-text').textContent = `Running second opinion critic (${revLabel}) · ${secs}s…`;
+        $('run-progress-text').textContent = `Running second opinion · ${secs}s…`;
       };
       renderCriticProgress();
       banner.classList.remove('hidden');
@@ -1185,7 +1204,8 @@
       const btn = $('second-opinion-btn');
       const assets = view?.assets || [];
       if (!assets.length) {
-        btn.classList.add('hidden');
+        secondOpinionAvailable = false;
+        syncToolbarActions();
         return;
       }
       try {
@@ -1194,27 +1214,28 @@
         const pair = rev?.pairs?.[primaryAgent];
         if (pair) {
           btn.dataset.agent = primaryAgent;
-          btn.textContent = `Run Second Opinion (${pair.reviewer || pair.provider || 'critic'})`;
-          btn.classList.remove('hidden');
+          btn.textContent = 'Second Opinion';
+          secondOpinionAvailable = true;
         } else {
-          btn.classList.add('hidden');
+          secondOpinionAvailable = false;
         }
       } catch {
-        btn.classList.add('hidden');
+        secondOpinionAvailable = false;
       }
+      syncToolbarActions();
     }
 
     $('second-opinion-btn').addEventListener('click', async () => {
       const btn = $('second-opinion-btn');
       const agent = btn.dataset.agent || currentView?.assets?.[0]?.agent || 'claude';
       clearReviewError();
-      await runButtonAction(btn, 'Running Critic…', async () => {
+      await runButtonAction(btn, 'Running Second Opinion…', async () => {
         try {
           await apiFetch(`/api/stories/${encodeURIComponent(currentStoryId)}/agents/${encodeURIComponent(agent)}/review`, {
             method: 'POST', headers, body: JSON.stringify({}),
           });
           runStartedAt = Date.now();
-          $('review-status').textContent = `Second opinion started for ${agent}…`;
+          $('review-status').textContent = 'Second opinion started…';
           await loadStoryView(currentStoryId, { silent: true });
         } catch (err) {
           showReviewError(`Could not run second opinion: ${err.message}`);
@@ -1311,7 +1332,7 @@
           const errLines = agents
             .map((ag) => {
               const detail = ag.runError || ag.run?.error || ag.run?.message || '';
-              return detail ? `${ag.agent}: ${detail}` : '';
+              return detail || '';
             })
             .filter(Boolean);
           grid.innerHTML = `
@@ -1374,7 +1395,8 @@
               ? '<span class="badge-outline">Needs Review</span>'
               : '<span class="badge-secondary">Ready</span>';
         const slidesMeta = a.family === 'carousel' && a.slides > 1 ? `${a.slides} slides` : '';
-        const subtitle = [a.jobId, slidesMeta, a.agent].filter(Boolean).join(' · ');
+        const familyMeta = slidesMeta ? `${humanFamily(a.family)} (${slidesMeta})` : humanFamily(a.family);
+        const subtitle = [humanChannel(a.channel), familyMeta].filter(Boolean).join(' · ');
         const slots = Array.isArray(a.slots) ? a.slots : [];
         const hasLinkedSlots = Boolean(a.set && slots.some((s) => s.provenance === 'linked'));
         const planHash = agentPlanHash[a.agent] || '';
@@ -1430,7 +1452,7 @@
                   <h3 class="font-semibold text-sm">${esc(humanAssetTitle(a))}</h3>
                   ${a.set ? `<span class="badge-secondary text-[10px]" title="Shares headline &amp; CTA across linked variants">Shared copy: ${esc(a.set)}</span>` : ''}
                 </div>
-                <p class="text-[11px] text-muted-foreground font-mono">${esc(subtitle)}</p>
+                <p class="text-[11px] text-muted-foreground">${esc(subtitle)}</p>
               </div>
               ${badge}
             </header>
@@ -1885,7 +1907,7 @@
           await apiFetch('/api/bridge/submit', {
             method: 'POST', headers, body: JSON.stringify({ kind: 'review.revise', storyId: currentStoryId, agent, feedback }),
           });
-          $('revise-status').textContent = `Feedback sent back to ${agent}.`;
+          $('revise-status').textContent = 'Feedback sent to your assistant.';
           $('revise-notes').value = '';
           $('send-revise-btn').disabled = true;
         } catch (err) {

@@ -25,6 +25,8 @@ import { evaluatePaletteContrast, writeKitCheckMd } from './kit-completeness';
 import { downloadCapturedMedia } from './media-download';
 import { parseCopy, type AssetSpec } from './copy';
 import { parsePlan } from './plan';
+import { collectCampaignTraces, buildBrandOntology } from './traces';
+import { buildScopedChangeDirective } from './fast-critic';
 import { readBrandLogo } from './onboarding';
 import * as detect from './reviewer-detect';
 import * as runner from './reviewer';
@@ -323,6 +325,14 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
         ),
       };
     }
+    if (path === '/api/traces') {
+      const storyId = searchParams?.get('story') || undefined;
+      return { traces: collectCampaignTraces(root, storyId) };
+    }
+    if (path === '/api/ontology') {
+      const requestedSlug = searchParams?.get('kit');
+      return { ontology: buildBrandOntology(root, resolveKitDirForRequest(requestedSlug)) };
+    }
     if (path === '/api/counter') return counter(root);
     if (path === '/api/stories') return listStoryIds(root).map((id) => {
       const brief = readStoryBrief(root, id);
@@ -464,7 +474,9 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     const text = need(body.text, 'text');
     const submittedHash = typeof body.hash === 'string' && body.hash.trim() ? body.hash.trim() : null;
     if (current.hash !== submittedHash) throw new HttpError(409, 'this version changed; review it again');
-    feedback(root, current.storyId, current.agent, `changes for ${current.jobId}`, text);
+    const currentSlots = current.hash ? readVersion(root, current.jobId, current.hash).spec.slots : {};
+    const directive = buildScopedChangeDirective(current.jobId, current.family, currentSlots, text);
+    feedback(root, current.storyId, current.agent, `changes for ${current.jobId}`, directive);
     appendEvent(storyDir(root, current.storyId), { type: 'changes.requested', person: 'local', agent: current.agent, data: { jobId: current.jobId, hash: current.hash, text } });
     return generate(root, current.storyId, [current.agent]);
   }
@@ -813,6 +825,11 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
         }
         if (req.method === 'GET' && url.pathname === '/onboarding') {
           return new Response(Bun.file(join(PKG, 'web/onboarding.html')), {
+            headers: { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY' },
+          });
+        }
+        if (req.method === 'GET' && url.pathname === '/traces') {
+          return new Response(Bun.file(join(PKG, 'web/traces.html')), {
             headers: { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY' },
           });
         }

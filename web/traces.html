@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Magnetize — Activity &amp; Provenance</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@0.3.2/dist/basecoat.cdn.min.css" />
+  <style>
+    :root {
+      --aa-ink: #18181b;
+      --aa-muted: #52525b;
+      --aa-surface: #ffffff;
+      --aa-subtle: #f4f4f5;
+      --aa-border: #d4d4d8;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    a:focus-visible, button:focus-visible, summary:focus-visible,
+    input:focus-visible, textarea:focus-visible, select:focus-visible {
+      outline: 2px solid var(--aa-ink);
+      outline-offset: 2px;
+    }
+    .btn-aa {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
+      padding: 0.42rem 0.82rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600;
+      background: var(--aa-surface); color: var(--aa-ink); border: 1px solid var(--aa-border);
+      cursor: pointer; transition: background 140ms, border-color 140ms;
+      min-height: 2.25rem;
+    }
+    .btn-aa:hover:not(:disabled) { background: var(--aa-subtle); border-color: #a1a1aa; }
+    .btn-aa:active:not(:disabled) { background: #e4e4e7; }
+
+    .tab-btn {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.48rem 0.9rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600;
+      border: 1px solid transparent; background: transparent; color: var(--aa-muted);
+      cursor: pointer; transition: background 140ms, color 140ms, border-color 140ms;
+    }
+    .tab-btn:hover { background: var(--aa-subtle); color: var(--aa-ink); }
+    .tab-btn[aria-selected="true"] {
+      background: var(--aa-ink); color: #ffffff; border-color: var(--aa-ink);
+    }
+
+    .filter-pill {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      padding: 0.28rem 0.65rem; border-radius: 999px; font-size: 0.72rem; font-weight: 600;
+      border: 1px solid var(--aa-border); background: var(--aa-surface); color: var(--aa-muted);
+      cursor: pointer; transition: background 120ms, color 120ms, border-color 120ms;
+    }
+    .filter-pill:hover { background: var(--aa-subtle); color: var(--aa-ink); }
+    .filter-pill.active { background: var(--aa-ink); color: #ffffff; border-color: var(--aa-ink); }
+
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      padding: 0.14rem 0.48rem; border-radius: 999px; font-size: 0.6875rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap;
+    }
+    .status-ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .status-warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+    .status-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .status-neutral { background: #f4f4f5; color: #3f3f46; border: 1px solid #d4d4d8; }
+    .status-exported { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+
+    .duration-track {
+      position: relative; width: 100%; height: 0.45rem;
+      border-radius: 999px; background: var(--aa-subtle); overflow: hidden;
+    }
+    .duration-fill {
+      position: absolute; top: 0; left: 0; bottom: 0; border-radius: 999px;
+      background: #18181b; transition: width 220ms ease;
+    }
+    .duration-fill.is-error { background: #dc2626; }
+    .duration-fill.is-warn { background: #d97706; }
+
+    .diff-pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.75rem; line-height: 1.45; overflow-x: auto;
+      background: #fafafa; border: 1px solid var(--aa-border); border-radius: 0.5rem;
+      padding: 0.65rem 0.75rem;
+    }
+    .diff-line-add { display: block; background: #ecfdf5; color: #065f46; padding: 0 0.35rem; border-radius: 0.2rem; }
+    .diff-line-del { display: block; background: #fef2f2; color: #991b1b; padding: 0 0.35rem; border-radius: 0.2rem; }
+    .diff-line-ctx { display: block; color: #52525b; padding: 0 0.35rem; }
+
+    .ontology-node {
+      width: 100%; text-align: left; padding: 0.6rem 0.7rem; border-radius: 0.5rem;
+      border: 1px solid var(--aa-border); background: var(--aa-surface);
+      cursor: pointer; transition: border-color 140ms, background 140ms, box-shadow 140ms, opacity 140ms;
+    }
+    .ontology-node:hover { border-color: #71717a; background: #fafafa; }
+    .ontology-node.selected {
+      border-color: var(--aa-ink); background: #f4f4f5;
+      box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.14);
+    }
+    .ontology-node.connected {
+      border-color: #2563eb; background: #eff6ff;
+    }
+    .ontology-node.dimmed { opacity: 0.42; }
+
+    details .drawer-chevron { transition: transform 150ms ease; }
+    details[open] .drawer-chevron { transform: rotate(180deg); }
+
+    @media (pointer: coarse) {
+      button, a.btn-aa { min-height: 44px; }
+    }
+  </style>
+</head>
+<body class="bg-background text-foreground min-h-screen antialiased">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 btn-aa">Skip to main content</a>
+
+  <header class="border-b bg-card">
+    <div class="max-w-6xl mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-5">
+        <span class="font-semibold tracking-tight text-lg">Magnetize</span>
+        <nav aria-label="Primary navigation" class="flex items-center gap-1">
+          <a href="/onboarding" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">Brand Setup</a>
+          <a href="/review" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">Campaigns</a>
+          <a href="/traces" aria-current="page" class="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-zinc-900 text-white">Activity</a>
+        </nav>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <span id="kit-badge" class="badge-outline">Loading brand kit…</span>
+        <button id="refresh-btn" type="button" class="btn-aa text-xs">Refresh</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="max-w-6xl mx-auto px-6 py-5 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-semibold tracking-tight">Activity &amp; Brand Provenance</h1>
+        <p class="text-xs text-muted-foreground mt-0.5">Inspect agent run spans, copy diffs, and grounded provenance from brand kit to export.</p>
+      </div>
+      <div role="tablist" aria-label="Activity views" class="inline-flex items-center gap-1 p-1 rounded-lg border bg-card">
+        <button id="tab-traces" type="button" role="tab" aria-selected="true" aria-controls="panel-traces" class="tab-btn">
+          Run Traces
+        </button>
+        <button id="tab-ontology" type="button" role="tab" aria-selected="false" aria-controls="panel-ontology" class="tab-btn">
+          Brand Ontology
+        </button>
+      </div>
+    </div>
+
+    <div id="error-banner" class="hidden rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 flex items-center justify-between gap-3" role="alert">
+      <span id="error-banner-text"></span>
+      <button id="retry-btn" type="button" class="btn-aa text-xs">Retry</button>
+    </div>
+
+    <!-- TAB 1: RUN TRACES -->
+    <section id="panel-traces" role="tabpanel" aria-labelledby="tab-traces" class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3.5">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <label for="campaign-filter" class="text-xs font-semibold text-muted-foreground">Campaign</label>
+          <select id="campaign-filter" class="select h-9 text-xs min-w-52">
+            <option value="">All campaigns</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by span kind">
+          <button type="button" class="filter-pill active" data-kind="all">All spans</button>
+          <button type="button" class="filter-pill" data-kind="agent.run">Agent runs</button>
+          <button type="button" class="filter-pill" data-kind="review.critic">Critic reviews</button>
+          <button type="button" class="filter-pill" data-kind="lifecycle.event">Lifecycle events</button>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3" aria-label="Trace summary metrics">
+        <div class="rounded-lg border bg-card p-4">
+          <div class="text-xs font-medium text-muted-foreground">Runs</div>
+          <div id="kpi-runs" class="text-2xl font-semibold tracking-tight mt-1">0</div>
+          <div id="kpi-runs-sub" class="text-[11px] text-muted-foreground mt-0.5">0 spans recorded</div>
+        </div>
+        <div class="rounded-lg border bg-card p-4">
+          <div class="text-xs font-medium text-muted-foreground">Avg Latency</div>
+          <div id="kpi-latency" class="text-2xl font-semibold tracking-tight mt-1">0 ms</div>
+          <div id="kpi-latency-sub" class="text-[11px] text-muted-foreground mt-0.5">Total 0 ms</div>
+        </div>
+        <div class="rounded-lg border bg-card p-4">
+          <div class="text-xs font-medium text-muted-foreground">Blockers</div>
+          <div id="kpi-blockers" class="text-2xl font-semibold tracking-tight mt-1">0</div>
+          <div id="kpi-blockers-sub" class="text-[11px] text-muted-foreground mt-0.5">Check &amp; parse blocks</div>
+        </div>
+        <div class="rounded-lg border bg-card p-4">
+          <div class="text-xs font-medium text-muted-foreground">Approved</div>
+          <div id="kpi-approved" class="text-2xl font-semibold tracking-tight mt-1">0</div>
+          <div id="kpi-approved-sub" class="text-[11px] text-muted-foreground mt-0.5">Verified asset versions</div>
+        </div>
+      </div>
+
+      <!-- Chronological Span Timeline -->
+      <div class="rounded-lg border bg-card overflow-hidden">
+        <div class="px-4 py-3 border-b bg-muted/30 flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold">Chronological Span Timeline</h2>
+          <span id="span-count-label" class="text-xs text-muted-foreground">0 spans</span>
+        </div>
+        <div id="timeline-list" class="divide-y">
+          <div class="p-8 text-center text-sm text-muted-foreground">Loading run traces…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BRAND ONTOLOGY -->
+    <section id="panel-ontology" role="tabpanel" aria-labelledby="tab-ontology" class="hidden space-y-4">
+      <div id="ontology-summary" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <!-- populated dynamically -->
+      </div>
+
+      <div class="rounded-lg border bg-card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold">Provenance Graph</h2>
+            <p class="text-xs text-muted-foreground">Click any node to highlight connected lineage and inspect exact tokens, rules, source facts, or hashes.</p>
+          </div>
+          <button id="clear-selection-btn" type="button" class="btn-aa text-xs hidden">Clear selection</button>
+        </div>
+
+        <div id="ontology-columns" class="grid grid-cols-1 md:grid-cols-5 gap-3">
+          <!-- 5 provenance stages: Brand Kit & Campaigns -> Source Facts -> Linked Sets -> Rendered Assets -> Exports -->
+        </div>
+      </div>
+
+      <!-- Node Inspector -->
+      <div id="node-inspector" class="rounded-lg border bg-card p-4 space-y-3">
+        <div class="text-sm text-muted-foreground">Select a node in the provenance graph to inspect its tokens, rules, facts, or version hash.</div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    const state = {
+      traces: [],
+      ontology: null,
+      selectedStoryId: '',
+      selectedKind: 'all',
+      selectedNodeId: null,
+      activeTab: 'traces',
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatMs(ms) {
+      const n = Number(ms) || 0;
+      if (n >= 1000) return `${(n / 1000).toFixed(2)} s`;
+      return `${Math.round(n)} ms`;
+    }
+
+    function formatTime(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+    }
+
+    function statusClass(status) {
+      if (status === 'ok' || status === 'approved') return 'status-ok';
+      if (status === 'warn' || status === 'changes_requested') return 'status-warn';
+      if (status === 'error' || status === 'blocked') return 'status-error';
+      if (status === 'exported') return 'status-exported';
+      return 'status-neutral';
+    }
+
+    function showError(msg) {
+      const banner = $('error-banner');
+      $('error-banner-text').textContent = msg;
+      banner.classList.remove('hidden');
+    }
+
+    function clearError() {
+      $('error-banner').classList.add('hidden');
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const isTraces = tab === 'traces';
+      $('tab-traces').setAttribute('aria-selected', String(isTraces));
+      $('tab-ontology').setAttribute('aria-selected', String(!isTraces));
+      $('panel-traces').classList.toggle('hidden', !isTraces);
+      $('panel-ontology').classList.toggle('hidden', isTraces);
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', tab);
+      window.history.replaceState({}, '', url.toString());
+    }
+
+    function renderDiffHtml(diff) {
+      if (!diff || typeof diff !== 'object') return '';
+      const entries = Object.entries(diff).filter(([, text]) => typeof text === 'string' && text.trim().length > 0);
+      if (!entries.length) return '';
+      return entries.map(([file, text]) => {
+        const lines = text.split('\n').map((line) => {
+          if (line.startsWith('+')) return `<span class="diff-line-add">${esc(line)}</span>`;
+          if (line.startsWith('-')) return `<span class="diff-line-del">${esc(line)}</span>`;
+          return `<span class="diff-line-ctx">${esc(line)}</span>`;
+        }).join('');
+        return `
+          <div class="space-y-1">
+            <div class="text-[11px] font-semibold text-muted-foreground">${esc(file)} diff</div>
+            <pre class="diff-pre">${lines}</pre>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTraces() {
+      const filteredCampaigns = state.selectedStoryId
+        ? state.traces.filter((t) => t.storyId === state.selectedStoryId)
+        : state.traces;
+
+      const totalRuns = filteredCampaigns.reduce((sum, c) => sum + (c.runCount || 0), 0);
+      const totalDurationMs = filteredCampaigns.reduce((sum, c) => sum + (c.totalDurationMs || 0), 0);
+      const totalBlockers = filteredCampaigns.reduce((sum, c) => sum + (c.blockerCount || 0), 0);
+      const totalApproved = filteredCampaigns.reduce((sum, c) => sum + (c.approvedCount || 0), 0);
+      const avgLatency = totalRuns > 0 ? Math.round(totalDurationMs / totalRuns) : 0;
+
+      const allSpans = filteredCampaigns
+        .flatMap((c) => (c.spans || []).map((s) => ({ ...s, storyId: c.storyId, storyTitle: c.title })))
+        .filter((s) => state.selectedKind === 'all' || s.kind === state.selectedKind)
+        .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+
+      $('kpi-runs').textContent = String(totalRuns);
+      $('kpi-runs-sub').textContent = `${allSpans.length} span${allSpans.length === 1 ? '' : 's'} shown`;
+      $('kpi-latency').textContent = formatMs(avgLatency);
+      $('kpi-latency-sub').textContent = `Total ${formatMs(totalDurationMs)}`;
+      $('kpi-blockers').textContent = String(totalBlockers);
+      $('kpi-blockers').className = `text-2xl font-semibold tracking-tight mt-1 ${totalBlockers > 0 ? 'text-red-700' : ''}`;
+      $('kpi-approved').textContent = String(totalApproved);
+      $('kpi-approved').className = `text-2xl font-semibold tracking-tight mt-1 ${totalApproved > 0 ? 'text-emerald-700' : ''}`;
+      $('span-count-label').textContent = `${allSpans.length} span${allSpans.length === 1 ? '' : 's'}`;
+
+      const listEl = $('timeline-list');
+      if (!allSpans.length) {
+        listEl.innerHTML = `<div class="p-8 text-center text-sm text-muted-foreground">No trace spans recorded yet for this filter.</div>`;
+        return;
+      }
+
+      const maxMs = Math.max(1, ...allSpans.map((s) => Number(s.durationMs) || 0));
+
+      listEl.innerHTML = allSpans.map((span) => {
+        const pct = span.durationMs > 0 ? Math.max(4, Math.min(100, Math.round((span.durationMs / maxMs) * 100))) : 0;
+        const fillTone = span.status === 'error' ? 'is-error' : span.status === 'warn' ? 'is-warn' : '';
+        const attrs = span.attributes || {};
+        const chips = [];
+        if (!state.selectedStoryId) chips.push(`story:${span.storyId}`);
+        if (attrs.agent) chips.push(`agent:${attrs.agent}`);
+        if (attrs.jobId) chips.push(`job:${attrs.jobId}`);
+        if (attrs.hash) chips.push(`hash:${String(attrs.hash).slice(0, 8)}`);
+        if (typeof attrs.findingsCount === 'number' && attrs.findingsCount > 0) chips.push(`${attrs.findingsCount} finding${attrs.findingsCount === 1 ? '' : 's'}`);
+        if (attrs.reviewer) chips.push(`reviewer:${attrs.reviewer}`);
+        if (attrs.person && span.kind === 'lifecycle.event') chips.push(`by:${attrs.person}`);
+
+        const hasDiff = span.diff && Object.keys(span.diff).length > 0;
+        const diffBadge = hasDiff ? `<span class="badge-outline text-[10px]">diff</span>` : '';
+
+        return `
+          <div class="px-4 py-3 hover:bg-muted/20 transition-colors">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+              <div class="md:col-span-6 space-y-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="status-badge ${statusClass(span.status)}">${esc(span.status)}</span>
+                  <span class="text-xs font-mono font-semibold text-foreground truncate">${esc(span.name)}</span>
+                  <span class="text-[11px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">${esc(span.kind)}</span>
+                  ${diffBadge}
+                </div>
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                  ${chips.map((c) => `<span>${esc(c)}</span>`).join('<span aria-hidden="true">·</span>')}
+                </div>
+              </div>
+              <div class="md:col-span-4 space-y-1">
+                <div class="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span title="${esc(span.startedAt)}">${esc(formatTime(span.startedAt))}</span>
+                  <span class="font-mono font-medium text-foreground">${span.durationMs > 0 ? esc(formatMs(span.durationMs)) : 'instant'}</span>
+                </div>
+                <div class="duration-track" aria-hidden="true">
+                  <div class="duration-fill ${fillTone}" style="width:${pct}%"></div>
+                </div>
+              </div>
+              <div class="md:col-span-2 flex md:justify-end">
+                <span class="text-[10px] font-mono text-muted-foreground" title="Span ID">${esc(span.spanId.slice(0, 8))}</span>
+              </div>
+            </div>
+
+            <details class="mt-2 group">
+              <summary class="text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer inline-flex items-center gap-1 select-none">
+                <span class="drawer-chevron inline-block text-[10px]" aria-hidden="true">▾</span>
+                ${hasDiff ? 'Inspect diff &amp; span attributes' : 'Inspect span attributes'}
+              </summary>
+              <div class="mt-2.5 space-y-2.5 pl-3 border-l-2 border-zinc-200">
+                ${hasDiff ? renderDiffHtml(span.diff) : ''}
+                <div class="space-y-1">
+                  <div class="text-[11px] font-semibold text-muted-foreground">Span Attributes (trace ${esc(span.traceId.slice(0, 12))})</div>
+                  <pre class="diff-pre text-zinc-700">${esc(JSON.stringify(attrs, null, 2))}</pre>
+                </div>
+              </div>
+            </details>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function populateCampaignFilter() {
+      const select = $('campaign-filter');
+      const current = state.selectedStoryId;
+      select.innerHTML = `<option value="">All campaigns (${state.traces.length})</option>` +
+        state.traces.map((t) => `<option value="${esc(t.storyId)}">${esc(t.title)} (${esc(t.storyId)})</option>`).join('');
+      select.value = current;
+    }
+
+    function getConnectedNodeIds(nodeId, edges) {
+      const connected = new Set([nodeId]);
+      // Walk upstream and downstream
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const e of edges) {
+          if (connected.has(e.from) && !connected.has(e.to)) {
+            connected.add(e.to);
+            changed = true;
+          }
+          if (connected.has(e.to) && !connected.has(e.from)) {
+            connected.add(e.from);
+            changed = true;
+          }
+        }
+      }
+      return connected;
+    }
+
+    function renderNodeDetails(node, ontology) {
+      const meta = node.meta || {};
+      const incoming = ontology.edges.filter((e) => e.to === node.id);
+      const outgoing = ontology.edges.filter((e) => e.from === node.id);
+      const byId = new Map(ontology.nodes.map((n) => [n.id, n]));
+
+      let customBlock = '';
+      if (node.type === 'BrandKit') {
+        const colors = (meta.tokens && meta.tokens.colors) ? Object.entries(meta.tokens.colors) : [];
+        const fonts = (meta.tokens && meta.tokens.fonts) ? meta.tokens.fonts : {};
+        const banned = (meta.rules && Array.isArray(meta.rules.bannedPatterns)) ? meta.rules.bannedPatterns : [];
+        const allowedUrls = (meta.rules && Array.isArray(meta.rules.allowedUrls)) ? meta.rules.allowedUrls : [];
+        customBlock = `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-2">
+              <div class="text-xs font-semibold">Design Tokens</div>
+              <div class="flex flex-wrap gap-2">
+                ${colors.map(([k, v]) => `
+                  <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded border bg-white text-xs">
+                    <span class="w-3.5 h-3.5 rounded-sm border border-zinc-300 inline-block" style="background:${esc(v)}"></span>
+                    <span class="font-medium">${esc(k)}</span>
+                    <span class="font-mono text-[11px] text-muted-foreground">${esc(v)}</span>
+                  </div>
+                `).join('') || '<span class="text-xs text-muted-foreground">No color tokens</span>'}
+              </div>
+              <div class="text-xs text-muted-foreground">
+                Fonts: <span class="font-mono text-foreground">${esc(fonts.sans || '—')}</span> / <span class="font-mono text-foreground">${esc(fonts.mono || '—')}</span>
+              </div>
+              <div class="text-xs text-muted-foreground">
+                Media assets: <span class="font-semibold text-foreground">${esc(meta.mediaCount ?? 0)}</span> · Playbooks: <span class="font-semibold text-foreground">${esc(meta.playbookCount ?? 0)}</span>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="text-xs font-semibold">Rules &amp; Allowed URLs</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${banned.map((p) => `<span class="status-badge status-warn">${esc(p)}</span>`).join('') || '<span class="text-xs text-muted-foreground">No banned patterns</span>'}
+              </div>
+              <div class="text-xs text-muted-foreground">
+                Allowed URLs: ${allowedUrls.map((u) => `<code class="px-1 py-0.5 rounded bg-muted text-foreground">${esc(u)}</code>`).join(' ') || 'None'}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (node.type === 'SourceFact') {
+        customBlock = `
+          <div class="rounded-md border bg-muted/20 p-3 space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="status-badge status-ok">${esc(meta.kind || 'fact')}</span>
+              <span class="font-mono text-xs font-semibold">${esc(meta.factId)}</span>
+            </div>
+            <p class="text-sm text-foreground">${esc(meta.text)}</p>
+            ${meta.speaker ? `<div class="text-xs text-muted-foreground">Speaker: ${esc(meta.speaker)}${meta.role ? ` (${esc(meta.role)})` : ''}</div>` : ''}
+            ${meta.context ? `<div class="text-xs text-muted-foreground">Context: ${esc(meta.context)}</div>` : ''}
+          </div>
+        `;
+      } else if (node.type === 'AssetVersion') {
+        const grounded = Array.isArray(meta.groundedFactIds) ? meta.groundedFactIds : [];
+        customBlock = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div class="rounded border p-2.5"><div class="text-muted-foreground">Job ID</div><div class="font-mono font-semibold mt-0.5">${esc(meta.jobId)}</div></div>
+            <div class="rounded border p-2.5"><div class="text-muted-foreground">Version Hash</div><div class="font-mono font-semibold mt-0.5">${esc(meta.hash || 'blocked')}</div></div>
+            <div class="rounded border p-2.5"><div class="text-muted-foreground">Format</div><div class="font-semibold mt-0.5">${esc(meta.family)} · ${esc(meta.layout)}</div></div>
+            <div class="rounded border p-2.5"><div class="text-muted-foreground">Channel / Agent</div><div class="font-semibold mt-0.5">${esc(meta.channel)} · ${esc(meta.agent)}</div></div>
+          </div>
+          <div class="text-xs text-muted-foreground">
+            Grounded facts: ${grounded.length ? grounded.map((f) => `<code class="px-1.5 py-0.5 rounded bg-muted text-foreground mr-1">${esc(f)}</code>`).join('') : 'None directly referenced'}
+          </div>
+        `;
+      } else if (node.type === 'Export') {
+        const assets = Array.isArray(meta.assets) ? meta.assets : [];
+        customBlock = `
+          <div class="space-y-1.5 text-xs">
+            <div>Exported at <span class="font-mono font-semibold">${esc(formatTime(meta.exportedAt))}</span> by <span class="font-semibold">${esc(meta.person)}</span></div>
+            <div class="flex flex-wrap gap-1.5">
+              ${assets.map((a) => `<span class="px-2 py-1 rounded border font-mono bg-muted/30">${esc(a.jobId)}@${esc(String(a.hash).slice(0, 8))}</span>`).join('') || '<span class="text-muted-foreground">No asset manifest entries</span>'}
+            </div>
+          </div>
+        `;
+      }
+
+      const renderEdgeChips = (list, dir) => list.map((e) => {
+        const targetId = dir === 'in' ? e.from : e.to;
+        const target = byId.get(targetId);
+        return `
+          <button type="button" class="filter-pill" data-jump-node="${esc(targetId)}">
+            <span>${dir === 'in' ? '←' : '→'} ${esc(e.relation)}:</span>
+            <span class="font-mono">${esc(target ? target.label : targetId)}</span>
+          </button>
+        `;
+      }).join('');
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="status-badge status-neutral">${esc(node.type)}</span>
+            <h3 class="text-base font-semibold">${esc(node.label)}</h3>
+            ${node.status ? `<span class="status-badge ${statusClass(node.status)}">${esc(node.status)}</span>` : ''}
+          </div>
+          <span class="text-xs font-mono text-muted-foreground">${esc(node.id)}</span>
+        </div>
+        ${customBlock}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Upstream (${incoming.length})</div>
+            <div class="flex flex-wrap gap-1.5">${incoming.length ? renderEdgeChips(incoming, 'in') : '<span class="text-xs text-muted-foreground">Root node</span>'}</div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Downstream (${outgoing.length})</div>
+            <div class="flex flex-wrap gap-1.5">${outgoing.length ? renderEdgeChips(outgoing, 'out') : '<span class="text-xs text-muted-foreground">Terminal node</span>'}</div>
+          </div>
+        </div>
+        <details class="pt-1">
+          <summary class="text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer inline-flex items-center gap-1 select-none">
+            <span class="drawer-chevron inline-block text-[10px]" aria-hidden="true">▾</span>
+            Raw node metadata JSON
+          </summary>
+          <pre class="diff-pre mt-2 text-zinc-700">${esc(JSON.stringify(meta, null, 2))}</pre>
+        </details>
+      `;
+    }
+
+    function renderOntology() {
+      const ontology = state.ontology;
+      if (!ontology) return;
+
+      const s = ontology.summary || {};
+      const summaryItems = [
+        ['Brand Kit', ontology.brandName || ontology.kitSlug],
+        ['Campaigns', s.campaigns ?? 0],
+        ['Source Facts', s.facts ?? 0],
+        ['Linked Sets', s.linkedSets ?? 0],
+        ['Rendered Assets', `${s.approvedAssets ?? 0}/${s.assets ?? 0} approved`],
+        ['Exports', s.exports ?? 0],
+      ];
+      $('ontology-summary').innerHTML = summaryItems.map(([label, val]) => `
+        <div class="rounded-lg border bg-card p-3">
+          <div class="text-[11px] font-medium text-muted-foreground">${esc(label)}</div>
+          <div class="text-sm font-semibold mt-0.5 truncate" title="${esc(val)}">${esc(val)}</div>
+        </div>
+      `).join('');
+
+      const stages = [
+        { key: 'root', title: '1. Brand Kit & Campaigns', types: ['BrandKit', 'Campaign'] },
+        { key: 'facts', title: '2. Source Facts', types: ['SourceFact'] },
+        { key: 'sets', title: '3. Linked Sets', types: ['LinkedSet'] },
+        { key: 'assets', title: '4. Rendered Assets', types: ['AssetVersion'] },
+        { key: 'exports', title: '5. Exports', types: ['Export'] },
+      ];
+
+      const connectedIds = state.selectedNodeId
+        ? getConnectedNodeIds(state.selectedNodeId, ontology.edges)
+        : null;
+
+      $('clear-selection-btn').classList.toggle('hidden', !state.selectedNodeId);
+
+      $('ontology-columns').innerHTML = stages.map((stage) => {
+        const nodes = ontology.nodes.filter((n) => stage.types.includes(n.type));
+        return `
+          <div class="rounded-lg border bg-muted/20 p-2.5 flex flex-col gap-2 min-h-44">
+            <div class="flex items-center justify-between gap-1 px-1">
+              <span class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">${esc(stage.title)}</span>
+              <span class="text-[11px] font-mono text-muted-foreground">${nodes.length}</span>
+            </div>
+            <div class="space-y-1.5 flex-1">
+              ${nodes.length ? nodes.map((node) => {
+                const isSelected = state.selectedNodeId === node.id;
+                const isConnected = connectedIds ? (!isSelected && connectedIds.has(node.id)) : false;
+                const isDimmed = connectedIds ? !connectedIds.has(node.id) : false;
+                const cls = [
+                  'ontology-node',
+                  isSelected ? 'selected' : '',
+                  isConnected ? 'connected' : '',
+                  isDimmed ? 'dimmed' : '',
+                ].filter(Boolean).join(' ');
+                return `
+                  <button type="button" class="${cls}" data-node-id="${esc(node.id)}" aria-pressed="${isSelected}">
+                    <div class="flex items-center justify-between gap-1.5">
+                      <span class="text-xs font-semibold text-foreground truncate">${esc(node.label)}</span>
+                      ${node.status ? `<span class="status-badge ${statusClass(node.status)}">${esc(node.status)}</span>` : ''}
+                    </div>
+                    ${node.subtitle ? `<div class="text-[11px] text-muted-foreground truncate mt-0.5">${esc(node.subtitle)}</div>` : ''}
+                    <div class="text-[10px] font-mono text-muted-foreground mt-1">${esc(node.type)}</div>
+                  </button>
+                `;
+              }).join('') : `<div class="text-xs text-muted-foreground px-1 py-4 text-center">None yet</div>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const inspector = $('node-inspector');
+      const selectedNode = state.selectedNodeId
+        ? ontology.nodes.find((n) => n.id === state.selectedNodeId)
+        : ontology.nodes[0];
+
+      if (selectedNode) {
+        inspector.innerHTML = renderNodeDetails(selectedNode, ontology);
+        inspector.querySelectorAll('[data-jump-node]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.selectedNodeId = btn.getAttribute('data-jump-node');
+            renderOntology();
+          });
+        });
+      } else {
+        inspector.innerHTML = `<div class="text-sm text-muted-foreground">No provenance nodes available yet.</div>`;
+      }
+
+      $('ontology-columns').querySelectorAll('[data-node-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-node-id');
+          state.selectedNodeId = state.selectedNodeId === id ? null : id;
+          renderOntology();
+        });
+      });
+    }
+
+    async function loadAll() {
+      clearError();
+      try {
+        const [tracesRes, ontologyRes] = await Promise.all([
+          fetch('/api/traces'),
+          fetch('/api/ontology'),
+        ]);
+        if (!tracesRes.ok) throw new Error(`Failed to load traces (${tracesRes.status})`);
+        if (!ontologyRes.ok) throw new Error(`Failed to load ontology (${ontologyRes.status})`);
+        const tracesPayload = await tracesRes.json();
+        const ontologyPayload = await ontologyRes.json();
+
+        state.traces = Array.isArray(tracesPayload) ? tracesPayload : (tracesPayload.traces || []);
+        state.ontology = ontologyPayload.ontology || ontologyPayload;
+
+        if (state.ontology && state.ontology.brandName) {
+          $('kit-badge').textContent = state.ontology.brandName;
+        } else {
+          $('kit-badge').textContent = 'Brand Kit';
+        }
+
+        populateCampaignFilter();
+        renderTraces();
+        renderOntology();
+      } catch (err) {
+        showError(err instanceof Error ? err.message : 'Unable to load activity data.');
+      }
+    }
+
+    // Event bindings
+    $('tab-traces').addEventListener('click', () => switchTab('traces'));
+    $('tab-ontology').addEventListener('click', () => switchTab('ontology'));
+
+    document.querySelector('[role="tablist"]').addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const next = state.activeTab === 'traces' ? 'ontology' : 'traces';
+        switchTab(next);
+        $(next === 'traces' ? 'tab-traces' : 'tab-ontology').focus();
+      }
+    });
+
+    $('campaign-filter').addEventListener('change', (e) => {
+      state.selectedStoryId = e.target.value;
+      renderTraces();
+    });
+
+    document.querySelectorAll('.filter-pill[data-kind]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-pill[data-kind]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.selectedKind = btn.getAttribute('data-kind') || 'all';
+        renderTraces();
+      });
+    });
+
+    $('clear-selection-btn').addEventListener('click', () => {
+      state.selectedNodeId = null;
+      renderOntology();
+    });
+
+    $('refresh-btn').addEventListener('click', () => { void loadAll(); });
+    $('retry-btn').addEventListener('click', () => { void loadAll(); });
+
+    const initialTab = new URL(window.location.href).searchParams.get('tab');
+    if (initialTab === 'ontology' || window.location.hash === '#ontology') {
+      switchTab('ontology');
+    }
+
+    void loadAll();
+  </script>
+</body>
+</html>
