@@ -6,7 +6,9 @@
     "test": "bun test ./test",
     "typecheck": "bunx tsc --noEmit",
     "e2e": "bun scripts/e2e/matrix.ts",
-    "e2e:demo": "bun scripts/e2e/demo-run.ts"
+    "e2e:demo": "bun scripts/e2e/demo-run.ts",
+    "e2e:gaps": "bun scripts/e2e/close-gaps.ts",
+    "e2e:onboard": "bun scripts/e2e/brand-onboard.ts"
   },
   "dependencies": {
     "@anthropic-ai/sandbox-runtime": "^0.0.83",

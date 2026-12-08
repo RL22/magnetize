@@ -20,6 +20,8 @@ const agent = (flag('--agent') ?? 'codex') as 'claude' | 'codex';
 const fresh = args.includes('--fresh');
 // The writer chooses its own assets; a print PDF needs a one-pager, so the harness can add one line.
 const withOnePager = args.includes('--with-one-pager');
+// A tag changes the story text hash, so two brands never share one fixture story in data/.
+const tag = flag('--tag') ?? '';
 const timeoutMs = Number(flag('--timeout') ?? 900) * 1000;
 const outDir = flag('--out') ?? 'reports/demo';
 const root = join(PKG, 'data');
@@ -84,7 +86,7 @@ function resetStory(storyId: string): void {
 }
 
 try {
-  const text = readFileSync(join(PKG, 'test', 'fixtures', 'stories', `${fixture}.md`), 'utf8');
+  const text = readFileSync(join(PKG, 'test', 'fixtures', 'stories', `${fixture}.md`), 'utf8') + (tag ? `\n\nPrepared for the ${tag} demo.\n` : '');
   const body = { stories: [text], audience: 'Demo audience', goal: 'Demo goal', kit };
   let created = await post<Array<{ storyId: string }>>('/api/stories', body);
   if (fresh) {
