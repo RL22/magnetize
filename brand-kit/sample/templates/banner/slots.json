@@ -76,7 +76,7 @@
     {
       "name": "link",
       "kind": "url",
-      "required": true
+      "required": false
     }
   ],
   "layouts": [

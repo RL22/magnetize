@@ -29,9 +29,13 @@ test('5 families load', () => {
   expect(kit.families.text.sizes).toEqual({});
 });
 
-test('image families require altText and link', () => {
+test('image families require altText, and link only where a template renders it', () => {
   const kit = loadKit(DEFAULT_KIT_DIR);
   const families = ['post-card', 'carousel', 'og-card', 'banner'] as const;
+  // carousel prints the link as its CTA, og-card and one-pager render it as ctaUrl. post-card and
+  // banner never show it — there it only feeds the export sidecar, so requiring it made writers
+  // produce a URL the card cannot display (and a wrong one blocked the asset).
+  const rendersLink = new Set(['carousel', 'og-card']);
   for (const family of families) {
     const { layouts, channels } = kit.families[family];
     for (const layout of layouts) {
@@ -39,7 +43,8 @@ test('image families require altText and link', () => {
         if (!layoutAllowed(kit.families[family], layout, channel)) continue;
         const slots = slotsFor(kit, family, layout, channel);
         expect(slots.find(({ name }) => name === 'altText')).toMatchObject({ kind: 'free', maxLen: 250, required: true });
-        expect(slots.find(({ name }) => name === 'link')).toMatchObject({ kind: 'url', required: true });
+        const link = slots.find(({ name }) => name === 'link');
+        expect(link).toMatchObject({ kind: 'url', required: rendersLink.has(family) });
       }
     }
   }
