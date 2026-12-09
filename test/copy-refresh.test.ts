@@ -2,7 +2,7 @@
 // those hints are what the writer trusts, so they must follow the story's current kit.
 import { expect, test } from 'bun:test';
 import { refreshSlotComments, scaffoldCopy } from '../src/copy';
-import { scaffoldPlan } from '../src/plan';
+import { parsePlan, scaffoldPlan } from '../src/plan';
 import { slotsFor } from '../src/kit';
 import { kit, newStory, planItems } from './helpers';
 
@@ -34,6 +34,19 @@ test('a slot value is never rewritten, and a clean file reports no change', () =
   expect(changed).toBe(0);
 
   expect(refreshSlotComments(scaffolded, items, kit, story.material).changed).toBe(0);
+});
+
+test('a hint states the requirement of its own layout, not the slot default', () => {
+  const story = newStory();
+  const plan = `# Asset plan for ${story.material.storyId}\n\n- post-card · linkedin · photo-headline · hero · shows the app\n- post-card · linkedin · stat · headline result · leads with the number\n`;
+  const items = parsePlan(plan, story.material.storyId, 'claude', kit).items;
+  const copy = scaffoldCopy(story.material, items, kit);
+
+  const [, photoHeadline, stat] = copy.split(/^## /m);
+  // photo-headline renders the image, so its description is required there.
+  expect(photoHeadline).toContain('<!-- altText: required');
+  // A stat card renders no image, so the same slot is optional.
+  expect(stat).toContain('<!-- altText: optional');
 });
 
 test('a section that is not in the accepted plan is left alone', () => {

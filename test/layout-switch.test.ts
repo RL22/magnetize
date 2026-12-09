@@ -36,6 +36,24 @@ function statSection(story: ReturnType<typeof newStory>, jobId: string, angle = 
   ].join('\n');
 }
 
+test('a switch to a layout that renders an image demands the description it renders', () => {
+  const story = newStory();
+  const [item] = planFor(story, STAT_LINE);
+  const section = statSection(story, item.jobId).replace('altText: Card showing a charting time figure.', 'altText: ');
+
+  // stat renders no image, so an empty altText is fine there …
+  const out = retargetCopySection({
+    md: section,
+    jobId: item.jobId,
+    layout: 'photo-headline',
+    slotDefs: slotsFor(kit, 'post-card', 'photo-headline', 'linkedin'),
+    material: story.material,
+  });
+
+  // … and photo-headline does render one, so the switch has to ask for it.
+  expect(out.missingRequired).toContain('altText');
+});
+
 test('stat → quote carries shared slots, seeds the quote, and stashes what the new layout drops', () => {
   const story = newStory();
   const [item] = planFor(story, STAT_LINE);
