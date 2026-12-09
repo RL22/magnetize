@@ -1,8 +1,22 @@
 import { expect, test } from 'bun:test';
 import { scaffoldPlan } from '../src/plan';
 import { parseCopy, scaffoldCopy } from '../src/copy';
-import { checkSpec, formatFindings } from '../src/check';
+import { checkSpec, formatFindings, scopeMetricValues } from '../src/check';
 import { fillCopy, newStory, kit, planItems } from './helpers';
+
+test('a KPI figure is judged with the label that scopes it', () => {
+  const scoped = scopeMetricValues([
+    { slot: 'metric1Value', text: '27%' },
+    { slot: 'metric1Label', text: 'Drop in median charting time at Alder Lantern Home Health' },
+    { slot: 'headline', text: 'Charting, quieter' },
+  ]);
+  // The value carries its own label, so the owner is in the sentence the checker reads.
+  expect(scoped[0]!.text).toBe('27% Drop in median charting time at Alder Lantern Home Health');
+  // Other slots are untouched.
+  expect(scoped[2]!.text).toBe('Charting, quieter');
+  // A value with no label stays as written.
+  expect(scopeMetricValues([{ slot: 'metric2Value', text: '18 minutes' }])[0]!.text).toBe('18 minutes');
+});
 
 function one(planLine: string, slots: string, name = 'agency-a') {
   const story = newStory(undefined, name);
