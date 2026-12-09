@@ -1,7 +1,7 @@
 // copy.md: one "## <jobId> · <family> · <channel>" section per asset, "slot: value" lines.
 // The agent writes values only; specs are derived here.
 import type { Material } from './source';
-import { defaultImages, sizeFor, slotsFor, type Family, type Kit, type SlotDef } from './kit';
+import { defaultImages, defaultImagesByRoles, sizeFor, slotsFor, type Family, type Kit, type SlotDef } from './kit';
 import type { LineError, PlanItem } from './plan';
 
 export type SlotSources = Record<string, 'linked' | 'overridden'>;
@@ -27,7 +27,16 @@ function slotComment(s: SlotDef, channel: string, material: Material, kit: Kit):
   if (s.kind === 'quote-id') bits.push(`ID only · allowed: ${material.quotes.map((q) => `${q.id} "${short(q.text)}"`).join(' | ')}`);
   if (s.kind === 'number-id') bits.push(`ID only · allowed: ${material.numbers.map((n) => `${n.id} ${n.text}`).join(' | ')}`);
   if (s.kind === 'brand-stat') bits.push(`brand source ID only · allowed: ${kit.brandSources.map((b) => `${b.id} ${b.value}`).join(' | ')}`);
-  if (s.kind === 'image') bits.push(`default image key only · allowed: ${Object.keys(defaultImages(kit)).map((k) => `default:${k}`).join(' | ')}`);
+  if (s.kind === 'image') {
+    // The hint is what the writer trusts, so it must offer exactly what the check accepts — the
+    // slot's media roles, not every key in the kit.
+    const keys = Object.keys(s.mediaRoles?.length ? defaultImagesByRoles(kit, s.mediaRoles) : defaultImages(kit));
+    bits.push(
+      keys.length
+        ? `default image key only · allowed: ${keys.map((k) => `default:${k}`).join(' | ')}`
+        : `default image key only · this kit has no ${s.mediaRoles!.join(' or ')} image in assets/defaults/`,
+    );
+  }
   if (s.kind === 'url') bits.push(`${kit.config.homeUrl} or a story URL`);
   if (s.help) bits.push(s.help);
   return `<!-- ${s.name}: ${bits.join(' · ')} -->`;

@@ -48,6 +48,42 @@ test('syncKitTheme updates brand SVGs and theme.css from kit config and tokens',
   }
 });
 
+test('a comment or query string inside @font-face does not break the family rewrite', () => {
+  const tmpDir = mkdtempSync(join(tmpdir(), 'magnetize-kit-face-'));
+  try {
+    const kitDir = initBrandKit('face-test', { brandName: 'Face Test', primary: '#123456' }, tmpDir);
+    const tokensPath = join(kitDir, 'tokens.json');
+    const tokens = JSON.parse(readFileSync(tokensPath, 'utf8'));
+    tokens.fonts = { ...(tokens.fonts ?? {}), sans: 'Inter' };
+    writeFileSync(tokensPath, JSON.stringify(tokens, null, 2) + '\n');
+
+    const shipped = JSON.parse(readFileSync(join(kitDir, 'kit.json'), 'utf8')).fonts[0];
+    const face = [
+      '/* a comment with a brace } before any rule */',
+      `@font-face { font-family: "Inter", ui-sans-serif, system-ui; font-style: normal; src: url('fonts/${shipped.file}?v=1'); }`,
+      `@font-face { font-family: "Inter", ui-sans-serif, system-ui; /* subset latin } */ src: url("../fonts/${shipped.file}"); }`,
+      'body { font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif; }',
+      '',
+    ].join('\n');
+    const themePath = join(kitDir, 'theme.css');
+    writeFileSync(themePath, face);
+
+    syncKitTheme(kitDir, { writeLogos: false });
+
+    const css = readFileSync(themePath, 'utf8');
+    // Both faces belong to the shipped file, so each names that one family — not a stack.
+    expect(css.match(new RegExp(`font-family: "${shipped.family}";`, 'g'))?.length).toBe(2);
+    // The body stack names the family the kit embeds, so the card does not fall back.
+    expect(css).toContain(`font-family: "${shipped.family}", ui-sans-serif`);
+    expect(css).not.toContain('font-family: "Inter", ui-sans-serif, system-ui, -apple-system');
+    // Text outside the rules is preserved.
+    expect(css).toContain('/* a comment with a brace } before any rule */');
+    expect(css).toContain('/* subset latin } */');
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('a detected font with no embedded file never becomes the rendered font', () => {
   const tmpDir = mkdtempSync(join(tmpdir(), 'magnetize-kit-font-'));
   try {

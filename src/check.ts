@@ -3,7 +3,7 @@ import { check as checkClaims } from './engine/claims.js';
 import { runCritics } from './engine/critics.js';
 import { normalize } from './engine/grounding.js';
 import type { Material } from './source';
-import { defaultImages, defaultImagesByRoles, slotsFor, type Kit, type SlotDef } from './kit';
+import { defaultImages, defaultImagesByRoles, layoutMediaGap, slotsFor, unlockedLayouts, type Kit, type SlotDef } from './kit';
 import { maxLenFor, type AssetSpec } from './copy';
 import { strictClaims } from './policy';
 import { sanitizeMediaPosition } from './families/shared';
@@ -87,6 +87,18 @@ export function checkSpec(spec: AssetSpec, material: Material, kit: Kit, storyTe
   const claim = (sev: Severity): Severity => (sev === 'BLOCK' && !strictClaims() ? 'WARN' : sev);
   const defs = new Map<string, SlotDef>(slotsFor(kit, spec.family, spec.layout, spec.channel).map((d) => [d.name, d]));
 
+  // A layout only renders with the media it declares. Plans and layout switches refuse one that
+  // cannot be filled, so reaching here means the kit lost that media after the plan was accepted.
+  const mediaGap = layoutMediaGap(kit, spec.family, spec.layout);
+  if (mediaGap) {
+    add(
+      'BLOCK',
+      'layout',
+      `layout "${spec.layout}" needs a ${mediaGap.join(' and ')} image in assets/defaults/ · add one, or switch to ${unlockedLayouts(kit, spec.family).join(', ')}`,
+      unlockedLayouts(kit, spec.family),
+    );
+  }
+
   for (const [name, value] of Object.entries(spec.slots)) {
     if (!defs.has(name) && value) add('BLOCK', name, `unknown slot "${name}" · slots here: ${[...defs.keys()].join(', ')}`);
   }
@@ -138,14 +150,15 @@ export function checkSpec(spec: AssetSpec, material: Material, kit: Kit, storyTe
       const ok = [...kit.claims.allowedUrls, ...material.urls].some((u) => matchAllowedUrl(value, u));
       if (!ok) add('BLOCK', def.name, 'URL is not allowed (only allowed base URLs with optional utm_* parameters)', [...kit.claims.allowedUrls, ...material.urls]);
     } else if (def.kind === 'image') {
-      const allKeys = Object.keys(defaultImages(kit)).map((k) => `default:${k}`);
-      const roleFiltered = def.mediaRoles?.length
-        ? Object.keys(defaultImagesByRoles(kit, def.mediaRoles)).map((k) => `default:${k}`)
-        : [];
-      const allowedKeys = roleFiltered.length ? roleFiltered : allKeys;
+      const roles = def.mediaRoles?.length ? def.mediaRoles : null;
+      const allowedKeys = Object.keys(roles ? defaultImagesByRoles(kit, roles) : defaultImages(kit)).map((k) => `default:${k}`);
       if (!allowedKeys.includes(value)) {
-        const hint = roleFiltered.length && def.mediaRoles?.length
-          ? `"${value}" does not match allowed media roles (${def.mediaRoles.join(', ')})`
+        // With roles declared there is no fallback: a hero slot must not accept a partner logo or
+        // a gradient plate just because the kit has no photo in the role it asked for.
+        const hint = roles
+          ? allowedKeys.length
+            ? `"${value}" does not match allowed media roles (${roles.join(', ')})`
+            : `no default image matches the allowed media roles (${roles.join(', ')}) · add one to assets/defaults/`
           : `"${value}" is not a default image`;
         add('BLOCK', def.name, hint, allowedKeys);
       }

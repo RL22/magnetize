@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { Material } from './source';
-import { defaultImages, layoutAllowed, sizeFor, slotsFor, unlockedLayouts, type Family, type Kit } from './kit';
+import { defaultImages, layoutAllowed, layoutMediaGap, sizeFor, slotsFor, unlockedLayouts, type Family, type Kit } from './kit';
 
 export type PlanItem = { jobId: string; family: Family; channel: string; layout: string; angle: string; why: string; line: number; set?: string };
 export const SET_NAME = /^[a-z][a-z0-9-]{0,31}$/;
@@ -126,7 +126,13 @@ export function parsePlan(md: string, storyId: string, agent: string, kit: Kit):
     if (!def.channels.includes(channel)) errors.push({ line, message: `unknown channel "${channel}" for ${family} · allowed: ${def.channels.join(', ')}` });
     else if (!def.layouts.includes(layout)) errors.push({ line, message: `unknown layout "${layout}" for ${family} · allowed: ${def.layouts.join(', ')}` });
     else if (!layoutAllowed(def, layout, channel)) errors.push({ line, message: `layout "${layout}" is not offered on ${channel} · allowed: ${def.combos![layout].join(', ')}` });
-    else {
+    else if (layoutMediaGap(kit, family as Family, layout)) {
+      const missing = layoutMediaGap(kit, family as Family, layout)!;
+      errors.push({
+        line,
+        message: `layout "${layout}" needs a ${missing.join(' and ')} image in assets/defaults/ · add one, or use ${unlockedLayouts(kit, family as Family).join(', ')}`,
+      });
+    } else {
       const jobId = `${storyId}-${agent}-${String(items.length + 1).padStart(2, '0')}`;
       items.push({ jobId, family: family as Family, channel, layout, angle, why: why.join(' · '), line, ...(set ? { set } : {}) });
     }
