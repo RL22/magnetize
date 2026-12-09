@@ -205,6 +205,25 @@ export function inferMediaRole(key: string): MediaRole {
   return 'decoration';
 }
 
+/**
+ * The sans family a kit can actually render. Onboarding records the family it detected on the
+ * brand's site in tokens.fonts.sans but does not capture the file, so a kit can name a family it
+ * does not ship — the browser then falls back to the machine's system sans. Cards, the theme CSS
+ * and the review page all resolve through here so they agree on one answer.
+ */
+export function resolveSansFont(
+  shipped: Array<{ family?: string }>,
+  detected?: string | null,
+): { family: string; detected: string | null; substituted: boolean } {
+  const families = shipped.map((f) => (f.family ?? '').trim()).filter(Boolean);
+  const named = detected?.trim() || null;
+  const matched = named ? families.find((f) => f.toLowerCase() === named.toLowerCase()) : undefined;
+  const family = matched ?? families[0] ?? named ?? 'Inter';
+  return { family, detected: named, substituted: Boolean(named && !matched && families[0]) };
+}
+
+export const sansFontFor = (kit: Kit) => resolveSansFont(kit.config.fonts, kit.tokens.fonts?.sans);
+
 export function availableMediaRoles(kit: Kit): Set<MediaRole> {
   const roles = new Set<MediaRole>();
   for (const key of Object.keys(defaultImages(kit))) {
@@ -220,15 +239,21 @@ export function defaultImagesByRoles(kit: Kit, roles?: MediaRole[]): Record<stri
   return Object.fromEntries(Object.entries(all).filter(([key]) => allow.has(inferMediaRole(key))));
 }
 
+/**
+ * The media roles a layout needs but the kit does not have, or null when the layout can render.
+ * A layout that declares requiresMedia is only offered — and only accepts an asset — when every
+ * required role has at least one default image, so a photo card can never ship without its photo.
+ */
+export function layoutMediaGap(kit: Kit, family: Family, layout: string): MediaRole[] | null {
+  const req = kit.families[family]?.layoutMeta?.[layout]?.requiresMedia;
+  if (!req?.length) return null;
+  const have = availableMediaRoles(kit);
+  const missing = req.filter((role) => !have.has(role));
+  return missing.length ? missing : null;
+}
+
 export function unlockedLayouts(kit: Kit, family: Family): string[] {
   const def = kit.families[family];
   if (!def) return [];
-  const meta = def.layoutMeta;
-  if (!meta) return [...def.layouts];
-  const have = availableMediaRoles(kit);
-  return def.layouts.filter((layout) => {
-    const req = meta[layout]?.requiresMedia;
-    if (!req || !req.length) return true;
-    return req.every((role) => have.has(role));
-  });
+  return def.layouts.filter((layout) => !layoutMediaGap(kit, family, layout));
 }

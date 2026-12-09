@@ -10,7 +10,7 @@ import { jobDir, readCurrent, readVersion, verifyVersion } from './assemble';
 import { listStoryIds, storyAssets } from './state';
 import { closeBrowser, renderHtml, renderPreview, renderSlide, renderSlideHtml, slideCount } from './preview';
 import { exportStory } from './export';
-import { activeKitDir, defaultImages, defaultImagesByRoles, KITS_DIR, layoutAllowed, loadKit, slotsFor, storyKitDir, unlockedLayouts, type Family } from './kit';
+import { activeKitDir, defaultImages, defaultImagesByRoles, KITS_DIR, layoutAllowed, layoutMediaGap, loadKit, sansFontFor, slotsFor, storyKitDir, unlockedLayouts, type Family } from './kit';
 import { patchCopySlots, type SlotPatchScope } from './copy-patch';
 import { syncKitTheme } from './kit-theme';
 import { checkKit } from './kit-tools';
@@ -185,8 +185,9 @@ function slotOptionsFor(
     return urls.map((u) => ({ value: u, label: u }));
   }
   if (def.kind === 'image') {
-    const filtered = def.mediaRoles?.length ? Object.keys(defaultImagesByRoles(kit, def.mediaRoles)) : [];
-    const keys = filtered.length ? filtered : Object.keys(defaultImages(kit));
+    // No fallback when roles are declared: offering a partner logo for a hero slot is how the
+    // wrong media class gets picked in the first place.
+    const keys = Object.keys(def.mediaRoles?.length ? defaultImagesByRoles(kit, def.mediaRoles) : defaultImages(kit));
     return keys.map((k) => ({ value: `default:${k}`, label: `default:${k}` }));
   }
   return null;
@@ -381,6 +382,7 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
       const requestedSlug = searchParams?.get('kit');
       const kitDir = resolveKitDirForRequest(requestedSlug);
       const kit = loadKit(kitDir);
+      const font = sansFontFor(kit);
       let audiences: string[] = [];
       let oneLiner = '';
       let offerings: string[] = [];
@@ -402,7 +404,11 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
         brandName: kit.config.brandName,
         colors: kit.tokens.colors ?? {},
         isSample: kit.config.name === 'sample',
-        sansFont: kit.tokens.fonts?.sans ?? null,
+        // The family the cards actually render, plus what the kit's site said, so the review page
+        // can say "shown in X; detected Y is not embedded" instead of implying either.
+        sansFont: font.family,
+        sansFontDetected: font.detected,
+        fontSubstituted: font.substituted,
         audiences,
         oneLiner,
         offerings,
@@ -547,6 +553,13 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     const family = current.family as Family;
     if (!layoutAllowed(kit.families[family], newLayout, current.channel)) {
       throw new HttpError(400, `layout "${newLayout}" is not available on ${current.channel}`);
+    }
+    const mediaGap = layoutMediaGap(kit, family, newLayout);
+    if (mediaGap) {
+      throw new HttpError(
+        409,
+        `layout "${newLayout}" needs a ${mediaGap.join(' and ')} image in assets/defaults/ · add one, or switch to ${unlockedLayouts(kit, family).join(', ')}`,
+      );
     }
     const dir = agentDir(root, current.storyId, current.agent);
     const planPath = join(dir, 'plan.md');

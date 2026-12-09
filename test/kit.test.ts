@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
-import { DEFAULT_KIT_DIR, defaultImages, layoutAllowed, loadKit, sizeFor, slotsFor } from '../src/kit';
-import { layoutGuide } from '../src/plan';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DEFAULT_KIT_DIR, defaultImages, layoutAllowed, layoutMediaGap, loadKit, sizeFor, slotsFor, unlockedLayouts } from '../src/kit';
+import { layoutGuide, parsePlan } from '../src/plan';
+import { checkSpec } from '../src/check';
+import { newStory } from './helpers';
 import type { Family } from '../src/kit';
 
 test('5 families load', () => {
@@ -83,6 +88,80 @@ test('the plan guide marks a slot required only on the layouts that render it', 
   expect(line('post-card · photo-headline')).toContain('altText,');
   // … and a stat card has no image, so the writer is not asked for one.
   expect(line('post-card · stat')).toContain('altText?');
+});
+
+test('a layout whose media the kit lacks cannot be planned, offered or rendered', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'magnetize-media-'));
+  try {
+    // A kit with a decoration graphic and no photo: exactly the case the layout gate exists for.
+    mkdirSync(join(tmp, 'assets', 'defaults'), { recursive: true });
+    writeFileSync(join(tmp, 'assets', 'defaults', 'graphic-1.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    const noPhoto = { ...loadKit(DEFAULT_KIT_DIR), dir: tmp };
+
+    expect(unlockedLayouts(noPhoto, 'post-card')).not.toContain('photo-headline');
+    expect(layoutMediaGap(noPhoto, 'post-card', 'photo-headline')).toEqual(['lifestyle']);
+
+    const plan = '# Asset plan\n\n- post-card · linkedin · photo-headline · hero · shows the app\n';
+    const parsed = parsePlan(plan, 'story-media', 'claude', noPhoto);
+    expect(parsed.items).toEqual([]);
+    expect(parsed.errors[0]!.message).toContain('needs a lifestyle image');
+
+    // A plan accepted while the media existed, then a kit that lost it: name the missing role
+    // instead of rendering a card with no photo.
+    const story = newStory();
+    const findings = checkSpec(
+      {
+        jobId: 'story-media-claude-01',
+        storyId: 'story-media',
+        agent: 'claude',
+        family: 'post-card',
+        channel: 'linkedin',
+        layout: 'photo-headline',
+        size: null,
+        slots: { image: 'default:graphic-1' },
+        lines: {},
+        line: 1,
+      },
+      story.material,
+      noPhoto,
+    );
+    expect(findings.some((f) => f.sev === 'BLOCK' && f.slot === 'layout' && /needs a lifestyle image/.test(f.message))).toBe(true);
+    expect(findings.some((f) => f.sev === 'BLOCK' && f.slot === 'image')).toBe(true);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('an image slot with roles never falls back to a media class it did not ask for', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'magnetize-roles-'));
+  try {
+    mkdirSync(join(tmp, 'assets', 'defaults'), { recursive: true });
+    writeFileSync(join(tmp, 'assets', 'defaults', 'graphic-1.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    const noPhoto = { ...loadKit(DEFAULT_KIT_DIR), dir: tmp };
+    const story = newStory();
+
+    const findings = checkSpec(
+      {
+        jobId: 'story-roles-claude-01',
+        storyId: 'story-roles',
+        agent: 'claude',
+        family: 'post-card',
+        channel: 'linkedin',
+        layout: 'photo-headline',
+        size: null,
+        slots: { image: 'default:graphic-1' },
+        lines: {},
+        line: 1,
+      },
+      story.material,
+      noPhoto,
+    );
+    const image = findings.find((f) => f.slot === 'image');
+    expect(image).toMatchObject({ sev: 'BLOCK' });
+    expect(image!.message).toMatch(/matches the allowed media roles|does not match allowed media roles/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test('brand sources carry an attribution and an allowed URL', () => {
