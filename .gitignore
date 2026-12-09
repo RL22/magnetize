@@ -8,3 +8,11 @@ runs/
 exports/
 data/
 reports/
+
+# A root plan written by a tool that planned in the wrong folder; real plans live under
+# data/stories/<id>/agents/<agent>/plan.md.
+plan.md
+
+# Local brand kits are onboarding output. Only the sample kit is tracked.
+brand-kit/*
+!brand-kit/sample/
