@@ -216,6 +216,25 @@ export function readSvgDimensions(source: string): MediaDimensions | null {
 /**
  * Dispatches to the appropriate pure dimension reader for a given format.
  */
+/**
+ * Width/height of one default image, read from its own header and cached per file stamp. The fit
+ * rule compares this to the frame, so it must never re-read every file on every render.
+ */
+const aspectCache = new Map<string, number | null>();
+export function defaultImageAspect(kitDir: string, file: string): number | null {
+  if (!file) return null;
+  const path = join(kitDir, 'assets', 'defaults', file);
+  if (!existsSync(path)) return null;
+  const st = statSync(path);
+  const stamp = `${path}:${st.mtimeMs}:${st.size}`;
+  if (aspectCache.has(stamp)) return aspectCache.get(stamp)!;
+  const format = EXT_TO_FORMAT[extname(path).toLowerCase()];
+  const dims = format ? probeMediaDimensions(readFileSync(path), format) : null;
+  const aspect = dims && dims.height > 0 ? dims.width / dims.height : null;
+  aspectCache.set(stamp, aspect);
+  return aspect;
+}
+
 export function probeMediaDimensions(buf: Uint8Array, format: MediaFormat): MediaDimensions | null {
   switch (format) {
     case 'png':
