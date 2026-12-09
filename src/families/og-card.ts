@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { decideMediaFit } from '../media-fit';
 import { contrastRatio, pickReadableText } from '../kit-completeness';
-import { annotateTemplateSlots, asset, esc, figure, fill, fontCss, imageUri, template, type ToHtml } from './shared';
+import { annotateTemplateSlots, asset, esc, figure, fill, fontCss, imageUri, mediaFillCss, template, type ToHtml } from './shared';
 
 function brandSurfaceCss(surface: string, colors: Record<string, string>): string {
   const primary = colors.primary || '#18181b';
@@ -52,17 +52,18 @@ export const ogCard: ToHtml = ({ values: v, agency }, spec, kit) => {
   const panelFrame = spec.size ? { width: Math.max(1, spec.size.width * 0.3), height: 324 } : null;
   const photoFit = decideMediaFit(kit, { values: v as Record<string, string>, image: v.image, frame: panelFrame });
   const productFit = decideMediaFit(kit, { values: v as Record<string, string>, image: v.productImage, frame: panelFrame });
-  const fitAttr = (fit: { fit: string; position: string }) => ` style="object-fit:${fit.fit};object-position:${fit.position};"`;
+  const fitAttr = (fit: { fit: string; position: string }, image?: string) =>
+    ` style="object-fit:${fit.fit};object-position:${fit.position};${mediaFillCss(kit, image)}"`;
 
   let panel = '';
   if (spec.layout === 'story') {
     panel = `<aside class="right-panel"><div class="og-stat-value" data-slot="stat">${figure(v.stat)}</div><div class="og-stat-label" data-slot="statLabel">${esc(v.statLabel)}</div><div class="og-stat-note">${esc(agency)}</div></aside>`;
   } else if (spec.layout === 'photo-split' && v.image) {
-    panel = `<aside class="right-panel media-panel"><img class="og-photo" data-media-slot="image"${fitAttr(photoFit)} src="${imageUri(kit, v.image)}" alt="${esc(v.altText || kit.config.brandName)}"></aside>`;
+    panel = `<aside class="right-panel media-panel"><img class="og-photo" data-media-slot="image"${fitAttr(photoFit, v.image)} src="${imageUri(kit, v.image)}" alt="${esc(v.altText || kit.config.brandName)}"></aside>`;
   } else if (spec.layout === 'product-split' && v.productImage) {
-    panel = `<aside class="right-panel media-panel"><img class="og-product" data-media-slot="productImage"${fitAttr(productFit)} src="${imageUri(kit, v.productImage)}" alt="${esc(v.altText || kit.config.brandName)}"></aside>`;
+    panel = `<aside class="right-panel media-panel"><img class="og-product" data-media-slot="productImage"${fitAttr(productFit, v.productImage)} src="${imageUri(kit, v.productImage)}" alt="${esc(v.altText || kit.config.brandName)}"></aside>`;
   } else if (spec.layout === 'partner-lockup' && v.partnerLogo) {
-    panel = `<aside class="right-panel partner-lockup-box"><img class="partner-mark" src="${logoSrc}" alt="${esc(kit.config.logoAlt)}"><span class="partner-lockup-x">×</span><img class="partner-mark" data-media-slot="partnerLogo"${fitAttr(photoFit)} src="${imageUri(kit, v.partnerLogo)}" alt="Partner logo"></aside>`;
+    panel = `<aside class="right-panel partner-lockup-box"><img class="partner-mark" src="${logoSrc}" alt="${esc(kit.config.logoAlt)}"><span class="partner-lockup-x">×</span><img class="partner-mark" data-media-slot="partnerLogo"${fitAttr(photoFit, v.partnerLogo)} src="${imageUri(kit, v.partnerLogo)}" alt="Partner logo"></aside>`;
   } else if (v.brandStat) {
     panel = `<aside class="right-panel"><div class="og-stat-note" data-slot="brandStat">${esc(v.brandStat)}</div></aside>`;
   }
