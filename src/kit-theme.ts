@@ -68,8 +68,10 @@ function endOfBlock(css: string, open: number): number {
       i = skipString(css, i) - 1;
       continue;
     }
-    if (/^url\(/i.test(css.slice(i, i + 4))) {
-      i = skipParen(css, i + 3) - 1;
+    // CSS allows whitespace between the function name and its paren: url\n(...)
+    const fn = /^url\s*\(/i.exec(css.slice(i, i + 16));
+    if (fn) {
+      i = skipParen(css, i + fn[0].length - 1) - 1;
       continue;
     }
     if (ch === '{') depth += 1;
@@ -84,7 +86,7 @@ function endOfBlock(css: string, open: number): number {
 // The raw value of the first url(...) in a block, quotes removed. Scanned rather than matched so an
 // escaped quote or a `}` inside an unquoted URL cannot cut it short.
 function readUrl(block: string): string | undefined {
-  const found = /url\(/i.exec(block);
+  const found = /url\s*\(/i.exec(block);
   if (!found) return undefined;
   const open = found.index + found[0].length - 1;
   let raw = block.slice(open + 1, skipParen(block, open) - 1).trim();

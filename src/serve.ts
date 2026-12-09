@@ -310,8 +310,27 @@ function storyView(ctx: Ctx, id: string) {
               };
             })
           : [];
+        // The card can keep showing the stored render, but the badge must say why it cannot be
+        // shipped: an asset rendered before the kit lost the layout's media is stale, and nothing
+        // re-runs the check until the next run().
+        const gap = layoutMediaGap(kit, a.family as Family, a.layout);
+        const alreadyBlocked = a.findings.some((f) => f.sev === 'BLOCK' && f.slot === 'layout');
+        const findings =
+          gap && !alreadyBlocked
+            ? [
+                ...a.findings,
+                {
+                  sev: 'BLOCK' as const,
+                  jobId: a.jobId,
+                  slot: 'layout',
+                  line: 1,
+                  message: `layout "${a.layout}" needs a ${gap.join(' and ')} image in assets/defaults/ · add one, or switch to ${unlockedLayouts(kit, a.family as Family).join(', ')}`,
+                },
+              ]
+            : a.findings;
         return {
           ...a,
+          findings,
           slides,
           size: spec?.size ?? null,
           set: spec?.set ?? null,

@@ -224,6 +224,14 @@ export function resolveSansFont(
 
 export const sansFontFor = (kit: Kit) => resolveSansFont(kit.config.fonts, kit.tokens.fonts?.sans);
 
+// Same rule for the mono family: name an embedded one, preferring a shipped mono.
+export function monoFontFor(kit: Kit): string {
+  const shipped = (kit.config.fonts ?? []).map((f) => (f.family ?? '').trim()).filter(Boolean);
+  const detected = kit.tokens.fonts?.mono?.trim() || null;
+  const matched = detected ? shipped.find((f) => f.toLowerCase() === detected.toLowerCase()) : undefined;
+  return matched ?? shipped.find((f) => /mono/i.test(f)) ?? detected ?? 'ui-monospace';
+}
+
 export function availableMediaRoles(kit: Kit): Set<MediaRole> {
   const roles = new Set<MediaRole>();
   for (const key of Object.keys(defaultImages(kit))) {
