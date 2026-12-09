@@ -79,6 +79,20 @@ export const INTERNAL_LABEL = /lorem ipsum|\btbd\b|\btodo\b|\[(?:insert|placehol
 const storyPeople = (material: Material, storyText: string) =>
   [...material.people, ...storyAgencies(storyText).map((a) => ({ name: a, role: `Agency, ${a}` }))];
 
+/**
+ * A KPI block is one unit: the value slot holds the figure and the label slot says whose figure it
+ * is ("27%" + "…at Alder Lantern Home Health"). Judged apart, every KPI reads as an orphaned
+ * number and R-NUM-05 fires on copy that is in fact scoped.
+ */
+export function scopeMetricValues(free: { slot: string; text: string }[]): { slot: string; text: string }[] {
+  const byName = new Map(free.map((f) => [f.slot, f.text]));
+  return free.map((f) => {
+    const m = /^metric(\d+)Value$/.exec(f.slot);
+    const label = m ? byName.get(`metric${m[1]}Label`) : undefined;
+    return { slot: f.slot, text: label ? `${f.text} ${label}` : f.text };
+  });
+}
+
 export function checkSpec(spec: AssetSpec, material: Material, kit: Kit, storyText = ''): Finding[] {
   const out: Finding[] = [];
   const add = (sev: Severity, slot: string, message: string, allowed?: string[]) =>
@@ -198,13 +212,14 @@ export function checkSpec(spec: AssetSpec, material: Material, kit: Kit, storyTe
     }
   }
 
-  const draft = free.map((f) => f.text).join('\n\n');
+  const checked = scopeMetricValues(free);
+  const draft = checked.map((f) => f.text).join('\n\n');
   const facts = { story: material.storyId, numbers: material.numbers, quotes: material.quotes, people: material.people, urls: material.urls };
   const people = storyPeople(material, storyText);
   const slotOf = (sentence: string) => {
     const flat = (s: string) => s.replace(/\*\*|__|`|^\s*(?:#{1,6}|>|[-*]|\d+[.)])\s+/g, '').replace(/\s+/g, ' ').trim();
     const needle = flat(sentence);
-    return free.find((f) => f.text.split('\n').map(flat).join(' ').includes(needle))?.slot ?? free[0]?.slot ?? '';
+    return checked.find((f) => f.text.split('\n').map(flat).join(' ').includes(needle))?.slot ?? free[0]?.slot ?? '';
   };
   for (const f of checkClaims(draft, facts, [], people, { allowedUrls: material.urls, brand: kit.claims }) as any[]) {
     const slot = slotOf(f.sentence);

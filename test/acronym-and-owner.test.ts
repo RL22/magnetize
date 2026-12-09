@@ -18,6 +18,28 @@ test('a kit whose ownerLabel is "the customer" accepts that attribution', () => 
   expect(bareFindings.some((f) => f.rule === 'R-NUM-05')).toBe(true);
 });
 
+test("a brand's own published figure is owned by the brand", () => {
+  const brand = { name: 'Northstar', ownerLabel: 'the customer', owners: [], agencies: [], allowedUrls: [] };
+  const draft = 'Northstar has facilitated over $500 million in personal healthcare spend. [[src:N1]]';
+  const findings = check(draft, facts, [], [], { brand });
+  expect(findings.filter((f) => f.rule === 'R-NUM-05')).toEqual([]);
+
+  // A figure with no owner at all still warns: the brand name is not a wildcard.
+  const bare = 'Over $500 million was spent on personal healthcare. [[src:N1]]';
+  expect(check(bare, facts, [], [], { brand }).some((f) => f.rule === 'R-NUM-05')).toBe(true);
+});
+
+test("the brand's own name is not an invented agency", () => {
+  const brand = { name: 'Northstar Health', ownerLabel: 'the customer', owners: [], agencies: [], allowedUrls: [] };
+  const draft = 'Northstar Health gives agencies time back. [[src:N1]]';
+  const findings = check(draft, facts, [], [], { brand });
+  expect(findings.filter((f) => f.rule === 'R-PER-02')).toEqual([]);
+
+  // Someone else's agency name is still flagged.
+  const other = 'Northstar Health works with Partner Home Health. [[src:N1]]';
+  expect(check(other, facts, [], [], { brand }).some((f) => f.rule === 'R-PER-02')).toBe(true);
+});
+
 test('keepAsIs stops an acronym warning without expanding the term', () => {
   const draft = 'Casey completes the OASIS chart from the visit.';
   const expanded = runCritics(draft, { facts, brand: { keepAsIs: [] } }).findings;
