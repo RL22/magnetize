@@ -170,7 +170,12 @@ export function retargetCopySection(input: RetargetInput): RetargetResult {
 
   const inherited = input.inherited ?? {};
   const missingRequired = slotDefs
-    .filter((def) => def.required && !(values[def.name] ?? '').trim() && !(inherited[def.name] ?? '').trim())
+    .filter(
+      (def) =>
+        (def.required || def.requiredOn?.includes(layout)) &&
+        !(values[def.name] ?? '').trim() &&
+        !(inherited[def.name] ?? '').trim(),
+    )
     .map((def) => def.name);
 
   const block: string[] = [heading];

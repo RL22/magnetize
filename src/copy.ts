@@ -80,7 +80,8 @@ export function refreshSlotComments(
     if (!hint) return line;
     const def = slotsFor(kit, section.family, section.layout, section.channel).find((s) => s.name === hint[1]);
     if (!def) return line;
-    const next = slotComment(def, section.channel, material, kit);
+    const required = Boolean(def.required || def.requiredOn?.includes(section.layout));
+    const next = slotComment({ ...def, required }, section.channel, material, kit);
     if (next !== line) changed += 1;
     return next;
   });

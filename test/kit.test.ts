@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { DEFAULT_KIT_DIR, defaultImages, layoutAllowed, loadKit, sizeFor, slotsFor } from '../src/kit';
+import { layoutGuide } from '../src/plan';
 import type { Family } from '../src/kit';
 
 test('5 families load', () => {
@@ -71,6 +72,17 @@ test('altText is demanded on image layouts and not on a card without one', () =>
   expect(demands('stat')).toBe(false);
   // Renders alt="" today, so the writer is not asked for text nobody sees.
   expect(demands('before-after')).toBe(false);
+});
+
+test('the plan guide marks a slot required only on the layouts that render it', () => {
+  const kit = loadKit(DEFAULT_KIT_DIR);
+  const guide = layoutGuide(kit);
+  const line = (prefix: string) => guide.find((l) => l.startsWith(prefix))!;
+
+  // photo-headline renders the image, so altText is not optional there …
+  expect(line('post-card · photo-headline')).toContain('altText,');
+  // … and a stat card has no image, so the writer is not asked for one.
+  expect(line('post-card · stat')).toContain('altText?');
 });
 
 test('brand sources carry an attribution and an allowed URL', () => {

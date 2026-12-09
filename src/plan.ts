@@ -37,7 +37,7 @@ export function layoutGuide(kit: Kit): string[] {
       const channels = def.channels.filter((c) => layoutAllowed(def, layout, c));
       const sizes = channels.map((c) => { const z = sizeFor(def, layout, c); return z ? `${c} ${z.width}x${z.height}` : c; });
       const slots = slotsFor(kit, family as Family, layout, channels[0]).map((d) =>
-        `${d.name}${d.required ? '' : '?'}${
+        `${d.name}${d.required || d.requiredOn?.includes(layout) ? '' : '?'}${
           d.kind === 'image' ? ` (default image${d.mediaRoles?.length ? `: ${d.mediaRoles.join('/')}` : ''})`
           : d.kind === 'enum' && d.values?.length ? ` (${d.values.join('|')})`
           : ''
