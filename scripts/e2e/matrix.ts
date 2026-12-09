@@ -34,7 +34,9 @@ const flag = (name: string): string | null => {
 };
 const withApi = !args.includes('--no-api');
 const outDir = flag('--out') ?? 'reports';
-const requested = (flag('--kits') ?? 'northstar-clinic,northstar-labs,northstar,northstar').split(',').map((s) => s.trim()).filter(Boolean);
+// The sample kit is the only one in the repo; a person's test kits live outside git, so pass
+// --kits a,b to audit those (e.g. --kits northstar,northstar-health).
+const requested = (flag('--kits') ?? 'sample').split(',').map((s) => s.trim()).filter(Boolean);
 
 const pass = (detail: string): Cell => ({ status: 'pass', detail });
 const warn = (detail: string): Cell => ({ status: 'warn', detail });

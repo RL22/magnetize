@@ -12,7 +12,7 @@ const flag = (name: string): string | null => {
   const index = args.indexOf(name);
   return index >= 0 ? (args[index + 1] ?? '') : null;
 };
-const kit = flag('--kit') ?? 'northstar';
+const kit = flag('--kit') ?? 'sample';
 const fixture = flag('--fixture') ?? 'agency-a';
 // claude needs an interactive re-login when its subscription session expires; codex runs headless.
 const agent = (flag('--agent') ?? 'codex') as 'claude' | 'codex';

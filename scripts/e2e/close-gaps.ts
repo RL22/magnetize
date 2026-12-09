@@ -12,7 +12,8 @@ const flag = (name: string): string | null => {
   const index = args.indexOf(name);
   return index >= 0 ? (args[index + 1] ?? '') : null;
 };
-const kits = (flag('--kits') ?? 'northstar-labs,northstar,northstar').split(',').map((s) => s.trim()).filter(Boolean);
+// Only the sample kit ships in the repo; pass --kits a,b for local test kits.
+const kits = (flag('--kits') ?? 'sample').split(',').map((s) => s.trim()).filter(Boolean);
 const rounds = Math.max(1, Math.min(5, Number(flag('--rounds') ?? 3)));
 const maxPages = Math.max(1, Math.min(8, Number(flag('--pages') ?? 6)));
 const outDir = flag('--out') ?? 'reports/gap-close';
