@@ -63,6 +63,7 @@ export function run(root: string, storyId: string, agent: string, hold?: (markRe
   const started = performance.now();
   mkdirSync(dir, { recursive: true });
   let findings: unknown[] = [];
+  let hintNote = '';
   const result = step();
   const planPath = join(dir, 'plan.md');
   const copyPath = join(dir, 'copy.md');
@@ -117,7 +118,10 @@ export function run(root: string, storyId: string, agent: string, hold?: (markRe
     // A story attaches to a kit after its first scaffold, so the generated hints can name another
     // kit's media keys and home URL. Refresh them before the writer's work is judged against them.
     const refreshed = refreshSlotComments(copy, items, kit, material);
-    if (refreshed.changed) writeAtomic(join(dir, 'copy.md'), refreshed.md);
+    if (refreshed.changed) {
+      writeAtomic(join(dir, 'copy.md'), refreshed.md);
+      hintNote = `refreshed ${refreshed.changed} slot hint(s) for kit "${kit.config.name}" — this copy was scaffolded under another kit`;
+    }
     const { specs, errors } = parseCopy(refreshed.md, items, storyId, agent, kit);
     // A parse error can hide or replace text, so no section is trusted until all parse.
     const results = errors.length ? [] : assemble(root, specs, kit.dir);
@@ -127,7 +131,8 @@ export function run(root: string, storyId: string, agent: string, hold?: (markRe
     const blocks = all.filter((f) => f.sev === 'BLOCK');
     if (errors.length || blocks.length) {
       const lines = [...errors.map((e) => `copy.md:${e.line} ${e.message}`), formatFindings(blocks)].filter(Boolean);
-      return { exit: 1, out: `${lines.join('\n')}\nnext: edit copy.md, then run dialed run ${storyId} again` };
+      const prefix = hintNote ? `${hintNote}\n` : '';
+      return { exit: 1, out: `${prefix}${lines.join('\n')}\nnext: edit copy.md, then run dialed run ${storyId} again` };
     }
     // Linked variants: say which variants of each set got a new version, so the reviewer knows what to re-approve.
     const touched = [...new Set(items.flatMap((i) => (i.set ? [i.set] : [])))].map((set) => {
@@ -137,6 +142,7 @@ export function run(root: string, storyId: string, agent: string, hold?: (markRe
       return `set ${set}: new version for ${fresh.join(', ') || 'none'}${same.length ? `; unchanged: ${same.join(', ')}` : ''}`;
     });
     const rest = [...touched, ...(all.length ? [`${formatFindings(all)}\n(REVIEW and WARN items are for the human reviewer; leave them unless a comment asks.)`] : [])].join('\n') + (touched.length || all.length ? '\n' : '');
-    return { exit: 0, out: `${rest}ready: ${results.length} asset(s) are in the review page. A person approves them there. Stop here.` };
+    const prefix = hintNote ? `${hintNote}\n` : '';
+    return { exit: 0, out: `${prefix}${rest}ready: ${results.length} asset(s) are in the review page. A person approves them there. Stop here.` };
   }
 }
