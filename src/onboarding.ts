@@ -100,6 +100,9 @@ export function initBrandKit(name: string, input: BrandInputs, kitsDir?: string)
   if (input.primary) {
     const tokensPath = join(dir, 'tokens.json'), tokens = JSON.parse(readFileSync(tokensPath, 'utf8'));
     tokens.colors['color-primary'] = input.primary;
+    // Kits carry both the daisyUI name and the canonical one; keep them in step or the theme
+    // writer (which reads the canonical key first) renders the starter colour.
+    tokens.colors.primary = input.primary;
     writeFileSync(tokensPath, JSON.stringify(tokens, null, 2) + '\n');
     const themePath = join(dir, 'theme.css'), theme = readFileSync(themePath, 'utf8');
     writeFileSync(themePath, theme.replace(/(--color-primary:\s*)#[a-f\d]+/i, `$1${input.primary}`));
