@@ -300,7 +300,7 @@ function storyView(ctx: Ctx, id: string) {
                 name: def.name,
                 value: String(rawVal),
                 provenance,
-                required: Boolean(def.required),
+                required: Boolean(def.required || def.requiredOn?.includes(spec?.layout ?? '')),
                 locked: Boolean(def.locked),
                 maxLen: def.maxLen ?? null,
                 kind: def.kind ?? 'free',

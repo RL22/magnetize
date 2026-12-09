@@ -42,12 +42,35 @@ test('image families require altText, and link only where a template renders it'
       for (const channel of channels) {
         if (!layoutAllowed(kit.families[family], layout, channel)) continue;
         const slots = slotsFor(kit, family, layout, channel);
-        expect(slots.find(({ name }) => name === 'altText')).toMatchObject({ kind: 'free', maxLen: 250, required: true });
+        const alt = slots.find(({ name }) => name === 'altText');
+        if (alt) {
+          expect(alt).toMatchObject({ kind: 'free', maxLen: 250 });
+          // Demanded only on the layouts whose template/renderer emits it, never at slot level.
+          expect(alt.required).toBe(false);
+        }
         const link = slots.find(({ name }) => name === 'link');
         expect(link).toMatchObject({ kind: 'url', required: rendersLink.has(family) });
       }
     }
   }
+});
+
+test('altText is demanded on image layouts and not on a card without one', () => {
+  const kit = loadKit(DEFAULT_KIT_DIR);
+  const alt = (layout: string) =>
+    slotsFor(kit, 'post-card', layout, 'linkedin').find(({ name }) => name === 'altText');
+  const demands = (layout: string) => {
+    const slot = alt(layout);
+    return Boolean(slot && (slot.required || slot.requiredOn?.includes(layout)));
+  };
+
+  expect(demands('photo-headline')).toBe(true);
+  expect(demands('announcement')).toBe(true);
+  expect(demands('product-stat')).toBe(true);
+  // No image to describe.
+  expect(demands('stat')).toBe(false);
+  // Renders alt="" today, so the writer is not asked for text nobody sees.
+  expect(demands('before-after')).toBe(false);
 });
 
 test('brand sources carry an attribution and an allowed URL', () => {

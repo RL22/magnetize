@@ -234,7 +234,11 @@
         "announcement",
         "product-stat"
       ],
-      "help": "default:<key> from the kit defaults; keys are listed in the check output."
+      "help": "default:<key> from the kit defaults; keys are listed in the check output.",
+      "mediaRoles": [
+        "lifestyle",
+        "product"
+      ]
     },
     {
       "name": "mediaPosition",
@@ -254,7 +258,12 @@
       "name": "altText",
       "kind": "free",
       "maxLen": 250,
-      "required": true
+      "required": false,
+      "requiredOn": [
+        "announcement",
+        "photo-headline",
+        "product-stat"
+      ]
     },
     {
       "name": "link",
@@ -402,5 +411,27 @@
       "instagram",
       "x"
     ]
+  },
+  "layoutMeta": {
+    "photo-headline": {
+      "requiresMedia": [
+        "lifestyle"
+      ]
+    },
+    "before-after": {
+      "requiresMedia": [
+        "lifestyle"
+      ]
+    },
+    "announcement": {
+      "requiresMedia": [
+        "lifestyle"
+      ]
+    },
+    "product-stat": {
+      "requiresMedia": [
+        "product"
+      ]
+    }
   }
 }

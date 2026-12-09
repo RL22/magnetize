@@ -108,7 +108,11 @@
       "name": "altText",
       "kind": "free",
       "maxLen": 250,
-      "required": true
+      "required": false,
+      "requiredOn": [
+        "photo-split",
+        "product-split"
+      ]
     },
     {
       "name": "link",

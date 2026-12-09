@@ -28,6 +28,12 @@ export type SlotDef = {
   maxLen?: number;
   maxLenByChannel?: Record<string, number>;
   required?: boolean;
+  /**
+   * Required only on these layouts. The slot stays available everywhere (so existing copy is not
+   * invalidated) but the scaffold and the check only demand it where the template renders it —
+   * e.g. altText on the image layouts, not on a stat card that shows no image.
+   */
+  requiredOn?: string[];
   channels?: string[];
   layouts?: string[];
   help?: string;
