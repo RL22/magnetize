@@ -415,7 +415,11 @@ function buildContext(facts, knownIssues, people, opts) {
     ...(Array.isArray(f.people) ? f.people : []),
   ].filter((p) => p && typeof p.name === 'string' && p.name);
 
+  // A brand's own published figure is owned by the brand: "Northstar has facilitated $500 million"
+  // names its owner. Onboarded kits ship owners: [] because nobody can know customer names at
+  // onboarding, so without this a vendor's own metrics were unsatisfiable under R-NUM-05.
   const ownerNames = new Set(brand.owners);
+  if (brand.name && brand.name !== 'the brand') ownerNames.add(brand.name);
   // The rule tells writers to name "the customer" — so a kit whose ownerLabel is exactly that must
   // accept it. Onboarded kits ship no owners list, which made R-NUM-05 unsatisfiable for them.
   const labelWords = String(brand.ownerLabel ?? '')
@@ -815,7 +819,11 @@ function checkPeople(sentence, outside, tagIds, ctx, add) {
     while (words.length && AGENCY_STOP.has(words[0].toLowerCase())) words.shift();
     if (words.length === 0) continue;
     const cand = `${words.join(' ')} ${m[2]}`.toLowerCase();
-    const ok = [...ctx.agencies].some((a) => a.includes(cand) || cand.includes(a));
+    // The kit's own name is not an agency claim: "<Brand> Healthcare" matches this pattern whenever
+    // a health brand says its own name, and flagging it invented the brand's own identity.
+    const brandName = String(ctx.brand.name ?? '').toLowerCase();
+    const isBrand = Boolean(brandName) && (cand === brandName || cand.includes(brandName) || brandName.includes(cand));
+    const ok = isBrand || [...ctx.agencies].some((a) => a.includes(cand) || cand.includes(a));
     if (!ok) {
       add('R-PER-02', 'BLOCK', sentence, tagIds, [], `agency not in the allowed list: ${words.join(' ')} ${m[2]}`,
         `${words.join(' ')} ${m[2]} is not an agency in the source material. Do not invent agencies.`);
