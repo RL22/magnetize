@@ -46,7 +46,10 @@ export function scaffoldCopy(material: Material, items: PlanItem[], kit: Kit): s
   ];
   for (const it of items) {
     out.push(`## ${it.jobId} · ${it.family} · ${it.channel}`, `<!-- layout ${it.layout} · angle: ${short(it.angle)} -->`);
-    for (const s of slotsFor(kit, it.family, it.layout, it.channel)) out.push(slotComment(s, it.channel, material, kit), `${s.name}: `);
+    for (const s of slotsFor(kit, it.family, it.layout, it.channel)) {
+      const required = Boolean(s.required || s.requiredOn?.includes(it.layout));
+      out.push(slotComment({ ...s, required }, it.channel, material, kit), `${s.name}: `);
+    }
     out.push('');
   }
   return out.join('\n');

@@ -104,7 +104,7 @@ export function checkSpec(spec: AssetSpec, material: Material, kit: Kit, storyTe
   for (const def of defs.values()) {
     const value = spec.slots[def.name] ?? '';
     if (!value) {
-      if (def.required) add('BLOCK', def.name, 'required slot is empty');
+      if (def.required || def.requiredOn?.includes(spec.layout)) add('BLOCK', def.name, 'required slot is empty');
       continue;
     }
     const max = maxLenFor(def, spec.channel);

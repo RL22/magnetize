@@ -28,6 +28,12 @@
       "required": true,
       "layouts": [
         "header"
+      ],
+      "mediaRoles": [
+        "lifestyle",
+        "product",
+        "og:image",
+        "decoration"
       ]
     },
     {
@@ -71,7 +77,10 @@
       "name": "altText",
       "kind": "free",
       "maxLen": 250,
-      "required": true
+      "required": false,
+      "requiredOn": [
+        "product-strip"
+      ]
     },
     {
       "name": "link",
