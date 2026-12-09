@@ -103,8 +103,10 @@ test('a layout whose media the kit lacks cannot be planned, offered or rendered'
 
     const plan = '# Asset plan\n\n- post-card · linkedin · photo-headline · hero · shows the app\n';
     const parsed = parsePlan(plan, 'story-media', 'claude', noPhoto);
-    expect(parsed.items).toEqual([]);
+    // The line is an error — accept refuses it — but it stays in the items so an asset accepted
+    // while the media existed is reported as blocked instead of disappearing from review.
     expect(parsed.errors[0]!.message).toContain('needs a lifestyle image');
+    expect(parsed.items.map((i) => i.layout)).toEqual(['photo-headline']);
 
     // A plan accepted while the media existed, then a kit that lost it: name the missing role
     // instead of rendering a card with no photo.
