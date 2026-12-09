@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { contrastRatio, pickReadableText } from '../kit-completeness';
+import { sansFontFor } from '../kit';
 import { annotateTemplateSlots, asset, esc, fill, fontCss, imageUri, resolveMediaPosition, style, template, type ToHtml } from './shared';
 
 function resolveBannerSurface(surface: string, colors: Record<string, string>): { bg: string; ink: string; border: string; panel: string } {
@@ -54,7 +55,7 @@ export const banner: ToHtml = ({ values: v }, spec, kit) => {
   const pal = resolveBannerSurface(surface, kit.tokens.colors ?? {});
   const useDarkLogo = surface === 'night' && existsSync(join(kit.dir, 'assets', 'logo-on-dark.svg'));
   const logoSrc = asset(kit, useDarkLogo ? 'logo-on-dark.svg' : 'logo.svg');
-  const font = esc(kit.tokens.fonts?.sans || 'Plus Jakarta Sans');
+  const font = esc(sansFontFor(kit).family);
   const posAttr = mediaPos ? ` style="object-position:${mediaPos};"` : '';
 
   const rightHtml = spec.layout === 'co-brand' && v.partnerLogo

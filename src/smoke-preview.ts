@@ -1,7 +1,7 @@
 // Renders studio-grade, contrast-safe HTML template previews for Phase 1 onboarding.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { loadKit } from './kit';
+import { loadKit, sansFontFor } from './kit';
 import { contrastRatio, pickReadableText } from './kit-completeness';
 
 export const STUDIO_SMOKE_FAMILIES = ['og-card', 'post-card', 'banner', 'carousel'] as const;
@@ -92,7 +92,7 @@ export function renderSmokePreview(kitDir: string, family: SmokeFamily): string 
   const accent = colors.accent || primary;
   const bg = colors.background || colors.surface || '#ffffff';
   const ink = colors.text || pickReadableText(bg, '#111827', '#ffffff');
-  const font = esc(kit.tokens.fonts?.sans || 'Inter');
+  const font = esc(sansFontFor(kit).family);
   const biz = loadBusinessCopy(kitDir);
 
   const headline = esc((biz.offering || `${brand}: Built for modern teams`).slice(0, 64));

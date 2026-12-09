@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { sansFontFor } from './kit';
 import type { Kit, MediaRole } from './kit';
 import { contrastRatio, pickReadableText } from './kit-completeness';
 import {
@@ -851,7 +852,7 @@ export function compileBlueprint(blueprint: Blueprint, context: BlueprintRenderC
   }
 
   const palette = resolveSurfacePalette(context.kit.tokens.colors, surfaceRole);
-  const sansFont = context.kit.tokens.fonts.sans || 'Inter';
+  const sansFont = sansFontFor(context.kit).family;
   const monoFont = context.kit.tokens.fonts.mono || 'IBM Plex Mono';
   const fontFaceCss = buildFontFaceCss(context.kit);
 
