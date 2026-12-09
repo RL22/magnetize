@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { contrastRatio, pickReadableText } from '../kit-completeness';
 import { sansFontFor } from '../kit';
+import { decideMediaFit } from '../media-fit';
 import { annotateTemplateSlots, asset, esc, fill, fontCss, imageUri, resolveMediaPosition, style, template, type ToHtml } from './shared';
 
 function resolveBannerSurface(surface: string, colors: Record<string, string>): { bg: string; ink: string; border: string; panel: string } {
@@ -32,11 +33,18 @@ export const banner: ToHtml = ({ values: v }, spec, kit) => {
   const size = spec.size!;
   const mediaPos = resolveMediaPosition(v, spec);
   if (spec.layout === 'header') {
+    // The art column is 40% of the frame and full height; a wide shot in it used to be cropped to
+    // "left center" no matter what the picture was.
+    const media = decideMediaFit(kit, {
+      values: v as Record<string, string>,
+      image: v.image,
+      frame: { width: size.width * 0.4, height: size.height },
+    });
     const tpl = annotateTemplateSlots(
       template(kit, 'banner'),
       { headline: 'headline' },
       { image: 'image' },
-      mediaPos,
+      media.position,
     );
     return fill(tpl, {
       title: esc(kit.config.brandName),
@@ -48,6 +56,8 @@ export const banner: ToHtml = ({ values: v }, spec, kit) => {
       logoAlt: esc(kit.config.logoAlt),
       image: imageUri(kit, v.image),
       headline: esc(v.headline),
+      fit: media.fit,
+      focus: media.position,
     });
   }
 

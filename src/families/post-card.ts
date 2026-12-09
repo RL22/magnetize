@@ -1,4 +1,5 @@
 import { annotateTemplateSlots, asset, esc, figure, fill, fontCss, imageUri, resolveMediaPosition, style, template, type ToHtml } from './shared';
+import { decideMediaFit } from '../media-fit';
 import { surfaceCss } from '../surfaces';
 
 export const postCard: ToHtml = ({ values: v, agency }, spec, kit) => {
@@ -9,6 +10,9 @@ export const postCard: ToHtml = ({ values: v, agency }, spec, kit) => {
   const css = `${style(kit, 'post.css')}\n${surfaceCss(kit.tokens.colors ?? {})}`;
   const surface = v.surface || 'cream';
   const mediaPos = resolveMediaPosition(v, spec);
+  // How the image sits in its frame: decided from the media role and the image's own shape, unless
+  // the copy pins it. A hand-set focal point used to be the only control.
+  const media = decideMediaFit(kit, { values: v as Record<string, string>, image: v.image, frame: spec.size });
   const common = {
     width: String(size.width), height: String(size.height), fontCss: fontCss(kit), styleCss: css, title: esc(kit.config.brandName),
     layoutClass: `family-post layout-${spec.layout} style-${esc(surface)}`,
@@ -23,7 +27,7 @@ export const postCard: ToHtml = ({ values: v, agency }, spec, kit) => {
     const vars: Record<string, string> = {
       title: esc(kit.config.brandName), width: String(size.width), height: String(size.height), fontCss: common.fontCss, styleCss: css,
       logoImg: asset(kit, 'logo.svg'), logoOnDark: asset(kit, 'logo-on-dark.svg'), logoAlt: esc(kit.config.logoAlt),
-      stripLeft: '', stripRight: esc(agency), focus: mediaPos ?? 'center 30%', image: '',
+      stripLeft: '', stripRight: esc(agency), focus: media.position, fit: media.fit, image: '',
     };
     const textSlots: Record<string, string> = {};
     const mediaSlots: Record<string, string> = {};
@@ -36,7 +40,7 @@ export const postCard: ToHtml = ({ values: v, agency }, spec, kit) => {
         textSlots[def.name] = def.name;
       }
     }
-    const tpl = annotateTemplateSlots(template(kit, 'post-card', `${spec.layout}.html`), textSlots, mediaSlots, mediaPos);
+    const tpl = annotateTemplateSlots(template(kit, 'post-card', `${spec.layout}.html`), textSlots, mediaSlots, media.position);
     return fill(tpl, vars);
   }
   const avatarPosCss = mediaPos ? `object-position:${mediaPos};` : '';

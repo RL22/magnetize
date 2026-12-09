@@ -104,6 +104,19 @@
       ]
     },
     {
+      "name": "mediaFit",
+      "kind": "enum",
+      "values": [
+        "contain",
+        "cover"
+      ],
+      "help": "contain fits the whole image; cover fills the frame and crops. Leave empty and the renderer decides from the media role and the image shape.",
+      "layouts": [
+        "customer-spotlight",
+        "product-walkthrough"
+      ]
+    },
+    {
       "name": "cta",
       "kind": "free",
       "maxLen": 40,

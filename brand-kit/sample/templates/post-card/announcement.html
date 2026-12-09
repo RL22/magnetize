@@ -12,7 +12,7 @@ html, body { width: {{width}}px; height: {{height}}px; overflow: hidden; backgro
 .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
 .headline { position: absolute; left: calc(var(--u) * 72); right: calc(var(--u) * 72); top: calc(var(--u) * 170); font-weight: 700; font-size: calc(var(--u) * 150); line-height: 1; letter-spacing: -0.03em; }
 .sub { position: absolute; left: calc(var(--u) * 72); right: calc(var(--u) * 72); top: calc(var(--u) * 400); font-weight: 600; font-size: calc(var(--u) * 38); line-height: 1.25; color: #cfc8ff; max-width: 30ch; }
-.photo { position: absolute; left: calc(var(--u) * 72); right: calc(var(--u) * 72); top: calc(var(--u) * 560); bottom: calc(var(--u) * 200); width: calc(100% - var(--u) * 144); height: auto; object-fit: cover; object-position: {{focus}}; border-radius: calc(var(--u) * 24); }
+.photo { position: absolute; left: calc(var(--u) * 72); right: calc(var(--u) * 72); top: calc(var(--u) * 560); bottom: calc(var(--u) * 200); width: calc(100% - var(--u) * 144); height: auto; object-fit: {{fit}}; object-position: {{focus}}; border-radius: calc(var(--u) * 24); }
 .support { position: absolute; left: calc(var(--u) * 72); right: calc(var(--u) * 72); bottom: calc(var(--u) * 56); font-size: calc(var(--u) * 26); font-weight: 600; color: #cfc8ff; }
 </style></head><body>
 <div class="card family-announcement">
