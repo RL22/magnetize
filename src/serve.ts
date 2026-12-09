@@ -357,6 +357,12 @@ function approve(root: string, jobId: string, hash: string) {
   if (!asset.hash || asset.hash !== hash) throw new HttpError(409, 'this version changed; review it again');
   if (asset.findings.some((f) => f.sev === 'BLOCK')) throw new HttpError(409, 'blocked assets cannot be approved');
   if (asset.changesRequested) throw new HttpError(409, 'changes were requested on this version');
+  // An asset rendered before the kit lost the media its layout needs is not approvable: the card
+  // is out of date with the kit, and the check that would say so never re-ran against it.
+  const gap = layoutMediaGap(loadKit(storyKitDir(root, current.storyId)), current.family as Family, current.layout);
+  if (gap) {
+    throw new HttpError(409, `layout "${current.layout}" needs a ${gap.join(' and ')} image in assets/defaults/ · add one, or switch layout`);
+  }
   verifyVersion(root, jobId, hash, storyKitDir(root, current.storyId));
   if (!asset.approved) appendEvent(storyDir(root, current.storyId), { type: 'asset.approved', person: 'local', agent: current.agent, data: { jobId, hash } });
 }

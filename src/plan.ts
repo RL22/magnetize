@@ -126,13 +126,17 @@ export function parsePlan(md: string, storyId: string, agent: string, kit: Kit):
     if (!def.channels.includes(channel)) errors.push({ line, message: `unknown channel "${channel}" for ${family} · allowed: ${def.channels.join(', ')}` });
     else if (!def.layouts.includes(layout)) errors.push({ line, message: `unknown layout "${layout}" for ${family} · allowed: ${def.layouts.join(', ')}` });
     else if (!layoutAllowed(def, layout, channel)) errors.push({ line, message: `layout "${layout}" is not offered on ${channel} · allowed: ${def.combos![layout].join(', ')}` });
-    else if (layoutMediaGap(kit, family as Family, layout)) {
-      const missing = layoutMediaGap(kit, family as Family, layout)!;
-      errors.push({
-        line,
-        message: `layout "${layout}" needs a ${missing.join(' and ')} image in assets/defaults/ · add one, or use ${unlockedLayouts(kit, family as Family).join(', ')}`,
-      });
-    } else {
+    else {
+      // A layout whose media the kit does not have is an error, but the line stays in the plan: a
+      // plan accepted while the media existed must keep its asset so the check can BLOCK it by
+      // name. Dropping it here would delete the card from review with no explanation.
+      const gap = layoutMediaGap(kit, family as Family, layout);
+      if (gap) {
+        errors.push({
+          line,
+          message: `layout "${layout}" needs a ${gap.join(' and ')} image in assets/defaults/ · add one, or use ${unlockedLayouts(kit, family as Family).join(', ')}`,
+        });
+      }
       const jobId = `${storyId}-${agent}-${String(items.length + 1).padStart(2, '0')}`;
       items.push({ jobId, family: family as Family, channel, layout, angle, why: why.join(' · '), line, ...(set ? { set } : {}) });
     }

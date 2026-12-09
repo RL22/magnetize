@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { toHtml } from '../src/assemble';
-import { DEFAULT_KIT_DIR, layoutAllowed, loadKit, sizeFor } from '../src/kit';
+import { DEFAULT_KIT_DIR, layoutAllowed, loadKit, sizeFor, unlockedLayouts } from '../src/kit';
 import { checkSpec } from '../src/check';
 import type { AssetSpec } from '../src/copy';
 import { newStory } from './helpers';
@@ -42,8 +42,11 @@ test('one story: every layout on every channel plans, fills, checks clean and re
   const story = newStory();
   const lines: string[] = [];
   for (const [family, def] of Object.entries(kit.families))
-    for (const layout of def.layouts) for (const channel of def.channels.filter((c) => layoutAllowed(def, layout, c)))
-      if (family !== 'text') lines.push(`- ${family} · ${channel} · ${layout} · angle · why`);
+    // Only the layouts this kit can actually fill: a layout whose required media is missing is
+    // gated by the plan, so planning it here would test a path the engine refuses.
+    for (const layout of unlockedLayouts(kit, family as 'post-card'))
+      for (const channel of def.channels.filter((c) => layoutAllowed(def, layout, c)))
+        if (family !== 'text') lines.push(`- ${family} · ${channel} · ${layout} · angle · why`);
   const items = planItems(story.material, lines.join('\n')).slice(0, 12);
   expect(items.length).toBe(12);
   for (let i = 0; i < lines.length; i += 12) {

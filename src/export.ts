@@ -7,6 +7,7 @@ import { readMaterial, storyDir } from './source';
 import { readVersion, verifyVersion } from './assemble';
 import { approvedAssets } from './state';
 import { renderPages, renderPdf } from './preview';
+import { layoutMediaGap } from './kit';
 import { LABEL } from './families/shared';
 import { loadKit, storyKitDir } from './kit';
 
@@ -59,6 +60,9 @@ export async function exportStory(root: string, storyId: string, out?: string): 
   };
   for (const { jobId, hash } of approved) {
     const { spec, resolved } = readVersion(root, jobId, hash);
+    // Never ship a card whose layout lost the media it needs.
+    const gap = layoutMediaGap(loadKit(kitDir), spec.family, spec.layout);
+    if (gap) throw new Error(`${jobId}: layout "${spec.layout}" needs a ${gap.join(' and ')} image in assets/defaults/ · add one, or switch layout`);
     const v = resolved.values;
     const name = `${jobId}-${spec.family}`;
     const written: string[] = [];
