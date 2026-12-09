@@ -1,6 +1,7 @@
 // Synchronizes a brand kit's styles/post.css, theme.css, and wordmark SVGs from kit.json + tokens.json.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { resolveSansFont } from './kit';
 
 function escXml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -18,27 +19,85 @@ function isDarkHex(hex: string): boolean {
 // theme.css carries one @font-face per shipped file plus body stacks that name the sans family.
 // A @font-face family must be a single name (a stack is invalid CSS and the block is dropped), and
 // the name has to be the one the src file actually belongs to.
+
+// End of the `{...}` block that opens at `open`, ignoring braces inside comments and strings, so a
+// `/* subset latin } */` note or a `?cache=}` inside a URL cannot end the block early.
+function endOfBlock(css: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < css.length; i += 1) {
+    const ch = css[i];
+    if (ch === '/' && css[i + 1] === '*') {
+      const close = css.indexOf('*/', i + 2);
+      if (close === -1) return -1;
+      i = close + 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      for (i += 1; i < css.length; i += 1) {
+        if (css[i] === '\\') {
+          i += 1;
+          continue;
+        }
+        if (css[i] === quote) break;
+      }
+      continue;
+    }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+// The shipped family whose file this face loads. Quotes and query strings are stripped, so both
+// url("fonts/x.woff2") and url('fonts/x.woff2?v=2') resolve.
+function faceFamily(block: string, familyByFile: Map<string, string>): string | undefined {
+  const url = /url\(\s*(?:["']([^"']+)["']|([^)]+))\s*\)/.exec(block);
+  const raw = (url?.[1] ?? url?.[2] ?? '').trim();
+  const file = raw.slice(raw.lastIndexOf('/') + 1).split(/[?#]/)[0];
+  return file ? familyByFile.get(file) : undefined;
+}
+
 function rewriteThemeFonts(
   css: string,
   stack: string,
   sansNames: Set<string>,
   familyByFile: Map<string, string>,
 ): string {
-  return css
-    .split(/(@font-face\s*\{[^}]*\})/g)
-    .map((part, i) => {
-      if (i % 2 === 1) {
-        const file = part.match(/fonts\/([^")]+)/)?.[1];
-        const family = file ? familyByFile.get(file) : undefined;
-        return family ? part.replace(/font-family:\s*[^;]+;/, `font-family: "${family}";`) : part;
-      }
-      return part.replace(/font-family:\s*([^;{}]+);/g, (whole, value: string) => {
-        if (/monospace/.test(value)) return whole;
-        const first = value.split(',')[0].trim().replace(/^["']|["']$/g, '').toLowerCase();
-        return sansNames.has(first) ? `font-family: ${stack};` : whole;
-      });
-    })
-    .join('');
+  const bodyStacks = (text: string) =>
+    text.replace(/font-family:\s*([^;{}]+);/g, (whole, value: string) => {
+      if (/monospace/.test(value)) return whole;
+      const first = value.split(',')[0].trim().replace(/^["']|["']$/g, '').toLowerCase();
+      return sansNames.has(first) ? `font-family: ${stack};` : whole;
+    });
+
+  let out = '';
+  let i = 0;
+  while (i < css.length) {
+    const start = css.indexOf('@font-face', i);
+    if (start === -1) {
+      out += bodyStacks(css.slice(i));
+      break;
+    }
+    out += bodyStacks(css.slice(i, start));
+    const open = css.indexOf('{', start);
+    const close = open === -1 ? -1 : endOfBlock(css, open);
+    if (open === -1 || close === -1) {
+      // Malformed tail: leave it exactly as written rather than guess.
+      out += css.slice(start);
+      break;
+    }
+    const block = css.slice(start, close + 1);
+    const family = faceFamily(block, familyByFile);
+    // No shipped file for this face (a pasted webfont): leave it alone. Never paste the body stack
+    // into @font-face — that is the invalid CSS this function exists to prevent.
+    out += family ? block.replace(/font-family:\s*[^;{}]+;/, `font-family: "${family}";`) : block;
+    i = close + 1;
+  }
+  return out;
 }
 
 function formatFontStack(raw: string): string {
@@ -88,12 +147,9 @@ export function syncKitTheme(kitDir: string, opts: { writeLogos?: boolean } = {}
   // Only name a family the kit actually ships. Onboarding records the site's detected family in
   // tokens.fonts.sans but does not capture the font file, so naming it makes every card fall back
   // to whatever the machine has. The shipped family is embedded by fontCss and always renders.
-  const shipped = (kit.fonts ?? []).map((f) => (f.family ?? '').trim()).filter(Boolean);
-  const tracked = tokens.fonts?.sans?.trim() || '';
-  const matched = tracked ? shipped.find((f) => f.toLowerCase() === tracked.toLowerCase()) : undefined;
-  const sansFont = matched ?? shipped[0] ?? tracked ?? 'Inter';
-  const fontFallbackNote = tracked && !matched && shipped[0]
-    ? '/* detected brand font "' + tracked + '" is not embedded in fonts/; using shipped "' + shipped[0] + '" */\n'
+  const { family: sansFont, detected: tracked, substituted } = resolveSansFont(kit.fonts ?? [], tokens.fonts?.sans);
+  const fontFallbackNote = substituted && tracked
+    ? '/* detected brand font "' + tracked + '" is not embedded in fonts/; using shipped "' + sansFont + '" */\n'
     : '';
   const fontStack = formatFontStack(sansFont);
 
@@ -138,7 +194,7 @@ body, .card, .slide, .banner, .og {
         .filter((f): f is { family: string; file: string } => Boolean(f.family && f.file))
         .map((f) => [f.file, f.family] as const),
     );
-    const sansNames = new Set([tracked, 'Plus Jakarta Sans'].map((n) => n.toLowerCase()).filter(Boolean));
+    const sansNames = new Set([tracked ?? '', 'Plus Jakarta Sans'].map((n) => n.toLowerCase()).filter(Boolean));
     css = rewriteThemeFonts(css, fontStack, sansNames, familyByFile);
     writeFileSync(themePath, css);
   }

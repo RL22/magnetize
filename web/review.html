@@ -654,7 +654,13 @@
             .filter(([, layouts]) => Array.isArray(layouts) && layouts.length)
             .map(([fam, layouts]) => `<span class="inline-flex items-center gap-1 mr-3"><strong class="text-foreground">${esc(humanFamily(fam))}:</strong> <span class="text-muted-foreground">${esc(layouts.map(humanLayout).join(', '))}</span></span>`)
             .join('');
-          strip.innerHTML = `<div class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Unlocked Layouts for ${esc(kit.brandName)}</div><div class="flex flex-wrap gap-y-1">${rows}</div>`;
+          // A kit can name a family it does not ship; say which one the cards actually render in
+          // rather than letting the reviewer assume the detected typeface is on screen.
+          const fontNote =
+            kit.fontSubstituted && kit.sansFontDetected
+              ? `<div class="text-[11px] text-muted-foreground mt-1">Cards render in <strong class="text-foreground">${esc(kit.sansFont)}</strong> · detected <span class="text-foreground">${esc(kit.sansFontDetected)}</span> has no font file in this kit</div>`
+              : '';
+          strip.innerHTML = `<div class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Unlocked Layouts for ${esc(kit.brandName)}</div><div class="flex flex-wrap gap-y-1">${rows}</div>${fontNote}`;
           strip.classList.remove('hidden');
         }
         if (currentView) renderCampaignContextStrip(currentView);
