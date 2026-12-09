@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { decideMediaFit } from '../media-fit';
 import { asset, esc, figure, fill, fontCss, imageUri, resolveMediaPosition, template, type ToHtml } from './shared';
 
 export const carousel: ToHtml = ({ values: v, agency }, spec, kit) => {
@@ -9,6 +10,9 @@ export const carousel: ToHtml = ({ values: v, agency }, spec, kit) => {
   const logoFor = (surface: string) => asset(kit, surface === 'night' && hasDarkLogo ? 'logo-on-dark.svg' : 'logo.svg');
   const mediaPos = resolveMediaPosition(v, spec);
   const posCss = mediaPos ? `object-position:${mediaPos};` : '';
+  // The spotlight photo box is the card width by 480px.
+  const spotlight = decideMediaFit(kit, { values: v as Record<string, string>, image: v.image, frame: { width: spec.size!.width, height: 480 } });
+  const spotlightCss = `object-fit:${spotlight.fit};object-position:${spotlight.position};`;
 
   let slides: [string, string, string][];
   if (spec.layout === 'product-walkthrough') {
@@ -23,7 +27,7 @@ export const carousel: ToHtml = ({ values: v, agency }, spec, kit) => {
     ];
   } else if (spec.layout === 'customer-spotlight') {
     const photoBlock = v.image
-      ? `<div style="margin-top:24px;height:480px;border-radius:18px;overflow:hidden;border:1px solid rgba(128,128,128,0.2);"><img data-media-slot="image" src="${imageUri(kit, v.image)}" alt="${esc(v.altText || kit.config.brandName)}" style="width:100%;height:100%;object-fit:cover;${posCss}display:block;"></div>`
+      ? `<div style="margin-top:24px;height:480px;border-radius:18px;overflow:hidden;border:1px solid rgba(128,128,128,0.2);"><img data-media-slot="image" src="${imageUri(kit, v.image)}" alt="${esc(v.altText || kit.config.brandName)}" style="width:100%;height:100%;${spotlightCss}display:block;"></div>`
       : '';
     slides = [
       [coverSurface, 'carousel-slide', `${headline(v.title, 'title')}${photoBlock}`],
