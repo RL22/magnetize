@@ -551,6 +551,10 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     }
     if (!Object.keys(updates).length) throw new HttpError(400, 'no editable slots provided');
     const scope: SlotPatchScope = body.scope === 'set' && spec.set ? 'set' : 'variant';
+    // Fit describes one picture in one frame, so it never lands on a set's shared block.
+    if (scope === 'set' && 'mediaFit' in updates) {
+      throw new HttpError(400, 'mediaFit applies to one asset · save it with this asset, not the set');
+    }
     const dir = agentDir(root, current.storyId, current.agent);
     const copyPath = join(dir, 'copy.md');
     if (!existsSync(copyPath)) throw new HttpError(409, 'copy.md not found');

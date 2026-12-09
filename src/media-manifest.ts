@@ -226,12 +226,15 @@ export function defaultImageAspect(kitDir: string, file: string): number | null 
   const path = join(kitDir, 'assets', 'defaults', file);
   if (!existsSync(path)) return null;
   const st = statSync(path);
-  const stamp = `${path}:${st.mtimeMs}:${st.size}`;
+  // inode + size + mtime: a copy that restores the mtime still gets a new inode, and a rewrite
+  // keeps the size only if the content is the same length.
+  const stamp = `${path}:${st.ino}:${st.size}:${st.mtimeMs}`;
   if (aspectCache.has(stamp)) return aspectCache.get(stamp)!;
   const format = EXT_TO_FORMAT[extname(path).toLowerCase()];
   const dims = format ? probeMediaDimensions(readFileSync(path), format) : null;
   const aspect = dims && dims.height > 0 ? dims.width / dims.height : null;
-  aspectCache.set(stamp, aspect);
+  // Never cache an unreadable file: a replaced AVIF or a repaired header must be re-measured.
+  if (aspect !== null) aspectCache.set(stamp, aspect);
   return aspect;
 }
 

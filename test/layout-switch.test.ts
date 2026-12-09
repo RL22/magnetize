@@ -36,6 +36,33 @@ function statSection(story: ReturnType<typeof newStory>, jobId: string, angle = 
   ].join('\n');
 }
 
+test('a fit chosen for one picture is not carried onto the next layout picture', () => {
+  const story = newStory();
+  const [item] = planFor(story, STAT_LINE);
+  const announcement = [
+    `## ${item.jobId} · post-card · linkedin`,
+    '<!-- layout announcement · angle: announcement -->',
+    'headline: Charting time fell for the whole team',
+    'image: default:lifestyle-1',
+    'mediaFit: cover',
+    'altText: A team reviewing charts together.',
+    `link: ${kit.config.homeUrl}`,
+    '',
+  ].join('\n');
+
+  const out = retargetCopySection({
+    md: announcement,
+    jobId: item.jobId,
+    layout: 'product-stat',
+    slotDefs: slotsFor(kit, 'post-card', 'product-stat', 'linkedin'),
+    material: story.material,
+  });
+
+  // The slot line stays, but `cover` is dropped: forced onto product-stat it would crop the
+  // product, so the rule re-decides for the new picture.
+  expect(out.md).toMatch(/^mediaFit:s*$/m);
+});
+
 test('a switch to a layout that renders an image demands the description it renders', () => {
   const story = newStory();
   const [item] = planFor(story, STAT_LINE);

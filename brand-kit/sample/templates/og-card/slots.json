@@ -113,7 +113,6 @@
       ],
       "help": "contain fits the whole image; cover fills the frame and crops. Leave empty and the renderer decides from the media role and the image shape.",
       "layouts": [
-        "partner-lockup",
         "photo-split",
         "product-split"
       ]

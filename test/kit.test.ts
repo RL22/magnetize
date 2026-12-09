@@ -182,7 +182,7 @@ test('slotsFor filters layout and channel restrictions', () => {
   const names = (family: Family, layout: string, channel: string) =>
     slotsFor(kit, family, layout, channel).map(({ name }) => name);
   expect(names('post-card', 'stat', 'linkedin')).toEqual(['headline', 'owner', 'stat', 'surface', 'altText', 'link']);
-  expect(names('post-card', 'quote', 'linkedin')).toEqual(['quote', 'surface', 'avatar', 'mediaPosition', 'mediaFit', 'altText', 'link']);
+  expect(names('post-card', 'quote', 'linkedin')).toEqual(['quote', 'surface', 'avatar', 'mediaPosition', 'altText', 'link']);
   expect(names('carousel', 'story', 'linkedin')).toEqual([
     'eyebrow', 'title', 'problem', 'change', 'stat', 'statLabel', 'quote', 'cta', 'altText', 'link',
   ]);

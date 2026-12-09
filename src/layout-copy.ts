@@ -142,6 +142,9 @@ export function retargetCopySection(input: RetargetInput): RetargetResult {
   const values: Record<string, string> = {};
 
   for (const def of slotDefs) {
+    // A fit chosen for one picture does not transfer to the next layout's picture: carrying
+    // `cover` from a photo onto product-stat would crop the product. Let the rule re-decide.
+    if (def.name === 'mediaFit') continue;
     const prior = previous[def.name]?.trim() ? previous[def.name] : '';
     if (prior) {
       values[def.name] = prior;
