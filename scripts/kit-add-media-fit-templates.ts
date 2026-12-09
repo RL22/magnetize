@@ -11,6 +11,10 @@ const RULES: Array<[RegExp, string]> = [
   [/object-fit:\s*cover;\s*object-position:\s*\{\{focus\}\}/g, 'object-fit: {{fit}}; object-position: {{focus}}'],
   [/object-fit:\s*contain;\s*object-position:\s*center;/g, 'object-fit: {{fit}}; object-position: {{focus}};'],
   [/object-fit:\s*cover;\s*object-position:\s*left center;/g, 'object-fit: {{fit}}; object-position: {{focus}};'],
+  // before-after paints the slot image as a dimmed full-card backdrop.
+  [/object-fit:\s*cover;\s*opacity:\s*\.55;/g, 'object-fit: {{fit}}; object-position: {{focus}}; opacity: .55;'],
+  // northstar's banner art column hardcoded cover and ignored the renderer's decision.
+  [/\.art \{ width: 100%; height: 100%; object-fit: cover; display: block; \}/g, '.art { width: 100%; height: 100%; object-fit: {{fit}}; object-position: {{focus}}; display: block; }'],
 ];
 
 let files = 0;

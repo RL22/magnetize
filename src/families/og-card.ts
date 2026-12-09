@@ -47,8 +47,11 @@ export const ogCard: ToHtml = ({ values: v, agency }, spec, kit) => {
   const logoSrc = asset(kit, useDarkLogo ? 'logo-on-dark.svg' : 'logo.svg');
   const backdrop = meta?.backdrop ?? kit.families['og-card'].layers?.backdrop ?? 'wave';
 
-  const photoFit = decideMediaFit(kit, { values: v as Record<string, string>, image: v.image });
-  const productFit = decideMediaFit(kit, { values: v as Record<string, string>, image: v.productImage });
+  // The media panel is a fixed 360px box (minus 18px padding) about 30% of the card wide; without
+  // it a 16:9 photo never reaches the aspect test and is cropped in a 1:1 panel.
+  const panelFrame = spec.size ? { width: Math.max(1, spec.size.width * 0.3), height: 324 } : null;
+  const photoFit = decideMediaFit(kit, { values: v as Record<string, string>, image: v.image, frame: panelFrame });
+  const productFit = decideMediaFit(kit, { values: v as Record<string, string>, image: v.productImage, frame: panelFrame });
   const fitAttr = (fit: { fit: string; position: string }) => ` style="object-fit:${fit.fit};object-position:${fit.position};"`;
 
   let panel = '';

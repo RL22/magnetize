@@ -11,7 +11,12 @@ export const carousel: ToHtml = ({ values: v, agency }, spec, kit) => {
   const mediaPos = resolveMediaPosition(v, spec);
   const posCss = mediaPos ? `object-position:${mediaPos};` : '';
   // The spotlight photo box is the card width by 480px.
-  const spotlight = decideMediaFit(kit, { values: v as Record<string, string>, image: v.image, frame: { width: spec.size!.width, height: 480 } });
+  // The slide has 72px padding each side; the photo box is the text column by a fixed 480px.
+  const spotlight = decideMediaFit(kit, {
+    values: v as Record<string, string>,
+    image: v.image,
+    frame: { width: Math.max(1, spec.size!.width - 144), height: 480 },
+  });
   const spotlightCss = `object-fit:${spotlight.fit};object-position:${spotlight.position};`;
 
   let slides: [string, string, string][];

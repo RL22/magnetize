@@ -14,7 +14,7 @@ html, body { width: {{width}}px; height: {{height}}px; overflow: hidden; backgro
 .strip { position: absolute; z-index: 3; left: calc(var(--u) * 72); right: calc(var(--u) * 72); bottom: calc(var(--u) * 40);
   font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: calc(var(--u) * 22); line-height: 1.3;
   border-top: 1px solid currentColor; padding-top: calc(var(--u) * 16); display: flex; justify-content: space-between; gap: 24px; }
-.art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
+.art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: {{fit}}; object-position: {{focus}}; opacity: .55; }
 .body { position: absolute; z-index: 2; inset: calc(var(--u) * 140) calc(var(--u) * 72) calc(var(--u) * 112); display: grid; grid-template-rows: 1fr 1fr; gap: calc(var(--u) * 24); }
 .panel { border-radius: calc(var(--u) * 24); padding: calc(var(--u) * 40) calc(var(--u) * 48); display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 16); min-height: 0; }
 .tag { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: calc(var(--u) * 24); letter-spacing: .08em; text-transform: uppercase; }

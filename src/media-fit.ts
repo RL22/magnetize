@@ -10,10 +10,13 @@ export type FitReason = 'explicit' | 'role' | 'aspect' | 'default';
 export type FitDecision = { fit: MediaFit; position: string; reason: FitReason };
 
 const FITS = new Set<string>(['contain', 'cover']);
-// Roles whose content is text or a mark: cropping them removes the reason the image exists.
-const CONTENT_ROLES = new Set<MediaRole>(['product', 'og:image', 'client.logo']);
+// Roles whose content is text, UI or a mark: cropping them removes the reason the image exists.
+// og:image is deliberately absent — those files are often photographs and deserve the aspect test.
+const CONTENT_ROLES = new Set<MediaRole>(['product', 'client.logo']);
 // Roles where a centred crop is normally safe (people, texture).
 const PHOTO_ROLES = new Set<MediaRole>(['lifestyle', 'employee.avatar', 'decoration']);
+// A mark or an icon is drawn to be seen whole, whatever its role.
+const IS_MARK = /^(?:icon|client-logo|logo)[-_]/i;
 // Below this share of the shorter side, `cover` throws away too much of the image.
 const MIN_RETAINED = 0.7;
 
@@ -34,9 +37,11 @@ export function decideMediaFit(
 
   const key = keyOf(opts.image) ?? keyOf(values.image);
   const role = key ? inferMediaRole(key) : null;
+  if (key && IS_MARK.test(key)) return { fit: 'contain', position, reason: 'role' };
   if (role && CONTENT_ROLES.has(role)) return { fit: 'contain', position, reason: 'role' };
 
-  const aspect = key ? defaultImageAspect(kit.dir, defaultImages(kit)[key] ?? '') : null;
+  const file = key ? defaultImages(kit)[key] : undefined;
+  const aspect = file ? defaultImageAspect(kit.dir, file) : null;
   const frame = opts.frame;
   if (aspect && frame && frame.width > 0 && frame.height > 0) {
     const frameAspect = frame.width / frame.height;
@@ -44,7 +49,10 @@ export function decideMediaFit(
     return { fit: retained < MIN_RETAINED ? 'contain' : 'cover', position, reason: 'aspect' };
   }
 
-  // No dimensions to compare (AVIF, a remote URL): trust the role.
+  // The file is there but its dimensions are not readable (AVIF, a corrupt header). Guessing
+  // "cover" here is how a portrait got sliced, so an unreadable photo is fitted whole.
+  if (file) return { fit: 'contain', position, reason: 'aspect' };
+  // No file to measure (a remote URL): trust the role.
   if (role && PHOTO_ROLES.has(role)) return { fit: 'cover', position, reason: 'role' };
   return { fit: 'contain', position, reason: 'default' };
 }

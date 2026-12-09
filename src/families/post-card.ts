@@ -12,7 +12,20 @@ export const postCard: ToHtml = ({ values: v, agency }, spec, kit) => {
   const mediaPos = resolveMediaPosition(v, spec);
   // How the image sits in its frame: decided from the media role and the image's own shape, unless
   // the copy pins it. A hand-set focal point used to be the only control.
-  const media = decideMediaFit(kit, { values: v as Record<string, string>, image: v.image, frame: spec.size });
+  //
+  // The frame is the box the layout actually paints, not the card. Announcement's photo is
+  // 936x590 at 1080x1350 and product-stat's device is 40% of the width: a 4:5 photo matches the
+  // card but is nowhere near those boxes, so passing the card would crop it in the dangerous
+  // direction. These numbers mirror the template CSS and move with it.
+  const frame = ((): { width: number; height: number } | null => {
+    const u = Math.min(size.width, size.height * 1.35) / 1080;
+    const box = (width: number, height: number) => ({ width: Math.max(1, width), height: Math.max(1, height) });
+    if (spec.layout === 'announcement') return box(size.width - 144 * u, size.height - 760 * u);
+    if (spec.layout === 'product-stat') return box(size.width * 0.4, size.height - 300 * u);
+    if (['photo-headline', 'before-after'].includes(spec.layout)) return box(size.width, size.height);
+    return null;
+  })();
+  const media = decideMediaFit(kit, { values: v as Record<string, string>, image: v.image, frame });
   const common = {
     width: String(size.width), height: String(size.height), fontCss: fontCss(kit), styleCss: css, title: esc(kit.config.brandName),
     layoutClass: `family-post layout-${spec.layout} style-${esc(surface)}`,
