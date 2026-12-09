@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { contrastRatio, pickReadableText } from '../kit-completeness';
 import { sansFontFor } from '../kit';
 import { decideMediaFit } from '../media-fit';
-import { annotateTemplateSlots, asset, esc, fill, fontCss, imageUri, resolveMediaPosition, style, template, type ToHtml } from './shared';
+import { annotateTemplateSlots, asset, esc, fill, fontCss, imageUri, mediaFillCss, resolveMediaPosition, style, template, type ToHtml } from './shared';
 
 function resolveBannerSurface(surface: string, colors: Record<string, string>): { bg: string; ink: string; border: string; panel: string } {
   const primary = colors.primary || '#18181b';
@@ -58,6 +58,7 @@ export const banner: ToHtml = ({ values: v }, spec, kit) => {
       headline: esc(v.headline),
       fit: media.fit,
       focus: media.position,
+      fillCss: mediaFillCss(kit, v.image),
     });
   }
 

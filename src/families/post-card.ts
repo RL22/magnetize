@@ -1,4 +1,4 @@
-import { annotateTemplateSlots, asset, esc, figure, fill, fontCss, imageUri, resolveMediaPosition, style, template, type ToHtml } from './shared';
+import { annotateTemplateSlots, asset, esc, figure, fill, fontCss, imageUri, mediaFillCss, resolveMediaPosition, style, template, type ToHtml } from './shared';
 import { decideMediaFit } from '../media-fit';
 import { surfaceCss } from '../surfaces';
 
@@ -40,7 +40,9 @@ export const postCard: ToHtml = ({ values: v, agency }, spec, kit) => {
     const vars: Record<string, string> = {
       title: esc(kit.config.brandName), width: String(size.width), height: String(size.height), fontCss: common.fontCss, styleCss: css,
       logoImg: asset(kit, 'logo.svg'), logoOnDark: asset(kit, 'logo-on-dark.svg'), logoAlt: esc(kit.config.logoAlt),
-      stripLeft: '', stripRight: esc(agency), focus: media.position, fit: media.fit, image: '',
+      stripLeft: '', stripRight: esc(agency), focus: media.position, fit: media.fit,
+      // A dimmed echo of the same picture behind it: a contained image should not sit on bare card.
+      fillCss: mediaFillCss(kit, v.image), image: '',
     };
     const textSlots: Record<string, string> = {};
     const mediaSlots: Record<string, string> = {};

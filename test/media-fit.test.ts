@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_KIT_DIR, loadKit, sizeFor } from '../src/kit';
 import { decideMediaFit } from '../src/media-fit';
+import { readAvifDimensions } from '../src/media-manifest';
 import { toHtml } from '../src/assemble';
 import type { AssetSpec } from '../src/copy';
 
@@ -69,6 +70,15 @@ test('a photograph in the og:image role is not letterboxed for its name', () => 
   }
 });
 
+test('an AVIF exposes its dimensions, so the aspect test can run', () => {
+  const buf = Buffer.alloc(64);
+  Buffer.from('ispe').copy(buf, 20);
+  buf.writeUInt32BE(1600, 28);
+  buf.writeUInt32BE(900, 32);
+  expect(readAvifDimensions(buf)).toEqual({ width: 1600, height: 900 });
+  expect(readAvifDimensions(Buffer.from('nope'))).toBeNull();
+});
+
 test('an image whose dimensions cannot be read is fitted whole, not cropped blind', () => {
   const { kit: k, cleanup } = kitWith({ 'lifestyle-1.avif': 'not really an avif' });
   try {
@@ -125,6 +135,35 @@ test('before-after and product-stat render the decision instead of a literal cov
     expect(before).toContain('object-fit: contain');
     const stat = toHtml({ values: { image: 'default:product-1' }, agency: '' }, specFor(k, 'product-stat', 'linkedin'), k);
     expect(stat).toContain('object-fit: contain');
+  } finally {
+    cleanup();
+  }
+});
+
+test('a contained picture carries a dimmed echo so it never sits on bare card', () => {
+  const { kit: k, cleanup } = kitWith({ 'product-1.svg': svg(1400, 900) });
+  try {
+    const html = toHtml({ values: { image: 'default:product-1' }, agency: '' }, specFor(k, 'announcement', 'linkedin'), k);
+    expect(html).toContain('object-fit: contain');
+    // The same file, cover-scaled and dimmed, behind the contained image.
+    expect(html).toContain('background-image: linear-gradient(rgba(0,0,0,0.34)');
+    expect(html).toContain('background-size: cover');
+  } finally {
+    cleanup();
+  }
+});
+
+test('an announcement or product card that names an agency credits it', () => {
+  const story = { values: { image: 'default:product-1' } as Record<string, string>, agency: 'Alder Lantern Home Health' };
+  const { kit: k, cleanup } = kitWith({ 'product-1.svg': svg(1400, 900) });
+  try {
+    for (const layout of ['announcement', 'product-stat']) {
+      const html = toHtml(story, specFor(k, layout, 'linkedin'), k);
+      expect(html).toContain('class="credit">Alder Lantern Home Health<');
+    }
+    // The event card has no image slot at all, only text rows.
+    const event = toHtml({ values: {}, agency: 'Alder Lantern Home Health' }, specFor(k, 'event', 'linkedin'), k);
+    expect(event).toContain('class="credit">Alder Lantern Home Health<');
   } finally {
     cleanup();
   }

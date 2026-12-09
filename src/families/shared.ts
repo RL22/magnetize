@@ -75,6 +75,21 @@ export function resolveMediaPosition(values: Record<string, string>, spec?: Asse
   return sanitizeMediaPosition(values.mediaPosition ?? spec?.slots?.mediaPosition);
 }
 
+/**
+ * A dimmed, cover-scaled echo of the same image behind it, so a contained photo never sits on bare
+ * card colour. Hidden automatically when the image covers its frame.
+ */
+export function mediaFillCss(kit: Kit, value?: string): string {
+  if (!value) return '';
+  let uri: string;
+  try {
+    uri = imageUri(kit, value);
+  } catch {
+    return '';
+  }
+  return `background-image: linear-gradient(rgba(0,0,0,0.34), rgba(0,0,0,0.34)), url("${uri}");background-size: cover;background-position: center;background-repeat: no-repeat;`;
+}
+
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { decideMediaFit } from '../media-fit';
-import { asset, esc, figure, fill, fontCss, imageUri, resolveMediaPosition, template, type ToHtml } from './shared';
+import { asset, esc, figure, fill, fontCss, imageUri, mediaFillCss, resolveMediaPosition, template, type ToHtml } from './shared';
 
 export const carousel: ToHtml = ({ values: v, agency }, spec, kit) => {
   const headline = (t: string, slot?: string) => `<h1 class="headline"${slot ? ` data-slot="${slot}"` : ''}>${esc(t)}</h1>`;
@@ -17,7 +17,7 @@ export const carousel: ToHtml = ({ values: v, agency }, spec, kit) => {
     image: v.image,
     frame: { width: Math.max(1, spec.size!.width - 144), height: 480 },
   });
-  const spotlightCss = `object-fit:${spotlight.fit};object-position:${spotlight.position};`;
+  const spotlightCss = `object-fit:${spotlight.fit};object-position:${spotlight.position};${mediaFillCss(kit, v.image)}`;
 
   let slides: [string, string, string][];
   if (spec.layout === 'product-walkthrough') {

@@ -18,10 +18,12 @@ h1 { font-weight: 700; font-size: calc(var(--u) * 96); line-height: 1.02; letter
 .people { position: absolute; left: calc(var(--u) * 72); right: calc(var(--u) * 72); bottom: calc(var(--u) * 56); display: flex; gap: calc(var(--u) * 32); font-size: calc(var(--u) * 24); color: #cfc8ff; }
 .people span { border-top: 1px solid #5a4aa8; padding-top: calc(var(--u) * 14); flex: 1; }
 @media (min-aspect-ratio: 4/3) { .head { right: 52%; top: calc(var(--u) * 150); } .details { right: 52%; } .people { flex-direction: column; left: auto; width: 36%; top: calc(var(--u) * 150); bottom: auto; } }
+.details .credit { margin-left: auto; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: calc(var(--u) * 22); opacity: .8; }
+.details .credit::before { content: none; }
 </style></head><body>
 <div class="card family-event">
   <img class="logo" src="{{logoOnDark}}" alt="{{logoAlt}}">
   <div class="head" data-text-box><h1>{{headline}}</h1><p class="sub">{{subhead}}</p></div>
-  <div class="details mono" data-text-box><span>{{detail1}}</span><span>{{detail2}}</span><span>{{detail3}}</span></div>
+  <div class="details mono" data-text-box><span>{{detail1}}</span><span>{{detail2}}</span><span>{{detail3}}</span><span class="credit">{{stripRight}}</span></div>
   <div class="people" data-text-box><span>{{person1}}</span><span>{{person2}}</span><span>{{person3}}</span></div>
 </div></body></html>

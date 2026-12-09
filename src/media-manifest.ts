@@ -238,6 +238,21 @@ export function defaultImageAspect(kitDir: string, file: string): number | null 
   return aspect;
 }
 
+/**
+ * Reads width and height from an AVIF file's `ispe` (image spatial extents) property. The probe
+ * used to return null for AVIF, which made every AVIF photo unmeasurable and — before the fallback
+ * was fixed — crop-filled blind.
+ */
+export function readAvifDimensions(buf: Uint8Array): MediaDimensions | null {
+  const src = Buffer.from(buf);
+  const marker = src.indexOf('ispe');
+  if (marker < 0 || marker + 16 > src.length) return null;
+  // 'ispe' + 4 bytes version/flags, then width and height.
+  const width = src.readUInt32BE(marker + 8);
+  const height = src.readUInt32BE(marker + 12);
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
 export function probeMediaDimensions(buf: Uint8Array, format: MediaFormat): MediaDimensions | null {
   switch (format) {
     case 'png':
@@ -249,7 +264,7 @@ export function probeMediaDimensions(buf: Uint8Array, format: MediaFormat): Medi
     case 'svg':
       return readSvgDimensions(Buffer.from(buf).toString('utf8'));
     case 'avif':
-      return null;
+      return readAvifDimensions(buf);
   }
 }
 
