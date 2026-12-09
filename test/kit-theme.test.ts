@@ -62,6 +62,9 @@ test('a comment or query string inside @font-face does not break the family rewr
       '/* a comment with a brace } before any rule */',
       `@font-face { font-family: "Inter", ui-sans-serif, system-ui; font-style: normal; src: url('fonts/${shipped.file}?v=1'); }`,
       `@font-face { font-family: "Inter", ui-sans-serif, system-ui; /* subset latin } */ src: url("../fonts/${shipped.file}"); }`,
+      // An unquoted URL may legally contain a brace, and CSS keywords are case-insensitive.
+      '/* @font-face is written below in upper case */',
+      `@FONT-FACE { font-family: "Inter", ui-sans-serif; src: url(fonts/${shipped.file}?cache=}); }`,
       'body { font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif; }',
       '',
     ].join('\n');
@@ -71,8 +74,8 @@ test('a comment or query string inside @font-face does not break the family rewr
     syncKitTheme(kitDir, { writeLogos: false });
 
     const css = readFileSync(themePath, 'utf8');
-    // Both faces belong to the shipped file, so each names that one family — not a stack.
-    expect(css.match(new RegExp(`font-family: "${shipped.family}";`, 'g'))?.length).toBe(2);
+    // Every face loads the shipped file, so each names that one family — not a stack.
+    expect(css.match(new RegExp(`font-family: "${shipped.family}";`, 'g'))?.length).toBe(3);
     // The body stack names the family the kit embeds, so the card does not fall back.
     expect(css).toContain(`font-family: "${shipped.family}", ui-sans-serif`);
     expect(css).not.toContain('font-family: "Inter", ui-sans-serif, system-ui, -apple-system');

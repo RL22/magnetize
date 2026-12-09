@@ -22,6 +22,38 @@ function isDarkHex(hex: string): boolean {
 
 // End of the `{...}` block that opens at `open`, ignoring braces inside comments and strings, so a
 // `/* subset latin } */` note or a `?cache=}` inside a URL cannot end the block early.
+function skipString(css: string, start: number): number {
+  const quote = css[start];
+  for (let i = start + 1; i < css.length; i += 1) {
+    if (css[i] === '\\') {
+      i += 1;
+      continue;
+    }
+    if (css[i] === quote) return i + 1;
+  }
+  return css.length;
+}
+
+function skipParen(css: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < css.length; i += 1) {
+    const ch = css[i];
+    if (ch === '"' || ch === "'") {
+      i = skipString(css, i) - 1;
+      continue;
+    }
+    if (ch === '(') depth += 1;
+    else if (ch === ')') {
+      depth -= 1;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return css.length;
+}
+
+// End of the `{...}` block that opens at `open`. Skips comments, quoted strings and url(...), so a
+// `/* subset latin } */` note, a `url("...?cache=}")` or an escaped quote cannot end the block
+// early — the bug that pasted the body stack back into @font-face.
 function endOfBlock(css: string, open: number): number {
   let depth = 0;
   for (let i = open; i < css.length; i += 1) {
@@ -33,14 +65,11 @@ function endOfBlock(css: string, open: number): number {
       continue;
     }
     if (ch === '"' || ch === "'") {
-      const quote = ch;
-      for (i += 1; i < css.length; i += 1) {
-        if (css[i] === '\\') {
-          i += 1;
-          continue;
-        }
-        if (css[i] === quote) break;
-      }
+      i = skipString(css, i) - 1;
+      continue;
+    }
+    if (/^url\(/i.test(css.slice(i, i + 4))) {
+      i = skipParen(css, i + 3) - 1;
       continue;
     }
     if (ch === '{') depth += 1;
@@ -52,11 +81,21 @@ function endOfBlock(css: string, open: number): number {
   return -1;
 }
 
-// The shipped family whose file this face loads. Quotes and query strings are stripped, so both
-// url("fonts/x.woff2") and url('fonts/x.woff2?v=2') resolve.
+// The raw value of the first url(...) in a block, quotes removed. Scanned rather than matched so an
+// escaped quote or a `}` inside an unquoted URL cannot cut it short.
+function readUrl(block: string): string | undefined {
+  const found = /url\(/i.exec(block);
+  if (!found) return undefined;
+  const open = found.index + found[0].length - 1;
+  let raw = block.slice(open + 1, skipParen(block, open) - 1).trim();
+  if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) raw = raw.slice(1, -1);
+  return raw;
+}
+
+// The shipped family whose file this face loads. Quotes, query strings and fragments are stripped.
 function faceFamily(block: string, familyByFile: Map<string, string>): string | undefined {
-  const url = /url\(\s*(?:["']([^"']+)["']|([^)]+))\s*\)/.exec(block);
-  const raw = (url?.[1] ?? url?.[2] ?? '').trim();
+  const raw = readUrl(block);
+  if (!raw) return undefined;
   const file = raw.slice(raw.lastIndexOf('/') + 1).split(/[?#]/)[0];
   return file ? familyByFile.get(file) : undefined;
 }
@@ -75,28 +114,39 @@ function rewriteThemeFonts(
     });
 
   let out = '';
+  let textStart = 0;
   let i = 0;
   while (i < css.length) {
-    const start = css.indexOf('@font-face', i);
-    if (start === -1) {
-      out += bodyStacks(css.slice(i));
-      break;
+    const ch = css[i];
+    if (ch === '/' && css[i + 1] === '*') {
+      const close = css.indexOf('*/', i + 2);
+      i = close === -1 ? css.length : close + 2;
+      continue;
     }
-    out += bodyStacks(css.slice(i, start));
-    const open = css.indexOf('{', start);
-    const close = open === -1 ? -1 : endOfBlock(css, open);
-    if (open === -1 || close === -1) {
-      // Malformed tail: leave it exactly as written rather than guess.
-      out += css.slice(start);
-      break;
+    if (ch === '"' || ch === "'") {
+      i = skipString(css, i);
+      continue;
     }
-    const block = css.slice(start, close + 1);
-    const family = faceFamily(block, familyByFile);
-    // No shipped file for this face (a pasted webfont): leave it alone. Never paste the body stack
-    // into @font-face — that is the invalid CSS this function exists to prevent.
-    out += family ? block.replace(/font-family:\s*[^;{}]+;/, `font-family: "${family}";`) : block;
-    i = close + 1;
+    if (ch === '@' && /^@font-face\b/i.test(css.slice(i, i + 11))) {
+      out += bodyStacks(css.slice(textStart, i));
+      const open = css.indexOf('{', i);
+      const close = open === -1 ? -1 : endOfBlock(css, open);
+      if (open === -1 || close === -1) {
+        // Malformed tail: leave it exactly as written rather than guess.
+        return out + css.slice(i);
+      }
+      const block = css.slice(i, close + 1);
+      const family = faceFamily(block, familyByFile);
+      // No shipped file for this face (a pasted webfont): leave it alone. Never paste the body
+      // stack into @font-face — that is the invalid CSS this function exists to prevent.
+      out += family ? block.replace(/font-family:\s*[^;{}]+;/, `font-family: "${family}";`) : block;
+      i = close + 1;
+      textStart = i;
+      continue;
+    }
+    i += 1;
   }
+  out += bodyStacks(css.slice(textStart));
   return out;
 }
 
