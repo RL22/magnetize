@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { activeKitDir, resolveKitDir } from '../src/kit';
@@ -43,6 +43,39 @@ test('syncKitTheme updates brand SVGs and theme.css from kit config and tokens',
     expect(logoOnDarkSvg.toLowerCase()).not.toContain('dialed');
 
     expect(themeCss.toLowerCase()).toContain('#5e6ad2');
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('a detected font with no embedded file never becomes the rendered font', () => {
+  const tmpDir = mkdtempSync(join(tmpdir(), 'magnetize-kit-font-'));
+  try {
+    const kitDir = initBrandKit('font-test', { brandName: 'Font Test', primary: '#123456' }, tmpDir);
+    // Onboarding records the site's detected family; its font file is not captured.
+    const tokensPath = join(kitDir, 'tokens.json');
+    const tokens = JSON.parse(readFileSync(tokensPath, 'utf8'));
+    tokens.fonts = { ...(tokens.fonts ?? {}), sans: 'Haffer Mono' };
+    writeFileSync(tokensPath, JSON.stringify(tokens, null, 2) + '\n');
+
+    syncKitTheme(kitDir, { writeLogos: false });
+
+    const shipped = JSON.parse(readFileSync(join(kitDir, 'kit.json'), 'utf8')).fonts[0].family;
+    expect(shipped).not.toBe('Haffer Mono');
+
+    const postCss = readFileSync(join(kitDir, 'styles', 'post.css'), 'utf8');
+    // Cards must name a family the kit embeds, or the browser falls back to the system sans.
+    expect(postCss).toContain(`--font-sans: "${shipped}"`);
+    expect(postCss).not.toContain('--font-sans: "Haffer Mono"');
+    // The reviewer is told what happened instead of silently getting a different typeface.
+    expect(postCss).toContain('Haffer Mono');
+
+    const themeCss = readFileSync(join(kitDir, 'theme.css'), 'utf8');
+    // @font-face must declare one family name; a stack is invalid and drops the block.
+    for (const block of themeCss.match(/@font-face\s*\{[^}]*\}/g) ?? []) {
+      expect(block).toMatch(/font-family:\s*"[^",]+";/);
+    }
+    expect(themeCss).not.toContain('font-family: "Haffer Mono",');
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
