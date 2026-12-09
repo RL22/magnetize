@@ -21,11 +21,26 @@ for (const kit of readdirSync(KITS)) {
     if (!existsSync(file)) continue;
     const def = JSON.parse(readFileSync(file, 'utf8'));
     if (!Array.isArray(def.slots) || !def.slots.some((s: { kind?: string }) => s.kind === 'image')) continue;
-    // The fit control belongs on the layouts that place an image, exactly like the focal point.
-    const posDef = def.slots.find((s: { name?: string }) => s.name === 'mediaPosition') as
-      | { name?: string; layouts?: string[] }
-      | undefined;
-    const layouts = posDef?.layouts ? [...posDef.layouts] : undefined;
+    // Only the layouts whose HTML reads the decision. Offering the control where the renderer
+    // hardcodes a fit would turn a real change into a hash change with identical pixels.
+    const READERS: Record<string, string[]> = {
+      'post-card': ['announcement', 'before-after', 'photo-headline', 'product-stat'],
+      banner: ['header'],
+      carousel: ['customer-spotlight'],
+      'og-card': ['photo-split', 'product-split'],
+      'one-pager': [],
+    };
+    const layouts = READERS[family];
+    if (layouts && layouts.length === 0) {
+      const before = def.slots.length;
+      def.slots = def.slots.filter((s: { name?: string }) => s.name !== 'mediaFit');
+      if (def.slots.length !== before) {
+        writeFileSync(file, JSON.stringify(def, null, 2) + '\n');
+        added += 1;
+        console.log(`removed mediaFit from ${kit}/${family} (no layout reads it)`);
+      } else present += 1;
+      continue;
+    }
     const existing = def.slots.find((s: { name?: string }) => s.name === 'mediaFit') as
       | { name?: string; layouts?: string[] }
       | undefined;
