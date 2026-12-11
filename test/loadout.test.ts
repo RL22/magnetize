@@ -19,6 +19,10 @@ const fake: Loadout = {
 };
 const dirs = () => { const root = tempRoot(); const work = join(root, 'work'); const other = join(root, 'other'); mkdirSync(work); mkdirSync(other); return { root, work, other }; };
 
+// runTool and spawnConfined fail closed, so tests that spawn through the OS sandbox only run where
+// its helper stack exists (seatbelt on macOS, bubblewrap on Linux) and is not disabled for dev.
+const sandboxActive = process.env.DIALED_NO_SANDBOX !== '1' && sandboxStatus().ok;
+
 test('loadout.json is valid, unique, and only binaries are agent-allowed', () => {
   const l = loadLoadout();
   expect(l.tools.length).toBeGreaterThan(10);
@@ -27,7 +31,7 @@ test('loadout.json is valid, unique, and only binaries are agent-allowed', () =>
   expect(doctor(l).length).toBeGreaterThan(0);
 });
 
-test('an allowed tool runs on a file inside its folder, with no shell', async () => {
+test.skipIf(!sandboxActive)('an allowed tool runs on a file inside its folder, with no shell', async () => {
   const { work } = dirs();
   writeFileSync(join(work, 'a.txt'), 'hello');
   const r = await runTool('cat', ['a.txt'], { cwd: work, allowed: [work], loadout: fake });
@@ -61,7 +65,7 @@ test('network arguments are refused', async () => {
   await expect(runTool('cat', ['https://example.com/x'], { cwd: work, allowed: [work], loadout: fake })).rejects.toThrow('network');
 });
 
-test('secrets are not inherited, output is capped, and slow tools are killed', async () => {
+test.skipIf(!sandboxActive)('secrets are not inherited, output is capped, and slow tools are killed', async () => {
   const { work } = dirs();
   process.env.DIALED_TEST_SECRET = 'hunter2';
   const e = await runTool('env', [], { cwd: work, allowed: [work], loadout: fake });
@@ -75,7 +79,7 @@ test('secrets are not inherited, output is capped, and slow tools are killed', a
 });
 
 // The OS sandbox is the boundary; path checks are only the first layer. These run `sh -c` straight through it.
-test('the OS sandbox blocks home reads, writes outside the folder, and the network', async () => {
+test.skipIf(!sandboxActive)('the OS sandbox blocks home reads, writes outside the folder, and the network', async () => {
   const { work, other } = dirs();
   writeFileSync(join(work, 'a.txt'), 'hi');
   const o = { cwd: work, allowed: [work], env: { PATH: process.env.PATH!, HOME: work, TMPDIR: work }, loadout: fake };
