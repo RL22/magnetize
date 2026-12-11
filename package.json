@@ -1,5 +1,6 @@
 {
   "name": "magnetize",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "magnetize": "src/cli.ts"

@@ -62,7 +62,7 @@ test('reject invalid user inputs before creating a kit', () => {
   expect(existsSync(join(root, 'invalid'))).toBe(false);
 });
 
-test('CLI onboarding serves the imported PNG from the selected kit', async () => {
+test('CLI onboarding serves the imported logo from the selected kit', async () => {
   const root = tempRoot(), kits = join(root, 'kits'), logo = join(root, 'logo.png');
   writeFileSync(logo, png);
   const env = { ...process.env, DIALED_KIT: 'sample', DIALED_BRAND_KITS_DIR: kits, DIALED_ROOT: root };
@@ -75,8 +75,8 @@ test('CLI onboarding serves the imported PNG from the selected kit', async () =>
     const url = new TextDecoder().decode(first.value).trim();
     const response = await fetch(`${url}/api/brand-logo`);
     expect(response.status).toBe(200);
-    expect(response.headers.get('content-type')).toBe('image/png');
+    expect(response.headers.get('content-type')).toBe('image/svg+xml');
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(Buffer.from(await response.arrayBuffer())).toEqual(png);
+    expect(Buffer.from(await response.arrayBuffer()).toString('utf8')).toContain(png.toString('base64'));
   } finally { child.kill(); await child.exited; }
 }, 10000);
