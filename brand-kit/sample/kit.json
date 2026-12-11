@@ -9,17 +9,14 @@
   "fonts": [
     {
       "family": "Plus Jakarta Sans",
-      "file": "PlusJakartaSans-latin-var.woff2",
       "weight": "200 800"
     },
     {
       "family": "IBM Plex Mono",
-      "file": "IBMPlexMono-400-latin.woff2",
       "weight": "400"
     },
     {
       "family": "IBM Plex Mono",
-      "file": "IBMPlexMono-500-latin.woff2",
       "weight": "500"
     }
   ]

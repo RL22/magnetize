@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defaultImages, type Kit } from '../kit';
 import type { AssetSpec } from '../copy';
+import { fontFormat, remoteFontFaceCss } from '../fonts';
 
 export type Resolved = { values: Record<string, string>; agency: string };
 export type ToHtml = (r: Resolved, spec: AssetSpec, kit: Kit) => string;
@@ -48,9 +49,23 @@ export function figure(text: string): string {
 }
 
 export function fontCss(kit: Kit): string {
-  return kit.config.fonts.map(({ family, file, weight }) =>
-    `@font-face { font-family: "${family}"; font-weight: ${weight}; font-display: block; src: url("${dataUri(join(kit.dir, 'fonts', file), 'font/woff2')}") format("woff2"); }`,
-  ).join('\n');
+  const rules: string[] = [];
+  for (const face of kit.config.fonts ?? []) {
+    const remote = remoteFontFaceCss(face);
+    if (remote) {
+      rules.push(remote);
+      continue;
+    }
+    const file = face.file?.trim();
+    if (!file) continue;
+    const path = join(kit.dir, 'fonts', file);
+    if (!existsSync(path)) continue;
+    const format = fontFormat(file) ?? 'woff2';
+    rules.push(
+      `@font-face { font-family: "${face.family}"; font-weight: ${face.weight}; font-display: block; src: url("${dataUri(path, 'font/woff2')}") format("${format}"); }`,
+    );
+  }
+  return rules.join('\n');
 }
 
 export const template = (kit: Kit, family: string, file = 'template.html') =>

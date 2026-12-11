@@ -1,6 +1,7 @@
 // Synchronizes a brand kit's styles/post.css, theme.css, and wordmark SVGs from kit.json + tokens.json.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { crawledFontRecords } from './fonts';
 import { resolveSansFont } from './kit';
 
 function escXml(s: string): string {
@@ -180,12 +181,19 @@ export function syncKitTheme(kitDir: string, opts: { writeLogos?: boolean } = {}
   const kit = JSON.parse(readFileSync(kitPath, 'utf8')) as {
     name?: string;
     brandName?: string;
-    fonts?: Array<{ family?: string; file?: string; weight?: string }>;
+    fonts?: Array<{ family?: string; file?: string; weight?: string; url?: string }>;
   };
   const tokens = JSON.parse(readFileSync(tokensPath, 'utf8')) as {
     colors?: Record<string, string>;
-    fonts?: { sans?: string };
+    fonts?: { sans?: string; details?: unknown };
   };
+  // A crawl stores family + url + weight on tokens.fonts.details (save-kit already writes that).
+  // Copy those faces onto kit.json. Do not download the font file.
+  const crawled = crawledFontRecords(tokens.fonts?.details);
+  if (crawled.length) {
+    kit.fonts = crawled;
+    writeFileSync(kitPath, JSON.stringify(kit, null, 2) + '\n');
+  }
 
   const brandName = (kit.brandName || kit.name || 'Brand').trim();
   const colors = tokens.colors ?? {};

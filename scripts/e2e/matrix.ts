@@ -71,10 +71,14 @@ function auditKit(slug: string): KitReport {
   const missingColors = ['primary', 'background'].filter((key) => !colors[key]);
   report.audit.tokens = missingColors.length ? fail(`missing colors: ${missingColors.join(', ')}`) : pass(`primary ${colors.primary} · bg ${colors.background}`);
 
-  const fontFiles = kit.config.fonts.filter((font) => existsSync(join(dir, 'fonts', font.file)));
-  report.audit.fonts = fontFiles.length === kit.config.fonts.length
-    ? pass(`${fontFiles.length} font file(s) present`)
-    : warn(`${kit.config.fonts.length - fontFiles.length} declared font file(s) missing`);
+  const declaredFiles = kit.config.fonts.filter((font): font is typeof font & { file: string } => Boolean(font.file));
+  const fontFiles = declaredFiles.filter((font) => existsSync(join(dir, 'fonts', font.file)));
+  const hasRemote = kit.config.fonts.some((font) => typeof font.url === 'string' && font.url.startsWith('https://'));
+  report.audit.fonts = declaredFiles.length === 0 && !hasRemote
+    ? warn('no font file URL; falling back to the system font stack')
+    : declaredFiles.length && fontFiles.length !== declaredFiles.length
+      ? warn(`${declaredFiles.length - fontFiles.length} declared font file(s) missing; renderer skips them`)
+      : pass(hasRemote ? `${fontFiles.length} local font file(s), ${kit.config.fonts.length} face(s)` : `${fontFiles.length} font file(s) present`);
 
   // A logo that points at an external sprite or path is broken inside the isolated preview iframe.
   const logoChecks = ['logo.svg', 'logo-on-dark.svg'].flatMap((name) => {

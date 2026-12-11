@@ -1,6 +1,7 @@
 // Deterministic 8-item Brand Kit completeness engine (5 Design + 3 Copy requirements).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { httpsFontUrl, SYSTEM_FONT_FALLBACK } from './fonts';
 import { loadKit } from './kit';
 
 export type CompletenessStatus = 'pass' | 'amber' | 'missing';
@@ -103,14 +104,22 @@ export function evaluateKitCompleteness(kitDir: string): KitCompleteness {
     reason: hasLogoFile ? 'Logo asset present' : hasBrandName ? 'Approved text wordmark' : 'Upload a logo or confirm brand name',
   });
 
-  // 2. Brand Fonts
-  const sans = kit.tokens.fonts?.sans?.trim() || '';
+  // 2. Brand Fonts. A named family with no file and no URL still passes: the renderer
+  // does not read a missing file, and the card falls back to the system font stack.
+  const faces = kit.config.fonts ?? [];
+  const named = faces.map((f) => f.family?.trim()).filter((f): f is string => Boolean(f));
+  const sans = kit.tokens.fonts?.sans?.trim() || named[0] || '';
+  const hasSource = faces.some((f) => httpsFontUrl(f.url) || (f.file && existsSync(join(kitDir, 'fonts', f.file))));
   items.push({
     id: 'fonts',
     category: 'design',
     label: 'Brand Fonts',
     status: sans ? 'pass' : 'missing',
-    reason: sans ? `Font set (${sans})` : 'Select or upload a primary font',
+    reason: !sans
+      ? 'Select or upload a primary font'
+      : hasSource
+        ? `Font set (${sans})`
+        : `Font set (${sans}); ${SYSTEM_FONT_FALLBACK}`,
   });
 
   // 3. Colors (4 roles + AA contrast >= 4.5 between primary/text and background)

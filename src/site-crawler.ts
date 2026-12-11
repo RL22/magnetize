@@ -1,6 +1,7 @@
 // Pure source-code website crawler & brand/business extractor.
 // Falls back to chrome-agent / cloakbrowser-playwright only when fetch is blocked or returns an empty SPA shell.
 import { fetchRenderedHtml } from './html-fallback';
+import { normalizeWeight } from './fonts';
 
 export type FetchFn = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -16,10 +17,19 @@ export type SiteGradient = {
   useCase: string;
 };
 
+export type SiteFontFace = {
+  family: string;
+  weight: string;
+  url: string;
+};
+
 export type SiteFontDetail = {
   family: string;
   role: 'heading' | 'body' | 'mono' | 'accent';
   weights: string[];
+  url?: string;
+  weight?: string;
+  faces?: SiteFontFace[];
 };
 
 export type SiteTypeScale = {
@@ -41,6 +51,7 @@ export type SiteTokens = {
   bodyFont?: string;
   fonts: string[];
   fontDetails?: SiteFontDetail[];
+  fontFaces?: SiteFontFace[];
   typeScale?: SiteTypeScale[];
   logoUrl: string | null;
 };
@@ -556,6 +567,55 @@ function cleanFontName(raw: string): string | null {
     return cleaned;
   }
   return null;
+}
+
+function pickHttpsFontUrl(block: string, baseUrl?: string): string | null {
+  const found: string[] = [];
+  const re = /url\s*\(\s*(?:"([^"]+)"|'([^']+)'|([^)'"\s]+))\s*\)/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(block)) !== null) {
+    const raw = (match[1] ?? match[2] ?? match[3] ?? '').trim();
+    if (!raw || raw.startsWith('data:')) continue;
+    try {
+      const url = baseUrl ? new URL(raw, baseUrl) : new URL(raw);
+      if (url.protocol === 'https:') found.push(url.href);
+    } catch {
+      // A relative src with no base, or a broken url(), is not a font file we can point at.
+    }
+  }
+  return found.find((u) => /\.woff2(?:$|[?#])/i.test(u)) ?? found[0] ?? null;
+}
+
+// Records the font file URL each @font-face names. Does not download the file.
+function extractFontFaces(cssText: string, baseUrl?: string): SiteFontFace[] {
+  const faces: SiteFontFace[] = [];
+  const fontFaceRe = /@font-face\s*\{([^}]+)\}/gi;
+  let m: RegExpExecArray | null;
+  while ((m = fontFaceRe.exec(cssText)) !== null) {
+    const block = m[1];
+    const famMatch = /font-family\s*:\s*["']?([^;"'}\n]+)["']?/i.exec(block);
+    if (!famMatch) continue;
+    const family = cleanFontName(famMatch[1]);
+    if (!family) continue;
+    const weightMatch = /font-weight\s*:\s*([0-9]{3}(?:\s+[0-9]{3})?|normal|bold|light|medium|semibold)/i.exec(block);
+    const url = pickHttpsFontUrl(block, baseUrl);
+    if (!url) continue;
+    faces.push({ family, weight: normalizeWeight(weightMatch?.[1]), url });
+  }
+  return faces;
+}
+
+function dedupeFontFaces(faces: SiteFontFace[]): SiteFontFace[] {
+  const seen = new Set<string>();
+  const out: SiteFontFace[] = [];
+  for (const face of faces) {
+    const key = face.family.toLowerCase() + '|' + face.weight + '|' + face.url;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(face);
+    if (out.length >= 48) break;
+  }
+  return out;
 }
 
 function extractCssSignals(cssText: string): CssTokenSignals {
@@ -1531,8 +1591,16 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const cssBodies = await runWithConcurrency(stylesheetUrls, CRAWL_CONCURRENCY, (cssUrl) =>
     fetchTextBounded(cssUrl, fetchFn, timeoutMs),
   );
-  const combinedCss = [extractInlineStyles(homeHtml), ...cssBodies.filter((c): c is string => c !== null)].join('\n');
+  const inlineCss = extractInlineStyles(homeHtml);
+  const sheets: Array<{ css: string; base: string }> = [];
+  if (inlineCss.trim()) sheets.push({ css: inlineCss, base: homeUrl });
+  for (let i = 0; i < stylesheetUrls.length; i++) {
+    const body = cssBodies[i];
+    if (body) sheets.push({ css: body, base: stylesheetUrls[i] });
+  }
+  const combinedCss = sheets.map((sheet) => sheet.css).join('\n');
   const cssSignals = extractCssSignals(combinedCss);
+  const fontFaces = dedupeFontFaces(sheets.flatMap((sheet) => extractFontFaces(sheet.css, sheet.base)));
 
   // Meta theme-color
   const themeColorTag = /<meta\b[^>]*name\s*=\s*["']theme-color["'][^>]*>/i.exec(homeHtml)?.[0] ?? null;
@@ -1643,14 +1711,34 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
   const sansFont = bodyFont;
   if (!fonts.length) fonts.push(sansFont);
 
-  const fontDetails: SiteFontDetail[] = fonts.slice(0, 4).map((family, idx) => {
-    const weights = [...(cssSignals.fontWeights.get(family) ?? new Set(['400', '600']))].sort();
+  const facesByFamily = new Map<string, SiteFontFace[]>();
+  for (const face of fontFaces) {
+    const key = face.family.toLowerCase();
+    const list = facesByFamily.get(key) ?? [];
+    list.push(face);
+    facesByFamily.set(key, list);
+  }
+  const detailNames = dedupeCap(
+    [...fonts.slice(0, 4), ...fontFaces.map((face) => face.family)],
+    8,
+  );
+  const fontDetails: SiteFontDetail[] = detailNames.map((family, idx) => {
+    const matched = facesByFamily.get(family.toLowerCase()) ?? [];
+    const weights = matched.length
+      ? [...new Set(matched.map((face) => face.weight))].sort()
+      : [...(cssSignals.fontWeights.get(family) ?? new Set(['400', '600']))].sort();
     const role: SiteFontDetail['role'] =
       /mono|code/i.test(family) ? 'mono'
       : idx === 0 ? 'heading'
       : idx === 1 ? 'body'
       : 'accent';
-    return { family, role, weights: weights.length ? weights : ['400', '600'] };
+    const primary = matched[0];
+    return {
+      family,
+      role,
+      weights: weights.length ? weights : ['400', '600'],
+      ...(primary ? { url: primary.url, weight: primary.weight, faces: matched } : {}),
+    };
   });
   const typeScale: SiteTypeScale[] = cssSignals.typeScale.length
     ? cssSignals.typeScale
@@ -1848,6 +1936,7 @@ export async function crawlSite(url: string, options: CrawlSiteOptions = {}): Pr
       bodyFont,
       fonts,
       fontDetails,
+      fontFaces,
       typeScale,
       logoUrl,
     },
