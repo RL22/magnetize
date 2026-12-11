@@ -47,7 +47,12 @@ export async function exportStory(root: string, storyId: string, out?: string): 
   const base = process.env.DIALED_DOWNLOADS || join(process.env.HOME || homedir(), 'Downloads');
   const dir = out ?? join(base, `${storyId}-${new Date().toLocaleDateString('en-CA')}`);
   const kitDir = storyKitDir(root, storyId);
-  for (const { jobId, hash } of approved) verifyVersion(root, jobId, hash, kitDir);
+  for (const { jobId, hash } of approved) {
+    // A nulled current hash is never approved. Refuse a missing hash anyway so a stale
+    // versions/ directory cannot be shipped in its place.
+    if (!hash) throw new Error(`${jobId}: missing version hash`);
+    verifyVersion(root, jobId, hash, kitDir);
+  }
   mkdirSync(dir, { recursive: true });
   removePrevious(dir, storyId);
   const files: string[] = [];
