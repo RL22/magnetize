@@ -313,10 +313,10 @@ export function mountDirectEditor(options) {
   // Control bar below the preview stage (Surface Swatches + Layout Switcher + Linked-Set Cascade Pill)
   let controlBar = null;
   const shouldRenderControlBar = surfaceOptions.length > 0 || layoutVariants.length > 0 || hasLinkedSet;
-  if (shouldRenderControlBar) {
+  if (shouldRenderControlBar && options.controlsEl) {
     controlBar = document.createElement('div');
-    controlBar.className = 'mag-direct-controls flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/25 px-2.5 py-2 text-xs';
-    stageEl.insertAdjacentElement('afterend', controlBar);
+    controlBar.className = 'mag-direct-controls flex flex-col items-start gap-2 text-xs';
+    options.controlsEl.replaceChildren(controlBar);
   }
 
   function renderControlBar() {
