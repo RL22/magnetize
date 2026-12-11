@@ -100,32 +100,18 @@
           <a href="/traces" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">Activity</a>
         </nav>
       </div>
-      <div class="flex items-center gap-2.5">
-        <label for="kit-select" class="sr-only">Active Brand Kit</label>
-        <select id="kit-select" class="select h-9 text-xs w-44 hidden" aria-label="Switch brand kit"></select>
-        <span id="kit-badge" class="badge-outline">Loading brand kit…</span>
-      </div>
+      <p class="text-sm text-muted-foreground">Brand <span id="kit-badge" class="text-foreground font-medium">…</span></p>
     </div>
   </header>
 
   <main id="main-content" class="max-w-6xl mx-auto px-6 py-5 space-y-5">
-    <!-- Matching 4-Step Macro Stepper (mirrors /onboarding's stepper skeleton) -->
-    <nav id="review-stepper" class="flex flex-wrap items-center justify-between gap-2" aria-label="Campaign workflow progress">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <button id="stage-pill-brief" type="button" class="step-pill" data-stage="brief">1. Brief</button>
-        <button id="stage-pill-plan" type="button" class="step-pill" data-stage="plan">2. Plan</button>
-        <button id="stage-pill-review" type="button" class="step-pill active" data-stage="review">3. Review &amp; Edit</button>
-        <button id="stage-pill-export" type="button" class="step-pill" data-stage="export">4. Export</button>
-      </div>
-      <div class="flex items-center gap-2">
-        <span id="review-progress-pill" class="badge-outline text-xs">0/0 approved</span>
-      </div>
+    <nav id="review-stepper" class="hidden" aria-label="Campaign workflow progress">
+      <button id="stage-pill-brief" type="button" data-stage="brief">Brief</button>
+      <button id="stage-pill-plan" type="button" data-stage="plan">Plan</button>
+      <button id="stage-pill-review" type="button" data-stage="review">Review</button>
+      <button id="stage-pill-export" type="button" data-stage="export">Export</button>
+      <span id="review-progress-pill" class="hidden">0/0 approved</span>
     </nav>
-
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h1 class="text-xl font-semibold tracking-tight">Campaign Review &amp; Approval</h1>
-      <p class="text-xs text-muted-foreground">Inspect every asset and slide before approving for export.</p>
-    </div>
 
     <!-- Section-level assertive error banner for all fetch / 409 recovery -->
     <div id="review-error" role="alert" aria-live="assertive" class="hidden card border-destructive/50 bg-destructive/5 p-3">
@@ -144,55 +130,44 @@
       <p id="bridge-handoff-text" class="text-sm text-muted-foreground">Return to your desktop app — Magnetize will reopen <code>/review</code> automatically when your plan or assets are ready.</p>
     </section>
 
-    <!-- Phase 2 Intake: Focused in Create New mode; collapsible once reviewing a campaign -->
-    <details id="intake-drawer" open class="card border-2 border-dashed border-zinc-300/90 bg-muted/15 open:border-solid open:border-border open:bg-card transition-colors">
-      <summary class="cursor-pointer list-none flex flex-wrap items-center justify-between gap-3 rounded-md hover:bg-muted/40 transition-colors p-2 -m-2">
-        <div class="flex items-center gap-2.5">
-          <span class="inline-flex items-center justify-center w-7 h-7 rounded-md bg-zinc-900 text-white text-base font-bold leading-none shrink-0" aria-hidden="true">+</span>
-          <div>
-            <h2 class="font-semibold text-base leading-tight">New Campaign Brief</h2>
-            <p class="text-xs font-normal text-muted-foreground">Paste source material, pick audience &amp; goal to generate on-brand assets</p>
-          </div>
+    <section id="intake-drawer" class="hidden max-w-2xl space-y-6">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div class="space-y-1">
+          <h1 class="text-xl font-semibold tracking-tight">New campaign</h1>
+          <p class="text-sm text-muted-foreground">Paste the source. The assets can only use what you put here.</p>
         </div>
-        <div class="flex items-center gap-2">
-          <span id="intake-toggle-pill" class="btn-aa text-xs py-1 px-2.5 pointer-events-none">+ New Brief</span>
-          <button id="back-to-campaigns-btn" type="button" class="hidden btn-aa text-xs py-1 px-2.5">← Existing Campaigns</button>
-        </div>
-      </summary>
-      <form id="intake-form" novalidate class="space-y-4 pt-4">
-        <p class="text-xs text-muted-foreground">Fields marked <span class="text-destructive font-semibold">*</span> are required.</p>
+        <button id="back-to-campaigns-btn" type="button" class="hidden btn-aa text-xs">Back to campaigns</button>
+      </div>
+      <form id="intake-form" novalidate class="space-y-4">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="space-y-1.5">
             <label for="audience-select" class="label">Audience</label>
-            <select id="audience-select" class="select" aria-describedby="audience-helper">
+            <select id="audience-select" class="select">
               <option value="Clinical Ops & Home Health Leaders">Clinical Ops &amp; Home Health Leaders</option>
               <option value="Founders & Executives">Founders &amp; Executives</option>
               <option value="Marketing & Growth Teams">Marketing &amp; Growth Teams</option>
               <option value="General Buyers">General Buyers</option>
             </select>
-            <p id="audience-helper" class="text-xs text-muted-foreground">Who is the primary reader for this campaign?</p>
           </div>
           <div class="space-y-1.5">
-            <label for="goal-input" class="label">Goal <span class="text-xs text-muted-foreground font-normal">(optional)</span></label>
-            <input id="goal-input" type="text" class="input" aria-describedby="goal-helper" placeholder="e.g. Book 15-minute product demos" />
-            <p id="goal-helper" class="text-xs text-muted-foreground">What action should readers take after seeing this campaign?</p>
+            <label for="goal-input" class="label">Goal <span class="text-xs text-muted-foreground font-normal">optional</span></label>
+            <input id="goal-input" type="text" class="input" placeholder="Book a 15-minute demo" />
           </div>
         </div>
         <div class="space-y-1.5">
-          <label for="source-text" class="label">Source Material<abbr title="Required" class="no-underline text-destructive ml-0.5">*</abbr></label>
-          <textarea id="source-text" class="textarea min-h-32" required aria-required="true" aria-describedby="source-helper source-validation" placeholder="e.g. Q3 pilot: 42 home health nurses cut daily charting time from 90 min to 38 min…"></textarea>
-          <p id="source-helper" class="text-xs text-muted-foreground">Every stat and quote in your assets comes strictly from this source.</p>
+          <label for="source-text" class="label">Source<span class="text-destructive ml-0.5">*</span></label>
+          <textarea id="source-text" class="textarea min-h-40" required aria-required="true" aria-describedby="source-validation" placeholder="Paste the story, the numbers, and the quotes."></textarea>
           <p id="source-validation" role="alert" class="hidden text-xs text-destructive"></p>
         </div>
         <div id="unlocked-formats-strip" class="hidden rounded-md border bg-muted/25 px-3 py-2 text-xs space-y-1"></div>
         <div class="flex flex-wrap items-center gap-3">
-          <button id="submit-intake-btn" type="submit" class="btn" disabled>Generate On-Brand Assets</button>
-          <button id="starter-brief-btn" type="button" class="hidden btn-aa">Use my brand positioning as a test brief</button>
+          <button id="submit-intake-btn" type="submit" class="btn" disabled>Generate assets</button>
+          <button id="starter-brief-btn" type="button" class="hidden btn-aa">Use brand positioning</button>
           <span id="intake-status" role="status" aria-live="polite" class="text-sm text-muted-foreground"></span>
           <span id="intake-error" role="alert" class="hidden text-sm text-destructive font-medium"></span>
         </div>
       </form>
-    </details>
+    </section>
 
     <!-- Active Sources & Asset Review -->
     <section id="campaign-review-section" aria-labelledby="assets-heading" class="space-y-4">
@@ -211,7 +186,7 @@
       </div>
 
       <div id="campaign-context-strip" class="hidden rounded-md border bg-muted/25 px-3 py-2 text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1"></div>
-      <div id="campaign-summary" class="text-xs text-muted-foreground"></div>
+      <div id="campaign-summary" class="hidden"></div>
       <div id="run-progress-banner" role="status" aria-live="polite" class="hidden card bg-muted/30 p-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2 text-sm">
           <span class="busy-spinner" aria-hidden="true"></span>
@@ -442,13 +417,6 @@
       } catch {}
     }
 
-    function syncIntakeToggleLabel() {
-      const pill = $('intake-toggle-pill');
-      if (!pill) return;
-      const isOpen = $('intake-drawer').open;
-      pill.textContent = isOpen ? 'Hide Brief' : '+ New Brief';
-    }
-    $('intake-drawer').addEventListener('toggle', syncIntakeToggleLabel);
 
     function setStage(stage) {
       activeStage = stage;
@@ -506,14 +474,12 @@
 
       if (activeStage === 'brief') {
         intakeDrawer.classList.remove('hidden');
-        intakeDrawer.open = true;
         reviewSection.classList.add('hidden');
         exportCard.classList.add('hidden');
         reviseCard.classList.add('hidden');
         backBtn.classList.toggle('hidden', cachedStories.length === 0);
       } else {
         intakeDrawer.classList.add('hidden');
-        intakeDrawer.open = false;
         reviewSection.classList.remove('hidden');
         backBtn.classList.add('hidden');
 
@@ -538,7 +504,6 @@
           planPanel.classList.add('hidden');
         }
       }
-      syncIntakeToggleLabel();
       syncStepperPills();
       syncToolbarActions();
     }
@@ -614,19 +579,6 @@
         serverMode = kit.mode || 'serve';
         $('kit-badge').textContent = kit.brandName + (kit.isSample ? ' (sample)' : '');
 
-        if (Array.isArray(kit.kits) && kit.kits.length > 1) {
-          const kitSel = $('kit-select');
-          kitSel.innerHTML = kit.kits
-            .map((k) => `<option value="${esc(k.slug)}">${esc(k.brandName)}${k.isSample ? ' (sample)' : ''}</option>`)
-            .join('');
-          kitSel.value = activeKitSlug;
-          kitSel.classList.remove('hidden');
-          $('kit-badge').classList.add('hidden');
-        } else {
-          $('kit-select').classList.add('hidden');
-          $('kit-badge').classList.remove('hidden');
-        }
-
         if (Array.isArray(kit.audiences) && kit.audiences.length) {
           $('audience-select').innerHTML = kit.audiences
             .map((a) => `<option value="${esc(a)}">${esc(a)}</option>`)
@@ -643,7 +595,6 @@
             ].filter(Boolean);
             $('source-text').value = lines.join('\n');
             $('source-text').dispatchEvent(new Event('input'));
-            $('intake-drawer').open = true;
           };
         } else {
           starterBtn.classList.add('hidden');
@@ -660,8 +611,8 @@
             kit.fontSubstituted && kit.sansFontDetected
               ? `<div class="text-[11px] text-muted-foreground mt-1">Cards render in <strong class="text-foreground">${esc(kit.sansFont)}</strong> · detected <span class="text-foreground">${esc(kit.sansFontDetected)}</span> has no font file in this kit</div>`
               : '';
-          strip.innerHTML = `<div class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Unlocked Layouts for ${esc(kit.brandName)}</div><div class="flex flex-wrap gap-y-1">${rows}</div>${fontNote}`;
-          strip.classList.remove('hidden');
+          strip.innerHTML = '';
+          strip.classList.add('hidden');
         }
         if (currentView) renderCampaignContextStrip(currentView);
         applyCreateNewLayout();
@@ -673,16 +624,6 @@
         });
       }
     }
-
-    $('kit-select').addEventListener('change', async (e) => {
-      const nextSlug = e.target.value;
-      if (!nextSlug || nextSlug === activeKitSlug) return;
-      activeKitSlug = nextSlug;
-      stopPolling();
-      setStage('brief');
-      updateUrlParams({ kit: activeKitSlug, isNew: true });
-      await loadBrandKit(activeKitSlug);
-    });
 
     $('new-campaign-btn').addEventListener('click', () => {
       stopPolling();
@@ -733,7 +674,6 @@
           applyCreateNewLayout();
           return;
         }
-        $('intake-drawer').open = false;
         applyCreateNewLayout();
         await loadStoryView(currentStoryId);
       } catch (err) {
@@ -1162,7 +1102,7 @@
       stopPolling();
       $('bridge-handoff-text').textContent = `${message} Return to your desktop app — Magnetize will reopen /review when your plan or assets are ready.`;
       $('bridge-handoff-card').classList.remove('hidden');
-      $('intake-drawer').open = false;
+      $('intake-drawer').classList.add('hidden');
       $('campaign-review-section').classList.add('hidden');
       $('revise-card').classList.add('hidden');
     }
@@ -1300,11 +1240,9 @@
 
       // Sync kit if story's recorded kit differs from current URL kit
       if (currentView.brandKitSlug && activeKitSlug && currentView.brandKitSlug !== activeKitSlug) {
-        const prevKit = activeKitSlug;
         activeKitSlug = currentView.brandKitSlug;
         updateUrlParams({ kit: activeKitSlug, story: storyId, isNew: false });
         await loadBrandKit(activeKitSlug);
-        $('review-status').textContent = `Switched brand kit from ${prevKit} to ${activeKitSlug} for campaign ${storyId}.`;
       }
 
       updateRunProgress(currentView);

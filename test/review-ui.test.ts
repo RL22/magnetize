@@ -21,7 +21,7 @@ test('GET /review serves Basecoat review UI and POST /api/stories persists audie
     expect(html).toContain('Skip to main content');
     expect(html).toContain('<main id="main-content"');
     expect(html).toContain('<h1 ');
-    expect(html).toContain('Campaign Review &amp; Approval');
+    expect(html).toContain('New campaign');
     expect(html).toContain(':focus-visible');
 
     // B5 & M1: High-contrast .btn-aa tokens replacing washed-out .btn-outline
@@ -58,7 +58,9 @@ test('GET /review serves Basecoat review UI and POST /api/stories persists audie
     expect(html).not.toContain("kind: 'review.revise', storyId: currentStoryId, agent: 'claude'");
 
     // Phase 2 PRD: Setup->Create New handoff, Plan Gate, Run Polling, Linked-Set Quick Edit & Request Changes
-    expect(html).toContain('id="kit-select"');
+    expect(html).toContain('id="kit-badge"');
+    expect(html).not.toContain('id="kit-select"');
+    expect(html).not.toContain('<details id="intake-drawer"');
     expect(html).toContain('id="new-campaign-btn"');
     expect(html).toContain('id="back-to-campaigns-btn"');
     expect(html).toContain('id="bridge-handoff-card"');
