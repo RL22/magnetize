@@ -6,16 +6,16 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root { --u: calc(min({{width}}px, {{height}}px * 1.35) / 1080); }
 html, body { width: {{width}}px; height: {{height}}px; overflow: hidden; background: var(--c-night, #1d1450); color: #fff;
-  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  font-family: ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 .card { position: relative; width: {{width}}px; height: {{height}}px; overflow: hidden; background: linear-gradient(160deg, #2a1d73 0%, #1d1450 70%); }
 .logo { position: absolute; z-index: 3; top: calc(var(--u) * 56); left: calc(var(--u) * 72); height: calc(var(--u) * 44); width: auto; }
-.mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.mono { font-family: ui-monospace, monospace; }
 .headline { position: absolute; left: calc(var(--u) * 72); right: calc(var(--u) * 72); top: calc(var(--u) * 170); font-weight: 700; font-size: calc(var(--u) * 150); line-height: 1; letter-spacing: -0.03em; }
 .sub { position: absolute; left: calc(var(--u) * 72); right: calc(var(--u) * 72); top: calc(var(--u) * 400); font-weight: 600; font-size: calc(var(--u) * 38); line-height: 1.25; color: #cfc8ff; max-width: 30ch; }
 .photo { position: absolute; left: calc(var(--u) * 72); right: calc(var(--u) * 72); top: calc(var(--u) * 560); bottom: calc(var(--u) * 200); width: calc(100% - var(--u) * 144); height: auto; object-fit: {{fit}}; object-position: {{focus}}; border-radius: calc(var(--u) * 24); {{fillCss}} }
 .support { position: absolute; left: calc(var(--u) * 72); right: calc(var(--u) * 72); bottom: calc(var(--u) * 56); font-size: calc(var(--u) * 26); font-weight: 600; color: #cfc8ff; }
 .support { display: flex; justify-content: space-between; align-items: flex-end; gap: calc(var(--u) * 24); }
-.support .credit { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: calc(var(--u) * 22); font-weight: 500; opacity: .75; white-space: nowrap; }
+.support .credit { font-family: ui-monospace, monospace; font-size: calc(var(--u) * 22); font-weight: 500; opacity: .75; white-space: nowrap; }
 </style></head><body>
 <div class="card family-announcement">
   <img class="logo" src="{{logoOnDark}}" alt="{{logoAlt}}">

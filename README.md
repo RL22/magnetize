@@ -2,13 +2,15 @@
 
 AI-agent tool that turns one customer story into a checked set of on-brand assets. Agents edit copy. A human approves in the browser.
 
-The command name is `magnetize` (`bun src/cli.ts`, or the `magnetize` bin after install).
+Version 0.1.0. The command name is `magnetize` (`bun src/cli.ts`, or the `magnetize` bin after install).
 
 ## Install
 
 ```sh
 bun install
 ```
+
+The agent skill is `skills/magnetize`. Open this repo and work in it. Do not copy that folder alone into a skill library. The skill calls the `magnetize` binary and links to `agents/`.
 
 ## One story in, review page out
 
@@ -19,4 +21,12 @@ bun src/cli.ts serve
 
 Then open http://127.0.0.1:4790.
 
-`brand-kit/sample` is the only tracked kit. There are no vendored font files. Approval and export are clicks in `/review`, not CLI verbs.
+## Limits
+
+- The server binds `127.0.0.1`. It does not post or send.
+- Approval and export are clicks in `/review`, not CLI verbs.
+- `brand-kit/sample` is the only tracked kit. Do not commit a real brand kit.
+- No font files are vendored. A family with no https URL falls back to the system font.
+- The skin compiler is not in this release.
+- `src/blueprint.ts` is unshipped. Review and export do not use it.
+- Kit selection uses the env name `DIALED_KIT`. That name is kept.

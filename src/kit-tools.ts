@@ -61,7 +61,7 @@ export function checkKit(dir: string): string[] {
   return problems;
 }
 
-// The sample kit is dialed's own brand, so its brand notes and logo concepts stay out of a new kit.
+// The sample kit is the public placeholder, so its brand notes and logo concepts stay out of a new kit.
 const SAMPLE_ONLY = ['BRAND.md', join('assets', 'concepts'), join('assets', 'logo.png')].map((p) => join(SAMPLE_KIT_DIR, p));
 
 export function newKit(name: string, kitsDir = KITS_DIR, prepare?: (staged: string) => void, copyPublished: typeof cpSync = cpSync): string {

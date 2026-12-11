@@ -26,8 +26,8 @@ You own **visual brand fidelity** in Magnetize. You translate a company's captur
 5. **`one-pager`** (`1275×1650` US Letter @ 150 DPI, optional per kit) — two-column hairline-ruled editorial `case-study` sheet with oversized KPI callouts, quote block, and co-branded footer bar. Exit ships a native-size **PDF** beside the PNG because this family is a print deliverable.
 6. **`text`** — structured B2B copy templates (no image canvas).
 
-## Template Engine v2 & Editorial Grid Primitives (`src/blueprint.ts`)
-Build brand-specific templates in `brand-kit/<company>/templates/` for 1:1 fidelity first, then promote reusable layout patterns into `src/blueprint.ts`:
+## Template Engine v2 (unshipped)
+`src/blueprint.ts` is not on the review or export path. Do not treat it as a feature. Build brand-specific templates in `brand-kit/<company>/templates/`:
 - **Surfaces & WCAG contrast solver:** Derive light, tinted, brand, and dark surfaces dynamically from `tokens.json` via `resolveSurfacePalette()` (zero hardcoded brand hexes in shared templates).
 - **Editorial Grid Primitives (brand-agnostic):**
   - `Backdrop.kind: 'grid-paper'` — subtle `1px` architectural grid lines in the active brand's ink color.
@@ -54,5 +54,5 @@ Build brand-specific templates in `brand-kit/<company>/templates/` for 1:1 fidel
 ## Workflow & Human Gate
 1. Read `brand-kit/<company>/tokens.json`, `assets/media-manifest.json`, and any reference files in `templates/inbox/`.
 2. Sync `styles/post.css`, `theme.css`, and `assets/logo.svg` via `syncKitTheme()`.
-3. Convert agency references into slotted `template.html` + `slots.json` inside `templates/inbox/<id>/` (or promote reusable primitives into `src/blueprint.ts`).
+3. Convert references into slotted `template.html` + `slots.json` inside `templates/inbox/<id>/`. Do not promote them into `src/blueprint.ts`.
 4. Render smoke proofs across all active families and stop — a human must compare side-by-side and click **Promote to Brand Kit** in the browser.

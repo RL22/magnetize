@@ -259,14 +259,14 @@ body, .card, .slide, .banner, .og {
     writeFileSync(themePath, css);
   }
 
-  // 3. Replace sample dialed logos with downloaded brand logo.png (embedded) or clean wordmark SVG
+  // 3. Replace the sample wordmark with the kit logo. data-sample-logo marks the public placeholder. dialed matches kits copied before that marker.
   if (opts.writeLogos === false) return;
   const assetsDir = join(kitDir, 'assets');
   mkdirSync(assetsDir, { recursive: true });
   const logoLightPath = join(assetsDir, 'logo.svg');
   const logoDarkPath = join(assetsDir, 'logo-on-dark.svg');
   const logoPngPath = join(assetsDir, 'logo.png');
-  const isSampleOrMissing = (p: string): boolean => !existsSync(p) || /dialed|role="img"/i.test(readFileSync(p, 'utf8'));
+  const isSampleOrMissing = (p: string): boolean => !existsSync(p) || /data-sample-logo=|dialed|role="img"/i.test(readFileSync(p, 'utf8'));
 
   if (existsSync(logoPngPath) && readFileSync(logoPngPath).byteLength > 200) {
     const b64 = readFileSync(logoPngPath).toString('base64');

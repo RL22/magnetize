@@ -19,10 +19,10 @@ import { storyDir } from './source';
 
 const PKG = resolve(import.meta.dir, '..');
 const root = process.env.DIALED_ROOT || join(PKG, 'data');
-const LABEL = 'Unofficial concept';
+const LABEL = '0.1.0';
 const SLASH_VERBS = ['ingest', 'shape', 'next', 'draft', 'vary', 'sharpen', 'distill', 'clarify', 'tailor', 'adapt', 'check', 'critique', 'preview', 'export', 'stats', 'canon'];
 const USAGE = `magnetize (${LABEL})
-usage: magnetize [brand inspect --html <file> --site <https-url> | init <name> [--brand <name>] [--site <https-url>] [--primary <hex>] [--logo <png>] | create "<request>" | create --stdin | create --file <request.json> | serve | story add <file|-> | candidate <story> "<text>" | run <story> | kit new <name> | kit check [name] | kit add <kit> <file> --as <role> | kit import <kit> <dir> | kit guide <kit> <file|https-url> | review <story> [claude|codex] | doctor | tool <story> <id> [args...] | stats | pin <verb>]`;
+usage: magnetize [brand inspect --html <file> --site <https-url> | init <name> [--brand <name>] [--site <https-url>] [--primary <hex>] [--logo <png>] | serve | story add <file|-> | candidate <story> "<text>" | run <story> | kit new <name> | kit check [name] | kit add <kit> <file> --as <role> | kit import <kit> <dir> | kit guide <kit> <file|https-url> | review <story> [claude|codex] | doctor | tool <story> <id> [args...] | stats | pin <verb>]`;
 
 class Usage extends Error {}
 const fail = (message: string): never => { throw new Error(message); };
@@ -49,7 +49,7 @@ async function main(argv: string[]): Promise<number> {
   const [verb, ...rest] = argv;
   const headless = !!process.env.DIALED_AGENT;
   if (headless && verb === 'kit' && !['add', 'guide', 'check'].includes(rest[0] ?? '')) fail(`"kit ${rest[0] ?? ''}" is not allowed for agents; only kit add, guide and check`);
-  if (headless && verb !== 'run' && verb !== 'kit' && verb !== 'candidate' && verb !== 'create' && verb !== 'tool') fail(`"${verb ?? ''}" is not allowed for agents; only run, candidate, create, tool and kit`);
+  if (headless && verb !== 'run' && verb !== 'kit' && verb !== 'candidate' && verb !== 'tool') fail(`"${verb ?? ''}" is not allowed for agents; only run, candidate, tool and kit`);
   switch (verb) {
     case undefined:
       console.log(inbox());

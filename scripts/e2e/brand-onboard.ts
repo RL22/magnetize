@@ -1,5 +1,5 @@
 // Onboards a brand from its URL end to end: scan -> save kit (auto-queues curation) -> wait -> gate.
-// Run: bun scripts/e2e/brand-onboard.ts --url https://example.com --slug ro [--timeout 900]
+// Run: bun scripts/e2e/brand-onboard.ts --url https://example.com --slug example [--timeout 900]
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

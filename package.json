@@ -1,6 +1,11 @@
 {
   "name": "magnetize",
+  "version": "0.1.0",
+  "description": "Turn one customer story into a checked set of on-brand assets. Agents edit copy. A human approves in the browser.",
   "license": "MIT",
+  "engines": {
+    "bun": ">=1.1.0"
+  },
   "type": "module",
   "bin": {
     "magnetize": "src/cli.ts"

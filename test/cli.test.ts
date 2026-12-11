@@ -72,7 +72,7 @@ test('no CLI verb approves or exports', () => {
 test('cli inbox, story add, run and pin', () => {
   const root = tempRoot();
   const env = { DIALED_ROOT: root };
-  expect(cli([], env).out).toContain('Unofficial concept');
+  expect(cli([], env).out).toContain('0.1.0');
   const file = join(root, 'story.md');
   Bun.write(file, readFileSync(join(import.meta.dir, 'fixtures/stories/agency-a.md'), 'utf8'));
   const added = cli(['story', 'add', file], env);

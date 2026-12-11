@@ -36,7 +36,7 @@
 | Proposed Link | Wait Test Question | Verdict | Action |
 | :--- | :--- | :--- | :--- |
 | `N1 -> N2` | Does discovery need the snapshot? | **YES** (safety) | Keep sequential. |
-| `N2(function) -> N2(northstar) -> N2(northstar)` | Does one kit's crawl need another's result? | **NO** | **Diamond**: kits are independent directories. Network politeness keeps the *crawl* sequential inside one kit. |
+| `N2(kit-a) -> N2(northstar) -> N2(northstar)` | Does one kit's crawl need another's result? | **NO** | **Diamond**: kits are independent directories. Network politeness keeps the *crawl* sequential inside one kit. |
 | `N2 -> N3` | Does curation need the downloads on disk? | **YES** | Chain. |
 | `N3 -> N4 -> N2` | Must the gate be re-measured before discovering again? | **YES** | Loop with a hard round cap. |
 | `N3 -> N5` | Can curation run on kits in parallel? | **NO** (delegate contention) | Curation stays sequential across kits. |

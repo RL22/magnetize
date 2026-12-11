@@ -89,7 +89,7 @@ html, body { width: ${size.width}px; height: ${size.height}px; overflow: hidden;
 .right { height: 100%; display: flex; align-items: center; justify-content: center; min-width: 0; }
 .lockup { width: 100%; height: 100%; max-height: ${size.height - 72}px; border-radius: 18px; background: ${pal.panel}; border: 1px solid ${pal.border}; display: flex; align-items: center; justify-content: center; gap: 28px; padding: 24px 32px; }
 .lockup .mark { max-width: 190px; max-height: 54px; width: auto; height: auto; object-fit: contain; display: block; }
-.lockup .x { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 26px; font-weight: 600; opacity: 0.55; }
+.lockup .x { font-family: ui-monospace, monospace; font-size: 26px; font-weight: 600; opacity: 0.55; }
 .showcase { width: 100%; height: 100%; max-height: ${size.height - 64}px; border-radius: 16px; background: ${pal.panel}; border: 1px solid ${pal.border}; padding: 14px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .showcase img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 8px; display: block; }
 </style></head><body>

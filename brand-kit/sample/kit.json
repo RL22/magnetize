@@ -8,16 +8,8 @@
   "figureNote": "Sample figure per Magnetize's public site.",
   "fonts": [
     {
-      "family": "Plus Jakarta Sans",
-      "weight": "200 800"
-    },
-    {
-      "family": "IBM Plex Mono",
+      "family": "ui-sans-serif",
       "weight": "400"
-    },
-    {
-      "family": "IBM Plex Mono",
-      "weight": "500"
     }
   ]
 }

@@ -27,7 +27,7 @@ You are Magnetize's dedicated **Brand Extractor** agent. Your job is to turn a c
      The vision curator (`src/media-curate.ts`, `delegate.sh --task media`) walks the **whole** library in batches of 8 with no 24-asset cap, reads real pixels rather than file names, then reclassifies, renames to `<role-prefix>-<slug>.<ext>`, and deletes only genuine junk (UI chrome, sub-200px, watermarks, near-duplicates). `/media` shows live progress per batch. Every run fails closed (no partial writes) and writes `assets/curation.json` for audit.
 
 ## Agent Loadout (Available CLI Tools)
-Reference `loadout.json` for sandboxed `dialed tool` allowlists; during Phase 1 extraction & curation, use these verified local CLI tools:
+Reference `loadout.json` for sandboxed `magnetize tool` allowlists; during Phase 1 extraction & curation, use these verified local CLI tools:
 
 | Category | Tool / Command | Use Case |
 | --- | --- | --- |

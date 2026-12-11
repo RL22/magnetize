@@ -1,3 +1,4 @@
+// Unshipped. Review and export do not import this module. Do not document it as a feature.
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { remoteFontFaceCss } from './fonts';

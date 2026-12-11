@@ -1,6 +1,7 @@
 ---
 name: magnetize
-description: Turn one customer story into a checked set of brand assets (LinkedIn post, carousel, OG card, email) with a brand kit. Use when asked to ingest a story, shape a plan, draft or refine copy.md, run the claim check, preview, view stats, or when a prompt tells you to run the story pipeline. Unofficial concept; synthetic stories only.
+license: MIT
+description: Turn one customer story into a checked set of brand assets (LinkedIn post, carousel, OG card, email) with a brand kit. Use when asked to ingest a story, shape a plan, draft or refine copy.md, run the claim check, preview, view stats, or when a prompt tells you to run the story pipeline. Run this skill from the Magnetize repo. Synthetic stories only.
 ---
 
 # Magnetize
@@ -17,7 +18,9 @@ Read [rules](references/rules.md) and [writer](references/writer.md) before writ
 | `review <story> [claude\|codex]` | Advisory only. The review page still decides. |
 | `pin <verb>` | Optional slash-command file. Not an intake step. |
 
-`brand inspect`, `init`, `create`, `candidate`, `bridge`, and `tool` also exist. Approval, confirm, accept, and export are not verbs.
+brand inspect, init, candidate, bridge, and tool also exist. create is not a verb. Approval, confirm, accept, and export are not verbs.
+
+Use this skill from the Magnetize repo. A copied skill folder cannot see agents/ or the binary.
 
 Playbook names are file edits, then `run`: shape and adapt edit `plan.md` (adapt may also edit `copy.md`); draft, vary, sharpen, distill, clarify, and tailor edit `copy.md`; critique uses [brand-critic](../../agents/brand-critic.md); preview means the user runs `serve`; export means click Export in `/review`; canon is not available.
 

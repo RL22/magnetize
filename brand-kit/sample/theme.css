@@ -1,9 +1,7 @@
 /* Neutral sample page theme. Replace with your brand tokens. */
 
 
-@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 200 800; font-display: swap; src: url("../fonts/PlusJakartaSans-latin-var.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/IBMPlexMono-400-latin.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/IBMPlexMono-500-latin.woff2") format("woff2"); }
+/* No font files ship with the sample kit. Named families with no https URL fall back to the system stack. */
 
 :root:has(input.theme-controller[value=sample]:checked),
 [data-theme="sample"] {
@@ -48,7 +46,7 @@
   --sample-shadow-sm: 0 2px 5px rgba(0,0,0,.2);
   --sample-shadow-lg: 0 4px 20px rgba(0,0,0,.18);
   --sample-ease: cubic-bezier(.455,.03,.515,.955);
-  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: ui-sans-serif, system-ui, sans-serif;
 }
 
 [data-theme="sample"] .btn { border-radius: 9999px; font-weight: 700; border: 0; box-shadow: none; transition: .2s var(--sample-ease); }
@@ -87,8 +85,8 @@
 .text-violet { color: var(--sample-violet); }
 .text-grey-dark { color: var(--sample-grey-dark); }
 .border-lilac-deep { border-color: var(--sample-lilac-deep); }
-.font-mono-eyebrow { font-family: "IBM Plex Mono", ui-monospace, monospace; text-transform: uppercase; letter-spacing: .04em; font-size: .6875rem; }
+.font-mono-eyebrow { font-family: ui-monospace, monospace; text-transform: uppercase; letter-spacing: .04em; font-size: .6875rem; }
 
 [data-theme="sample"] body { font-weight: 500; }
-[data-theme="sample"] body, [data-theme="sample"] button, [data-theme="sample"] input, [data-theme="sample"] select, [data-theme="sample"] textarea { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; }
-[data-theme="sample"] .font-mono-eyebrow { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+[data-theme="sample"] body, [data-theme="sample"] button, [data-theme="sample"] input, [data-theme="sample"] select, [data-theme="sample"] textarea { font-family: ui-sans-serif, system-ui, sans-serif; }
+[data-theme="sample"] .font-mono-eyebrow { font-family: ui-monospace, monospace; }
