@@ -83,7 +83,7 @@ test('cli inbox, story add, run and pin', () => {
   const cwd = tempRoot();
   expect(cli(['pin', 'draft'], { ...env, CWD: cwd }).exit).toBe(0);
   const pinned = join(cwd, '.claude/commands/draft.md');
-  expect(readFileSync(pinned, 'utf8')).toContain('/dialed draft $ARGUMENTS');
+  expect(readFileSync(pinned, 'utf8')).toContain('/magnetize draft $ARGUMENTS');
   expect(cli(['pin', 'draft'], { ...env, CWD: cwd }).exit).toBe(1);
   expect(cli(['pin', 'approve'], { ...env, CWD: cwd }).exit).not.toBe(0);
 });

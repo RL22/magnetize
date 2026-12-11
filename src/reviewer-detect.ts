@@ -80,7 +80,7 @@ function note(p: { provider: Provider; installed: boolean; signedIn: boolean | '
   if (p.billing === 'api-key') return `${n} is set up with an API key; reviews are billed to that key, so it is not used for automatic reviews.`;
   if (p.signedIn === true && p.billing === 'subscription') return `${n} is signed in; reviews use your subscription.`;
   if (p.signedIn === true) return `${n} is signed in.`;
-  return `${n} is installed; dialed cannot tell if it is signed in, so it will try.`;
+  return `${n} is installed; magnetize cannot tell if it is signed in, so it will try.`;
 }
 
 export async function probeProviders(env: NodeJS.ProcessEnv = process.env, run: Runner = defaultRun): Promise<Probe[]> {

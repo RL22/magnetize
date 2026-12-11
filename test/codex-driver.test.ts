@@ -1,4 +1,4 @@
-// Codex must never be able to write the data folder: the driver runs `dialed run` and hands Codex copies.
+// Codex must never be able to write the data folder: the driver runs `magnetize run` and hands Codex copies.
 import { beforeAll, expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,7 +12,7 @@ import { newStory } from './helpers';
 const DRIVER = resolve(import.meta.dir, '../src/codex-driver.ts');
 let bin: string;
 beforeAll(() => {
-  bin = mkdtempSync(join(tmpdir(), 'dialed-codex-bin-'));
+  bin = mkdtempSync(join(tmpdir(), 'magnetize-codex-bin-'));
   writeFileSync(join(bin, 'codex'), `#!/bin/sh
 pwd -P > "$SEEN"
 ls -A >> "$SEEN"
@@ -32,7 +32,7 @@ esac
 
 function drive(mode = '') {
   const story = newStory();
-  const seen = join(mkdtempSync(join(tmpdir(), 'dialed-seen-')), 'seen');
+  const seen = join(mkdtempSync(join(tmpdir(), 'magnetize-seen-')), 'seen');
   const material = join(storyDir(story.root, story.storyId), 'kit.json');
   const result = spawnSync(process.execPath, [DRIVER, story.root, story.storyId], {
     encoding: 'utf8',
@@ -77,7 +77,7 @@ test('codex is launched with only its scratch folder writable and no user tools'
 });
 
 const env = (extra: Record<string, string>) => ({ ...process.env, PATH: `${bin}:${process.env.PATH}`, ...extra });
-const seenFile = () => join(mkdtempSync(join(tmpdir(), 'dialed-seen-')), 'seen');
+const seenFile = () => join(mkdtempSync(join(tmpdir(), 'magnetize-seen-')), 'seen');
 
 test.each(['fail', 'symlink'])('a reviewer comment stays unread after a %s turn', (mode) => {
   const { root, storyId } = newStory();
@@ -97,7 +97,7 @@ test('a comment is marked read after a good turn', () => {
 });
 
 test('a scratch folder swapped for a link is refused', () => {
-  const outside = mkdtempSync(join(tmpdir(), 'dialed-outside-'));
+  const outside = mkdtempSync(join(tmpdir(), 'magnetize-outside-'));
   writeFileSync(join(outside, 'plan.md'), 'someone else\n');
   const { root, storyId } = newStory();
   const seen = seenFile();

@@ -169,7 +169,7 @@ export async function kitImport(kitDir: string, from: string, ask?: (question: s
     const lines = [`${files.length} file(s) in ${from}. No terminal to ask on, so nothing was added. Run one line per file you want:`, ''];
     for (const f of files) {
       const s = suggest(basename(f));
-      lines.push(`${relative(root, f)}  (suggested: ${s.role})`, `  dialed kit add ${kitName} ${JSON.stringify(f)} --as ${s.role}${s.key ? ` --key ${s.key}` : ''}`);
+      lines.push(`${relative(root, f)}  (suggested: ${s.role})`, `  magnetize kit add ${kitName} ${JSON.stringify(f)} --as ${s.role}${s.key ? ` --key ${s.key}` : ''}`);
     }
     lines.push('', 'roles: brand-asset, default-image (needs --key), template, one-off, skip');
     return lines.join('\n');

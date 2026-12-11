@@ -135,7 +135,7 @@ test('overriding a slot the kit locks is a BLOCK finding on that variant only', 
   expect(checkSpec(open.find((s) => s.jobId === b.jobId)!, material, kit, storyText).filter((f) => f.sev === 'BLOCK')).toEqual([]);
 });
 
-test('dialed run reports which variants of a set got a new version', () => {
+test('magnetize run reports which variants of a set got a new version', () => {
   const { root, storyId } = newStory();
   const dir = agentDir(root, storyId, 'claude');
   run(root, storyId, 'claude');

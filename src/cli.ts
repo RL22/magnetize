@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// dialed CLI. No verb approves, confirms, accepts or exports: those are clicks in the review page.
+// magnetize CLI. No verb approves, confirms, accepts or exports: those are clicks in the review page.
 import { strictClaims } from './policy';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -21,27 +21,27 @@ const PKG = resolve(import.meta.dir, '..');
 const root = process.env.DIALED_ROOT || join(PKG, 'data');
 const LABEL = 'Unofficial concept';
 const SLASH_VERBS = ['ingest', 'shape', 'next', 'draft', 'vary', 'sharpen', 'distill', 'clarify', 'tailor', 'adapt', 'check', 'critique', 'preview', 'export', 'stats', 'canon'];
-const USAGE = `dialed (${LABEL})
-usage: dialed [brand inspect --html <file> --site <https-url> | init <name> [--brand <name>] [--site <https-url>] [--primary <hex>] [--logo <png>] | create "<request>" | create --stdin | create --file <request.json> | serve | story add <file|-> | candidate <story> "<text>" | run <story> | kit new <name> | kit check [name] | kit add <kit> <file> --as <role> | kit import <kit> <dir> | kit guide <kit> <file|https-url> | review <story> [claude|codex] | doctor | tool <story> <id> [args...] | stats | pin <verb>]`;
+const USAGE = `magnetize (${LABEL})
+usage: magnetize [brand inspect --html <file> --site <https-url> | init <name> [--brand <name>] [--site <https-url>] [--primary <hex>] [--logo <png>] | create "<request>" | create --stdin | create --file <request.json> | serve | story add <file|-> | candidate <story> "<text>" | run <story> | kit new <name> | kit check [name] | kit add <kit> <file> --as <role> | kit import <kit> <dir> | kit guide <kit> <file|https-url> | review <story> [claude|codex] | doctor | tool <story> <id> [args...] | stats | pin <verb>]`;
 
 class Usage extends Error {}
 const fail = (message: string): never => { throw new Error(message); };
 
 function inbox() {
   const ids = listStoryIds(root);
-  const lines = [`dialed inbox · ${LABEL}`, ''];
-  if (!ids.length) lines.push('no stories yet', 'next: dialed story add <file>');
+  const lines = [`magnetize inbox · ${LABEL}`, ''];
+  if (!ids.length) lines.push('no stories yet', 'next: magnetize story add <file>');
   for (const id of ids) {
     const assets = storyAssets(root, id);
     const approved = assets.filter((a) => a.approved).length;
     const confirmed = isConfirmed(root, id) || !strictClaims();
     const next = !confirmed ? 'open the review page and confirm the story'
-      : !assets.length ? `dialed run ${id}`
+      : !assets.length ? `magnetize run ${id}`
       : approved < assets.length ? 'review and approve in the review page'
       : 'export from the review page';
     lines.push(`${id} · ${confirmed ? 'confirmed' : 'not confirmed'} · ${assets.length} assets · ${approved} approved · next: ${next}`);
   }
-  if (ids.length) lines.push('', 'review page: dialed serve');
+  if (ids.length) lines.push('', 'review page: magnetize serve');
   return lines.join('\n');
 }
 
@@ -113,7 +113,7 @@ async function main(argv: string[]): Promise<number> {
       else if (existsSync(file)) text = readFileSync(file, 'utf8');
       else return fail(`no such file: ${file}`);
       const { storyId, material } = addStory(root, process.env.USER || 'local', { text, filename: file === '-' ? undefined : basename(file) });
-      console.log(`added ${storyId} · ${material.numbers.length} numbers · ${material.quotes.length} quotes\nnext: dialed serve, then confirm in the review page`);
+      console.log(`added ${storyId} · ${material.numbers.length} numbers · ${material.quotes.length} quotes\nnext: magnetize serve, then confirm in the review page`);
       return 0;
     }
     case 'candidate': {
@@ -134,11 +134,11 @@ async function main(argv: string[]): Promise<number> {
       const [action, name] = rest;
       if (action === 'new' && name) {
         const dir = newKit(name);
-        console.log(`created ${dir} from the sample kit\nedit: kit.json, tokens.json, theme.css, assets/ (tokens) · rules/, sources/ (rules) · templates/, styles/ (templates) · playbooks/ (playbooks)\nnext: dialed kit check ${name}, then DIALED_KIT=${name} dialed serve`);
+        console.log(`created ${dir} from the sample kit\nedit: kit.json, tokens.json, theme.css, assets/ (tokens) · rules/, sources/ (rules) · templates/, styles/ (templates) · playbooks/ (playbooks)\nnext: magnetize kit check ${name}, then DIALED_KIT=${name} magnetize serve`);
         return 0;
       }
       if (action === 'add') {
-        // dialed kit add <kit> <file> --as brand-asset|default-image|template|one-off|skip [--key <image-key>]
+        // magnetize kit add <kit> <file> --as brand-asset|default-image|template|one-off|skip [--key <image-key>]
         const [, kitName, file, ...flags] = rest;
         const { kitAdd, ROLES } = await import('./kit-add');
         const as = flags[0] === '--as' ? flags[1] : undefined, key = flags[2] === '--key' ? flags[3] : undefined;
@@ -148,7 +148,7 @@ async function main(argv: string[]): Promise<number> {
         return 0;
       }
       if (action === 'import') {
-        // dialed kit import <kit> <dir>: asks per file on a terminal; with no terminal, lists files and the kit add line for each.
+        // magnetize kit import <kit> <dir>: asks per file on a terminal; with no terminal, lists files and the kit add line for each.
         const [, kitName, from] = rest;
         if (!kitName || !from) throw new Usage();
         const { kitImport } = await import('./kit-add');
@@ -156,7 +156,7 @@ async function main(argv: string[]): Promise<number> {
         return 0;
       }
       if (action === 'guide') {
-        // dialed kit guide <kit> <file|https-url>: saves the brand or style guide text to sources/guide.md in the kit.
+        // magnetize kit guide <kit> <file|https-url>: saves the brand or style guide text to sources/guide.md in the kit.
         const [, kitName, src] = rest;
         if (!kitName || !src) throw new Usage();
         const { kitGuide } = await import('./kit-guide');
@@ -178,7 +178,7 @@ async function main(argv: string[]): Promise<number> {
       return rows.some((r) => !r.ok && r.tool.tier !== 'mlx') || !sandboxStatus().ok ? 1 : 0;
     }
     case 'tool': {
-      // dialed tool <story> <id> [args...]: runs an allowlisted loadout binary inside the writer's own folders.
+      // magnetize tool <story> <id> [args...]: runs an allowlisted loadout binary inside the writer's own folders.
       const [storyId, id, ...args] = rest;
       if (!storyId || !id) throw new Usage();
       readMaterial(root, storyId);
@@ -191,7 +191,7 @@ async function main(argv: string[]): Promise<number> {
       return r.code;
     }
     case 'review': {
-      // dialed review <story> [claude|codex]: run the advisory second opinion now.
+      // magnetize review <story> [claude|codex]: run the advisory second opinion now.
       const [storyId, agent = 'claude'] = rest;
       if (!storyId || !['claude', 'codex'].includes(agent)) throw new Usage();
       readMaterial(root, storyId);
@@ -210,7 +210,7 @@ async function main(argv: string[]): Promise<number> {
       const path = join(process.cwd(), '.claude/commands', `${name}.md`);
       if (existsSync(path)) return fail(`${path} already exists; not overwritten`);
       mkdirSync(join(process.cwd(), '.claude/commands'), { recursive: true });
-      writeFileSync(path, `/dialed ${name} $ARGUMENTS\n`);
+      writeFileSync(path, `/magnetize ${name} $ARGUMENTS\n`);
       console.log(`wrote ${path}`);
       return 0;
     }

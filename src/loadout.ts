@@ -1,5 +1,5 @@
 // The writer agents' tool allowlist. loadout.json lists what exists; only agent:true binaries may be run by a
-// writer, through `dialed tool`. Code enforces the rules: no shell, paths confined to given folders, no secrets
+// writer, through `magnetize tool`. Code enforces the rules: no shell, paths confined to given folders, no secrets
 // in the environment, a time and output cap. The model's own permission settings are not the boundary.
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
@@ -115,6 +115,6 @@ export async function spawnConfined(bin: string, args: string[], { cwd, allowed,
 export const formatDoctor = (rows: Status[], sandbox = sandboxStatus()) =>
   [`${sandbox.ok ? 'ok     ' : 'MISSING'} sandbox ${sandbox.note}`, ...rows.map((r) => `${r.ok ? 'ok     ' : 'MISSING'} ${r.tool.tier.padEnd(5)} ${r.tool.id.padEnd(12)} ${r.tool.purpose} · ${r.note}`)].join('\n');
 
-// Rows for `dialed doctor`: which accounts dialed can see, and what each reviewer would use.
+// Rows for `magnetize doctor`: which accounts magnetize can see, and what each reviewer would use.
 export const formatReviewerRows = (probes: Probe[]) =>
   probes.map((p) => `${p.action === 'ready' ? 'ok     ' : 'MISSING'} review ${p.provider.padEnd(7)} ${p.note}`).join('\n');

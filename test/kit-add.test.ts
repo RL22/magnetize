@@ -102,7 +102,7 @@ test('import without a terminal prints the kit add line for each file and change
   const { kit, src } = setup();
   put(src, 'logo-main.png', 'x'); put(src, 'hero.jpg', 'x'); put(src, 'page.html', 'x'); put(src, '.hidden.png', 'x'); put(src, 'notes.txt', 'x');
   const out = await kitImport(kit, src);
-  expect(out).toContain('dialed kit add kit ');
+  expect(out).toContain('magnetize kit add kit ');
   expect(out).toMatch(/logo-main\.png"? --as brand-asset/);
   expect(out).toMatch(/hero\.jpg"? --as default-image --key <image-key>/);
   expect(out).toMatch(/page\.html"? --as template/);

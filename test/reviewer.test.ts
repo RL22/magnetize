@@ -175,7 +175,7 @@ test('environment is scrubbed and cwd is an empty temp dir', async () => {
   delete process.env.SUPER_SECRET_TOKEN;
   expect(Object.keys(calls[0].env)).not.toContain('SUPER_SECRET_TOKEN');
   expect(scrubbedEnv('codex', '/w', { PATH: 'p', HOME: 'h', AWS_SECRET: 'x', OPENAI_API_KEY: 'k' })).toEqual({ PATH: 'p', HOME: 'h', TMPDIR: '/w', OPENAI_API_KEY: 'k' });
-  expect(calls[0].cwd).toContain('dialed-review-');
+  expect(calls[0].cwd).toContain('magnetize-review-');
 });
 
 test('reviewer commands are read-only with no tools', () => {
@@ -190,7 +190,7 @@ test('reviewer commands are read-only with no tools', () => {
 
 // Fake reviewer CLI on PATH, run through the real spawn path.
 function fakeCli(name: string, body: string) {
-  const bin = mkdtempSync(join(tmpdir(), 'dialed-fakecli-'));
+  const bin = mkdtempSync(join(tmpdir(), 'magnetize-fakecli-'));
   writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
   chmodSync(join(bin, name), 0o755);
   process.env.PATH = `${bin}:${process.env.PATH}`;

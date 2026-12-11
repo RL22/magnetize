@@ -44,7 +44,7 @@ describe('collectCampaignTraces', () => {
         exit: 1,
         findings: [{ sev: 'BLOCK', jobId: 'job-01', slot: 'headline', line: 12, message: 'banned word' }],
         ms: 140,
-        next: 'next: edit copy.md, then run dialed run again',
+        next: 'next: edit copy.md, then run magnetize run again',
         diff: { 'copy.md': '-headline: Revolutionary care\n+headline: Calmer handoffs' },
       }),
       JSON.stringify({

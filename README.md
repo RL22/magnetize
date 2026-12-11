@@ -2,7 +2,7 @@
 
 AI-agent tool that turns one customer story into a checked set of on-brand assets. Agents edit copy. A human approves in the browser.
 
-The binary name is `magnetize`. The CLI usage text still prints `dialed` until a follow-up rename. Do not treat that string as the install name.
+The command name is `magnetize` (`bun src/cli.ts`, or the `magnetize` bin after install).
 
 ## Install
 

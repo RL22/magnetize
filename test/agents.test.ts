@@ -8,7 +8,7 @@ import { newStory } from './helpers';
 
 // Fake CLIs: append a marker to plan.md in cwd; "hang" mode also leaves a grandchild running.
 beforeAll(() => {
-  const bin = mkdtempSync(join(tmpdir(), 'dialed-bin-'));
+  const bin = mkdtempSync(join(tmpdir(), 'magnetize-bin-'));
   for (const name of ['claude', 'codex']) {
     writeFileSync(join(bin, name), `#!/bin/sh
 echo "<!-- $DIALED_AGENT -->" >> plan.md

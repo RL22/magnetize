@@ -55,7 +55,7 @@ export function stats(root: string): Stats {
 
 export function formatStats(s: Stats): string {
   const agents = (a: StoryStats['byAgent']) => AGENTS.map((n) => `${n} ${a[n].approved} approved/${a[n].agentCalls} calls/${a[n].blockRounds} BLOCK`).join(' · ');
-  const lines = ['Unofficial concept · dialed stats', ''];
+  const lines = ['Unofficial concept · magnetize stats', ''];
   if (!s.stories.length) lines.push('no stories yet');
   for (const r of s.stories) {
     lines.push(`${r.storyId}: ${r.minutes === null ? 'not approved yet' : `${r.minutes} min`} · ${r.approved} approved · ${r.agentCalls} agent calls · ${r.blockRounds} BLOCK rounds`, `  ${agents(r.byAgent)}`);

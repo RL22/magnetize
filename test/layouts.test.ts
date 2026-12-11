@@ -78,7 +78,8 @@ test('the writer prompt points at a writer guide that names every layout', async
 
 test('kit intake guide covers the guide question, the per-file roles and the CLI fallback', () => {
   const g = readFileSync(new URL('../skills/magnetize/references/kit-intake.md', import.meta.url), 'utf8');
-  for (const t of ['AskUserQuestion', 'dialed kit guide', '--as brand-asset', '--as default-image', '--as template', '--as one-off', 'dialed kit import']) expect(g).toContain(t);
+  for (const t of ['magnetize kit guide', '--as brand-asset', '--as default-image', '--as template', '--as one-off', 'magnetize kit import']) expect(g).toContain(t);
+  expect(g).not.toContain('AskUserQuestion');
   expect(g).not.toMatch(/\bpacks?\b/i);
   expect(readFileSync(new URL('../skills/magnetize/SKILL.md', import.meta.url), 'utf8')).toContain('references/kit-intake.md');
 });

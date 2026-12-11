@@ -1,4 +1,4 @@
-// Fake headless agent: follows `dialed run` like a real one, using fixture copy.
+// Fake headless agent: follows `magnetize run` like a real one, using fixture copy.
 // Its first draft carries one invented figure, so every story shows BLOCK then fix.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -8,14 +8,14 @@ import { readMaterial } from '../../../src/source';
 
 const agent = process.env.DIALED_AGENT!;
 const root = process.env.DIALED_ROOT!;
-const prompt = process.argv.find((a) => a.includes('dialed writer'))!;
+const prompt = process.argv.find((a) => a.includes('magnetize writer'))!;
 const storyId = /for story ([a-z0-9-]+)\./.exec(prompt)![1];
 const cli = resolve(import.meta.dir, '../../../src/cli.ts');
 const BAD = 'body: Charting time fell by 99%.';
 const edit = (file: string, change: (s: string) => string) => writeFileSync(file, change(readFileSync(file, 'utf8')));
 
-// Codex gets the `dialed run` output in its prompt and takes one step; Claude runs it itself.
-const [, given] = prompt.split('--- dialed output ---\n');
+// Codex gets the `magnetize run` output in its prompt and takes one step; Claude runs it itself.
+const [, given] = prompt.split('--- magnetize output ---\n');
 
 function step(stdout: string) {
   if (stdout.includes('comments from the reviewer')) {

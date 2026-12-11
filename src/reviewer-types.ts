@@ -4,7 +4,7 @@ export type Provider = (typeof PROVIDERS)[number];
 export const KINDS = ['support', 'voice', 'hook', 'redundancy', 'consistency', 'fit'] as const;
 export type Kind = (typeof KINDS)[number];
 
-// What dialed can see about one provider on this computer. Never holds a secret value.
+// What magnetize can see about one provider on this computer. Never holds a secret value.
 export type Probe = {
   provider: Provider;
   installed: boolean;

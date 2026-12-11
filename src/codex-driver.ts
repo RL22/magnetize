@@ -1,5 +1,5 @@
 // Runs the Codex writer without giving Codex the data folder. This process is trusted and calls
-// `dialed run` itself. Each Codex turn works on copies of plan.md and copy.md in a throwaway folder,
+// `magnetize run` itself. Each Codex turn works on copies of plan.md and copy.md in a throwaway folder,
 // the only place its sandbox can write; only those two come back, and only as plain files.
 import { spawn } from 'node:child_process';
 import { closeSync, constants, fstatSync, lstatSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs';
@@ -49,7 +49,7 @@ const codex = (work: string, prompt: string) => new Promise<string | number>((re
 });
 
 async function turn(storyId: string, dir: string, output: string, stopped: () => boolean): Promise<void> {
-  const work = realpathSync(mkdtempSync(join(tmpdir(), 'dialed-codex-')));
+  const work = realpathSync(mkdtempSync(join(tmpdir(), 'magnetize-codex-')));
   const made = lstatSync(work);
   try {
     const names = FILES.filter((f) => existsSync(join(dir, f)));

@@ -1,5 +1,5 @@
 {
-  "$comment": "Global tool list for the writer agents and intake. tier core = npm modules (bun install); heavy = binaries (dialed doctor checks them); mlx = Apple silicon only. agent:true tools may be run by a writer through `dialed tool`, on files inside its own folders, with no shell and no network.",
+  "$comment": "Global tool list for the writer agents and intake. tier core = npm modules (bun install); heavy = binaries (magnetize doctor checks them); mlx = Apple silicon only. agent:true tools may be run by a writer through `magnetize tool`, on files inside its own folders, with no shell and no network.",
   "limits": {
     "timeoutSeconds": 60,
     "maxOutputBytes": 1048576
