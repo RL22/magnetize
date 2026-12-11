@@ -645,6 +645,7 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
         material: readMaterial(root, current.storyId),
         inherited: readSetSlots(copyBefore, spec?.set),
         brandStatIds: kit.brandSources.map((s) => s.id),
+        defaultImages: defaultImages(kit),
       });
     } catch (err) {
       throw new HttpError(409, err instanceof Error ? err.message : String(err));

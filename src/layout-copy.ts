@@ -16,6 +16,8 @@ export type RetargetInput = {
   /** Values the job's `## set <name>` block supplies; checked but never written into the variant. */
   inherited?: Record<string, string>;
   brandStatIds?: string[];
+  /** Kit default image keys. An image slot seeds default:<key> so a layout click can render. */
+  defaultImages?: Record<string, string>;
 };
 
 export type RetargetResult = {
@@ -83,7 +85,23 @@ function readStash(body: string): Record<string, string> {
 }
 
 /** Facts can be looked up; prose cannot. Only the former are seeded. */
-function seedFor(def: SlotDef, material: RetargetInput['material'], brandStatIds: string[]): string {
+function imageKey(def: SlotDef, images: Record<string, string>): string {
+  const keys = Object.keys(images);
+  if (!keys.length) return '';
+  const prefer = (pred: (key: string) => boolean) => keys.find(pred);
+  const avatar = /avatar/i.test(def.name);
+  const key = avatar
+    ? prefer((k) => /avatar/i.test(k)) ?? prefer((k) => k.startsWith('lifestyle-')) ?? keys[0]
+    : prefer((k) => k.startsWith('product-')) ?? prefer((k) => k.startsWith('lifestyle-')) ?? keys[0];
+  return key ? 'default:' + key : '';
+}
+
+function seedFor(
+  def: SlotDef,
+  material: RetargetInput['material'],
+  brandStatIds: string[],
+  images: Record<string, string>,
+): string {
   if (def.kind === 'quote-id') return material.quotes[0]?.id ?? '';
   if (def.kind === 'number-id') {
     const indexed = /^stat(\d)$/.exec(def.name);
@@ -93,6 +111,7 @@ function seedFor(def: SlotDef, material: RetargetInput['material'], brandStatIds
   }
   if (def.kind === 'brand-stat') return brandStatIds[0] ?? '';
   if (def.kind === 'url') return material.urls?.[0] ?? '';
+  if (def.kind === 'image') return imageKey(def, images);
   return '';
 }
 
@@ -156,7 +175,7 @@ export function retargetCopySection(input: RetargetInput): RetargetResult {
       restored.push(def.name);
       continue;
     }
-    const seed = seedFor(def, material, input.brandStatIds ?? []);
+    const seed = seedFor(def, material, input.brandStatIds ?? [], input.defaultImages ?? {});
     if (seed) {
       values[def.name] = seed;
       seeded.push(def.name);

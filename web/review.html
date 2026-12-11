@@ -663,6 +663,18 @@
       }
     });
 
+    function campaignLabel(s) {
+      const goal = String(s.goal || '').trim();
+      let title = String(s.title || '').trim();
+      const kitWords = String(s.kit || '').replace(/-/g, ' ');
+      if (kitWords) {
+        const escaped = kitWords.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        title = title.replace(new RegExp('^' + escaped + '\\s+', 'i'), '');
+      }
+      if (/platform|clinical documentation|interest-free|ambient clinical/i.test(title) && goal) title = goal;
+      return title || goal || s.storyId;
+    }
+
     async function loadStories() {
       try {
         const stories = await apiFetch('/api/stories');
@@ -683,7 +695,7 @@
           return;
         }
         select.innerHTML = cachedStories
-          .map((s) => `<option value="${esc(s.storyId)}">${esc(s.title || s.storyId)}${s.kit ? ` (${esc(s.kit)})` : ''}</option>`)
+          .map((s) => `<option value="${esc(s.storyId)}">${esc(campaignLabel(s))}</option>`)
           .join('');
         if (!currentStoryId || !cachedStories.some((s) => s.storyId === currentStoryId)) {
           currentStoryId = cachedStories[0].storyId;

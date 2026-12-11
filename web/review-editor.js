@@ -744,10 +744,6 @@ export function mountDirectEditor(options) {
           outline: 2px solid #18181b !important;
           outline-offset: 2px;
         }
-        [data-slot][data-mag-overflow="true"] {
-          outline: 2px dashed #dc2626 !important;
-          outline-offset: 2px;
-        }
         [data-media-slot], [data-primitive="MediaSlot"] {
           cursor: pointer;
           transition: outline-color 120ms ease;
