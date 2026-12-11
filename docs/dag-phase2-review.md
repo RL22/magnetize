@@ -1,5 +1,7 @@
 # `/map-graph` DAG — Magnetize Phase 2: `/review` End-to-End Implementation
 
+> Historical plan. Kit names here were scrubbed. Those kits are not in this repo. The tracked kit is `brand-kit/sample`.
+
 ## Step 1: Goal & Output Contract
 
 - **Core Objective:** Implement the Phase 2 `/review` workflow ([phase-2-review-prd.md](phase-2-review-prd.md)) so marketers transition seamlessly from `/onboarding` → `/review?kit=<slug>&new=1`, run live generation or bridge handoff, approve `plan.md`, perform linked-set-safe slot edits, and approve/export with strict hash integrity.

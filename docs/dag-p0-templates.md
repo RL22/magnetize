@@ -1,5 +1,7 @@
 # `/map-graph` DAG — P0 Template Schema (`slots` / `layers` / `layouts`)
 
+> Historical plan. Kit names here were scrubbed. Those kits are not in this repo. The tracked kit is `brand-kit/sample`.
+
 ## Step 1: Goal & Output Contract
 
 - **Core Objective:** Implement the declarative `slots / layers / layouts` template schema ([template-schema.md](template-schema.md)) across `src/kit.ts`, `src/check.ts`, `src/plan.ts`, `og-card` (5 layouts × 4 surfaces), and `post-card` (`surface` + `avatar`), unlocking media-driven visual variations automatically per brand kit.

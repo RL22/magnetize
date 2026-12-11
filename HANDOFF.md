@@ -1,15 +1,16 @@
-# Magnetize — Build Handoff (Updated 2026-12-08)
+# Magnetize — Build Handoff (Updated 2026-12-10)
 
 Read [PVD.md](PVD.md), [AGENTS.md](AGENTS.md), and [CONTEXT.md](CONTEXT.md) first.
 
-## Demo Readiness (2026-12-08)
+## Demo Readiness (2026-12-10)
 
-- **Verification harness (Tier 0):** `bun run e2e` audits all four real kits (`northstar-clinic`, `northstar-labs`, `northstar`, `northstar`) — kit check, tokens, fonts, logo, voice, manifest, animated-role rule, gate, smoke render per family, one-pager size, and API probes against **copies** in a temp `MAGNETIZE_HOME`. Report → `reports/e2e-matrix.md` (gitignored).
-- **Demo run (Tier 2/3):** `bun run e2e:demo -- --kit northstar --agent codex --fresh --with-one-pager` generates a real campaign, screenshots `/review`, approves, exports, and verifies the one-pager PDF. Story id is stable (`alhh-83cbfd`) because it comes from the fixture text.
+- **Tracked kit:** `brand-kit/sample` is the only kit in this repo. Other kits on a local machine are gitignored and are not part of this tree.
+- **Verification harness (Tier 0):** `bun run e2e` audits `sample` unless you pass `--kits`. It checks tokens, logo, voice, manifest, the animated-role rule, the gate, and a smoke render per family, against a copy in a temp `MAGNETIZE_HOME`. Report → `reports/e2e-matrix.md` (gitignored).
+- **Demo run (Tier 2/3):** `bun run e2e:demo -- --kit sample --agent codex --fresh` generates a campaign, screenshots `/review`, approves, and exports. `sample` has no one-pager.
 - **Media pipeline:** curation is a background job (`202` + poll, per-batch progress, whole library, no cap) auto-queued at the end of extraction and on uploads; `/media` exposes a slot-ready gate (**20 counted** across product 6 · lifestyle 6 · decoration 4 · client.logo 2 · employee.avatar 2; `og:image` is captured as template refs and never counted) and **Find missing assets** sitemap discovery. The gate is advisory: gaps are recorded in `media-gaps.json` with `acknowledged: true|false`, never a hard block.
 - **Demo plan + script:** [docs/dag-demo-e2e.md](docs/dag-demo-e2e.md), [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md).
 - **Known blocker:** the `claude` CLI session expired on this machine and cannot be renewed non-interactively (`claude auth login`). `codex` works; the harness defaults to it.
-- **One-pager** exists only in `northstar`; it exports PNG **and** a native-size PDF (1275×1650).
+- **One-pager** is not in `brand-kit/sample`. Do not promise a PDF from the tracked kit.
 
 ## Current State (All Core MVP Steps Shipped & Merged on `main`)
 - **Tech Stack (Locked):** Bun (`bun test`), TypeScript (`strict: true`, `noEmit: true`), Basecoat UI (zero React/Vite), `playwright-core`, `unpdf`, `@anthropic-ai/sandbox-runtime`.
@@ -25,14 +26,11 @@ Read [PVD.md](PVD.md), [AGENTS.md](AGENTS.md), and [CONTEXT.md](CONTEXT.md) firs
    - `/onboarding`: 3-step gated wizard (`1. Scan → 2. Review Brand → 3. Approve`) with inline validation, 10-color palette, captured media grid, Brand Guide PDF upload, template inbox upload, Brand Identity Specimen, 8/8 completeness gate, and 5-format smoke proof.
    - `/review`: Collapsible intake (Source + dynamic kit ICP Audience + Goal), formatted copy cards, Quick Edit inline copy endpoint, advisory critic notes, `Needs Review` / `Ready` / `Approved` badges, page-only approval, and bundle export.
 6. **Agent Roster (`agents/`):** `brand-extractor.md`, `brand-designer.md`, `copywriter.md`, `brand-critic.md`.
-7. **Benchmark Library (`test-co-lib/`):** 4 ICM-compliant real brand kits (`harbor/`, `keel/`, `lumen/`, `northwind/`), `ads-teardown.md`, and 12 agency-grade rendered PNGs.
-8. **Product Architecture Diagram:** [docs/architecture-diagram.html](docs/architecture-diagram.html).
+7. **Product Architecture Diagram:** [docs/architecture-diagram.html](docs/architecture-diagram.html).
 
 ## Immediate Next Steps (See [todos.md](todos.md))
-1. **Demo dry run:** `bun run e2e` → `bun run e2e:demo -- --kit northstar --agent codex --fresh` → follow [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) end to end with the server on `4790`.
+1. **Demo dry run:** `bun run e2e` → `bun run e2e:demo -- --kit sample --agent codex --fresh` → follow [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) end to end with the server on `4790`.
 2. **Post-pilot backlog (`todos.md`):**
-   - Port agency-grade layouts from `test-co-lib/` across all 5 base families (`brand-kit/sample/templates/`).
-   - Add `carousel` and `text` examples to `test-co-lib/`.
    - Consolidate `brand-kit/<company>/` schema (flatten `assets/defaults/` + `styles/post.css`).
    - Add side-by-side Template Inbox promotion UI.
    - Late-stage governance: `vale.sh` prose linting + opt-in `MAGNETIZE_STRICT_CLAIMS=1`.

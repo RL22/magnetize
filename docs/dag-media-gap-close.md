@@ -1,5 +1,7 @@
 # `/map-graph` DAG — Close Media Gaps for Northstar Labs, Northstar, and Northstar
 
+> Historical plan. Kit names here were scrubbed. Those kits are not in this repo. The tracked kit is `brand-kit/sample`.
+
 ## Step 1: Goal & Output Contract
 
 - **Core Objective:** Fill every remaining media-gate deficit in `northstar-labs` (1 client.logo), `northstar` (2 employee.avatar), and `northstar` (4 product, 1 client.logo, 1 employee.avatar) by re-crawling sitemap pages that plausibly hold those asset types, re-curating each library, and proving the gates now pass — without destroying anything the kits already have.

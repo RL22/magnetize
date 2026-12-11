@@ -1,11 +1,6 @@
-# Production Asset Workflows — Reverse-Engineered from 4 B2B Benchmarks
+# Production Asset Workflows
 
-> **Evidence Base:** 32 verified live production images + 8 verbatim text assets captured on 2026-12-05 across **Harbor**, **Keel**, **Lumen**, and **Northwind** covering all 5 Magnetize MVP families (`og-card`, `post-card`, `carousel`, `banner`, `text`).
-
-- [Harbor `prod-examples/README.md`](../test-co-lib/harbor/prod-examples/README.md) — 8 images + 2 text examples
-- [Keel `prod-examples/README.md`](../test-co-lib/keel/prod-examples/README.md) — 8 images + 2 text examples
-- [Lumen `prod-examples/README.md`](../test-co-lib/lumen/prod-examples/README.md) — 8 images + 2 text examples
-- [Northwind `prod-examples/README.md`](../test-co-lib/northwind/prod-examples/README.md) — 8 images + 2 text examples
+These are generalized notes from a review of four B2B ad systems. The source files are not in this repo. Do not look for a benchmark library on disk.
 
 ---
 
@@ -47,7 +42,7 @@ Ranked by impact-to-effort ratio for Magnetize's MVP (`Path A` — copy-only age
 ### P0 — High Impact, Fits Current Architecture Directly
 
 1. **Single-Source "Release Pack" Derivation (`set:<name>` Fact Block + 2× Retina Export)**
-   - *Evidence:* Northwind (`og-2` + `post-2` + `banner-1` + `text`), Harbor (`og-1` + `post-1`), and Lumen (single Sanity master → multi-crop) all derive 3–4 formats from one brief.
+   - *Evidence:* The same brief was cropped into an OG, a post, a banner, and a text asset. One master fed several sizes.
    - *Action:* Add an optional `facts:` block at the top of `copy.md` (`headline`, `release_stamp`, `kpis[]`, `partner_logo`) that propagates across all linked variants in a set, and default Playwright rasterization to `deviceScaleFactor: 2`.
 
 2. **Deterministic `partner_logo` & `customer-spotlight` Presets (`og-card`, `post-card`, `banner`)**
@@ -61,20 +56,20 @@ Ranked by impact-to-effort ratio for Magnetize's MVP (`Path A` — copy-only age
 ### P1 — Medium Effort, Unlocks Tier-1 Product Marketing
 
 4. **Abstracted / Schematic UI Card Templates for `carousel` & `post-card`**
-   - *Evidence:* Lumen's `/intelligence` cards (`Suggestion → Based on 31 requests → Approve`), Northwind's 3-step clinical encounter cards (using synthetic persona `Alex Rivera`), and Keel's before/after UI strips prove B2B teams avoid raw cluttered screenshots.
+   - *Evidence:* Schematic action cards, a 3-step encounter with a synthetic persona, and before/after UI strips. None of these were raw full-screen screenshots.
    - *Action:* Build 2–3 HTML/CSS schematic UI card templates (`ui-action-card`, `ui-before-after`, `ui-checklist-card`) fed purely by structured `copy.md` slots + synthetic persona fixtures in `sources/business.json`.
 
 5. **Zero-Overlay Visual Mode (`overlay: none`) Paired with Companion Social Copy**
-   - *Evidence:* Keel (`post-1/2`, `carousel-1/2`), Harbor (`carousel-1/2`), and Lumen (`og-1`, `post-1`) keep images completely free of baked-in marketing headlines/CTAs, placing copy in the surrounding HTML/social post.
+   - *Evidence:* Several post, carousel, and OG treatments kept the image free of baked-in headlines and CTAs. The copy lived in the surrounding post.
    - *Action:* Allow `post-card` and `carousel` variants to declare `overlay: none` so `src/check.ts` does not require a baked-in headline when a paired `text` variant carries the post copy.
 
 ---
 
 ## 4. Per-Company Highlights & Reference Index
 
-| Company | Signature Production Pattern | Best Reference Assets |
-| :--- | :--- | :--- |
-| **Harbor** | Co-brand `[Partner] + [stripe]` system; 50/50 event split cards; 2× retina ribbed-gradient OGs | `banner-1.png`, `og-2.png`, `text-examples.md` |
-| **Keel** | Edge `/api/og/*` zero-copy lockups; zero-overlay UI-only 16:9 cards; 4-beat `changelog-digest` | `og-1.png`, `carousel-1.png`, `text-examples.md` |
-| **Lumen** | Single Sanity master → multi-crop; schematic 1-step UI carousels; ratio + caveat copy grammar | `carousel-1.jpg`, `og-2.jpg`, `text-examples.md` |
-| **Northwind** | Synchronized 1/2/4-tile "Release Pack" (OG/Post/Banner); synthetic-persona clinical UI carousels | `og-2.png`, `banner-1.png`, `carousel-1.png` |
+| Company | Signature Production Pattern |
+| :--- | :--- |
+| **Harbor** | Co-brand lockup; 50/50 event split cards; 2× retina gradient OGs |
+| **Keel** | Zero-copy lockups; zero-overlay UI-only 16:9 cards; 4-beat `changelog-digest` |
+| **Lumen** | One master cropped to several sizes; schematic 1-step UI carousels; ratio + caveat copy |
+| **Northwind** | Synchronized 1/2/4-tile release pack; synthetic-persona UI carousels |

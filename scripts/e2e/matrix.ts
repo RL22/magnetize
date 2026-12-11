@@ -35,7 +35,7 @@ const flag = (name: string): string | null => {
 const withApi = !args.includes('--no-api');
 const outDir = flag('--out') ?? 'reports';
 // The sample kit is the only one in the repo; a person's test kits live outside git, so pass
-// --kits a,b to audit those (e.g. --kits northstar,northstar-health).
+// --kits a,b to audit local kits that are not in git.
 const requested = (flag('--kits') ?? 'sample').split(',').map((s) => s.trim()).filter(Boolean);
 
 const pass = (detail: string): Cell => ({ status: 'pass', detail });

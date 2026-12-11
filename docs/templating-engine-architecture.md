@@ -1,5 +1,7 @@
 # Magnetize Template Engine v2 — Architecture & Framework Proposal
 
+> Historical plan. Kit names here were scrubbed. Those kits are not in this repo. The tracked kit is `brand-kit/sample`.
+
 - **Status:** Architecture Proposal (RFC)
 - **Target Stack:** Bun + TypeScript (`strict: true`), vanilla HTML/ESM `/review` (`<iframe>` previews), `playwright-core` (2× Retina PNG export), filesystem-backed `brand-kit/<slug>/`.
 - **Hard Invariants Preserved:**

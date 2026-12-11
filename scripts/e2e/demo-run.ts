@@ -1,5 +1,5 @@
 // Tier 2/3 demo run: drives the real review API end to end on one kit, screenshots /review, approves, exports.
-// Run: bun scripts/e2e/demo-run.ts [--kit northstar] [--fixture agency-a] [--timeout 900]
+// Run: bun scripts/e2e/demo-run.ts [--kit sample] [--fixture agency-a] [--timeout 900]
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';

@@ -1,5 +1,7 @@
 # `/map-graph` DAG — Magnetize Demo Readiness: Four-Kit End-to-End Verification
 
+> Historical plan. Kit names here were scrubbed. Those kits are not in this repo. The tracked kit is `brand-kit/sample`.
+
 ## Step 1: Goal & Output Contract
 
 - **Core Objective:** Prove the full Magnetize demo path (kit → media/gate → story → generation → review → approve → export) works against the four real brand kits, fix every blocker it exposes, and leave a one-command harness that can be re-run before any demo.

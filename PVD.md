@@ -16,7 +16,7 @@ The real product is **copywriting and brand consistency at scale**: a lean marke
 
 ## 2. Target Buyer & Operating Model
 
-- **Primary Pilot Persona:** Lean Day-0 Head of Marketing (e.g., a Day-0 head of marketing) prioritizing high-impact hires over in-house production designers.
+- **Primary Pilot Persona:** Lean Day-0 Head of Marketing, prioritizing high-impact hires over in-house production designers.
 - **Agency Boundary:** The external design agency (or brand designer) produces the brand guidelines and master templates once, and is engaged again for net-new asset designs/templates. Day-to-day campaign production runs in-house without breaking the brand.
 - **Compliance & Source Responsibility (MVP):** **No PHI screening in MVP.** The user is solely responsible for providing compliant, permitted source text (public, synthetic, or cleared copy) and editing/approving final copy for compliance.
 
