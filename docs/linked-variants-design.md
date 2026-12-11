@@ -57,7 +57,7 @@ story
 
 The editor keeps its own linked-set model for hand editing. The seam is one-directional and small:
 
-- Review page "Open in editor" for a set sends the resolved variants through the existing create request, which already accepts sets.
+- Not in this release: an editor, an Open in editor action, and a create-request handler. Linked variants stay in `/review`.
 - Editor exports remain unchecked in dev (see the editor-exports-unchecked-in-dev ADR). They are not versions and not approvals.
 - Writing editor edits back into `copy.md` is out of scope. The editor opens a draft; it does not write back.
 

@@ -18,5 +18,5 @@ A variant is a job. A plan line can end in `set:<name>`; `copy.md` holds the sha
 
 ## Limit
 - The editor's own linked sets (`dialed-asset-set.js`) are not connected to the review pipeline, and editor edits are not written back to `copy.md`.
-- Seeding a set from a create request was dropped: a create request feeds only the editor and never creates a story.
+- Seeding a set from a create request was dropped. That path never shipped. There is no editor and no create verb.
 - The page's "Unchanged" detail reflects the last run only; reverting an override from the page is not supported (edit `copy.md`).

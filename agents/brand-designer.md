@@ -55,4 +55,4 @@ You own **visual brand fidelity** in Magnetize. You translate a company's captur
 1. Read `brand-kit/<company>/tokens.json`, `assets/media-manifest.json`, and any reference files in `templates/inbox/`.
 2. Sync `styles/post.css`, `theme.css`, and `assets/logo.svg` via `syncKitTheme()`.
 3. Convert references into slotted `template.html` + `slots.json` inside `templates/inbox/<id>/`. Do not promote them into `src/blueprint.ts`.
-4. Render smoke proofs across all active families and stop — a human must compare side-by-side and click **Promote to Brand Kit** in the browser.
+4. Render smoke proofs across all active families and stop. A human compares them and keeps or edits the template files. There is no Promote button.
