@@ -1,7 +1,9 @@
 {
   "name": "magnetize",
-  "private": true,
   "type": "module",
+  "bin": {
+    "magnetize": "src/cli.ts"
+  },
   "scripts": {
     "test": "bun test ./test",
     "typecheck": "bunx tsc --noEmit",

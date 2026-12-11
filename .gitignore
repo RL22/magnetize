@@ -8,6 +8,7 @@ runs/
 exports/
 data/
 reports/
+.impeccable/
 
 # A root plan written by a tool that planned in the wrong folder; real plans live under
 # data/stories/<id>/agents/<agent>/plan.md.
