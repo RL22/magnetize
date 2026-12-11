@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Magnetize — checked brand assets from any source</title>
-  <meta name="description" content="A local tool for marketing teams that run coding agents. One story in, checked assets out; a person approves the exact version." />
+  <meta name="description" content="For marketing teams whose output demand outgrows headcount. Your agent drafts, your brand kit renders, and you approve the exact version in your browser." />
   <meta property="og:title" content="Magnetize — checked brand assets from any source" />
   <meta property="og:description" content="Agents draft the copy. A person approves the exact version. The app does not post or send." />
   <meta property="og:image" content="https://rl22.github.io/magnetize/share-card.png" />
@@ -174,6 +174,15 @@
     .step code { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: .85em; color: #d9defa; }
     .step a { color: #d9defa; }
 
+    .roles { display: grid; gap: 1rem; grid-template-columns: 1fr; margin-bottom: 1.25rem; }
+    @media (min-width: 640px) { .roles { grid-template-columns: 1fr 1fr; } }
+    .role { border: 1px solid var(--line); border-radius: .9rem; background: #fff; padding: 1rem 1.1rem; }
+    .role .rlabel {
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
+      font-size: .72rem; letter-spacing: .06em; text-transform: uppercase;
+      color: var(--primary); font-weight: 700; margin: 0 0 .45rem;
+    }
+    .role p { margin: 0; font-size: .95rem; color: var(--ink); }
     .terminal { position: relative; background: var(--night-2); border-radius: .8rem; padding: 1rem .9rem; overflow: hidden; }
     #try:target .terminal { outline: 2px solid var(--primary); outline-offset: 4px; }
     .line { display: flex; align-items: center; gap: .75rem; padding: .28rem 0; }
@@ -239,9 +248,9 @@
     <section class="hero wrap">
       <h1>Checked brand assets from any source.</h1>
       <p class="sub">
-        For marketing teams that already run coding agents. Start with notes or a transcript, or
-        have your agent pull the text from a screenshot. Agents draft the copy.
-        <strong>A person approves the exact version.</strong> The app does not post or send.
+        For marketing teams whose output demand grows faster than headcount. Give your agent the
+        story; it drafts the copy, the app renders every asset in your brand's own skin, and
+        <strong>you approve the exact version in your browser.</strong> The app does not post or send.
       </p>
       <div class="cta">
         <a class="btn btn-primary" href="#try">Run it locally</a>
@@ -287,24 +296,34 @@
         <div class="step">
           <p class="num" aria-hidden="true">1</p>
           <h2>Add a story</h2>
-          <p>Notes, a transcript, or text pulled from a screenshot. It does not have to be a customer story.</p>
+          <p>The launch notes, the call transcript, the screenshot from Slack. It does not have to be a customer story.</p>
         </div>
         <div class="step">
           <p class="num" aria-hidden="true">2</p>
           <h2>Agents draft</h2>
-          <p>They write the plan and the copy files, never the templates, and they cannot approve. Drafting runs through your own coding agents on whatever model access you already have; the app itself runs locally with no account.</p>
+          <p>They write the plan and the copy files, never the templates, and they cannot approve. Your kit owns the rendering, so the design never drifts. Drafting runs through your own agents; the app runs locally with no account.</p>
         </div>
         <div class="step">
           <p class="num" aria-hidden="true">3</p>
           <h2>A person approves</h2>
-          <p>The review page runs at <code>127.0.0.1:4790</code>, reachable only on this machine. Nothing exports until you approve the exact version.</p>
+          <p>The review page runs at <code>127.0.0.1:4790</code>, reachable only on this machine. Read every asset, click approve on the exact version, and only then does export unlock.</p>
         </div>
       </div>
     </section>
 
     <section id="try" class="wrap">
       <h2>Run it locally</h2>
-      <p class="lede">You’ll need <a href="https://git-scm.com" target="_blank" rel="noopener">git</a> and <a href="https://bun.sh/docs/installation" target="_blank" rel="noopener">Bun</a> (one install command; macOS or Linux, on Windows use WSL). Open a terminal and paste the four commands below; the <a href="https://github.com/RL22/magnetize/blob/main/examples/source.md" target="_blank" rel="noopener">example story</a> is included.</p>
+      <p class="lede">Two jobs here: a one-time setup for whoever owns your terminal, then a daily loop that never touches one.</p>
+      <div class="roles">
+        <div class="role">
+          <p class="rlabel">You, after setup</p>
+          <p>Give the story to your agent. Review the renders in your browser. Click approve on the exact version. That is the whole loop.</p>
+        </div>
+        <div class="role">
+          <p class="rlabel">Setup, once</p>
+          <p>Four commands (you’ll need <a href="https://git-scm.com" target="_blank" rel="noopener">git</a> and <a href="https://bun.sh/docs/installation" target="_blank" rel="noopener">Bun</a>; macOS or Linux, on Windows use WSL). If that is not your job, hand this section to whoever owns the terminal. The <a href="https://github.com/RL22/magnetize/blob/main/examples/source.md" target="_blank" rel="noopener">example story</a> is included.</p>
+        </div>
+      </div>
       <div class="terminal">
         <div class="line head">
           <span class="dim">4 commands</span>
