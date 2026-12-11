@@ -20,3 +20,6 @@ brand-kit/*
 
 # The directory listing kit is launch copy. It stays local until the listing goes up.
 docs/listing-kit.json
+
+# Internal marketing context. Never in the public tree.
+.agents/

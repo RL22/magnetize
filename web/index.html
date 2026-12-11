@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Magnetize — checked brand assets from any source</title>
-  <meta name="description" content="Local alpha for a B2B SaaS marketing team. Give it notes, a transcript, or a screenshot. A person approves. The app does not post or send." />
+  <meta name="description" content="A local tool for marketing teams that run coding agents. One story in, checked assets out; a person approves the exact version." />
   <meta property="og:title" content="Magnetize — checked brand assets from any source" />
   <meta property="og:description" content="Agents draft the copy. A person approves the exact version. The app does not post or send." />
   <meta property="og:image" content="https://rl22.github.io/magnetize/share-card.png" />
@@ -239,9 +239,9 @@
     <section class="hero wrap">
       <h1>Checked brand assets from any source.</h1>
       <p class="sub">
-        Built for B2B SaaS marketing teams. Give it notes, a brief, a pasted transcript, or a
-        screenshot the model can read. Agents draft the copy. <strong>A person approves the exact
-        version.</strong> The app does not post or send.
+        For marketing teams that already run coding agents. Start with notes or a transcript, or
+        have your agent pull the text from a screenshot. Agents draft the copy.
+        <strong>A person approves the exact version.</strong> The app does not post or send.
       </p>
       <div class="cta">
         <a class="btn btn-primary" href="#try">Run it locally</a>
@@ -252,9 +252,9 @@
     <section class="wrap" aria-labelledby="demo-heading">
       <h2 id="demo-heading">A real render</h2>
       <p class="lede">
-        The review page below is the product: every asset is inspected before anything leaves the
-        machine. One story renders as posts, carousels, web link previews, OG cards, email banners,
-        one-pagers, and written copy. Rendered from the Suki AI sample kit — the names and the skin
+        The review page below is the product. Every asset is inspected before anything can leave
+        the machine. One story renders as posts, carousels, link previews, OG cards, email banners,
+        one-pagers, and written copy. This demo uses the Suki AI sample kit; the names and the skin
         belong to that kit.
       </p>
       <figure class="shot">
@@ -264,7 +264,7 @@
             <img src="demo/review.png" width="1440" height="1000" alt="Magnetize review page for a Suki AI kit, showing an Alder Lantern Home Health stat card ready to approve." />
           </picture>
         </div>
-        <figcaption><b>Campaign review</b> <span class="state">0 of 6 approved · 6 ready (1 flagged). A flagged asset is held for a person's review: export unlocks only after a person approves.</span></figcaption>
+        <figcaption><b>Campaign review</b> <span class="state">0 of 6 approved · 6 ready (1 flagged). A flagged asset waits for review; export unlocks only after a person approves.</span></figcaption>
       </figure>
       <div class="frames">
         <figure class="frame">
@@ -287,24 +287,24 @@
         <div class="step">
           <p class="num" aria-hidden="true">1</p>
           <h2>Add a story</h2>
-          <p>Notes, a brief, a pasted transcript, or a screenshot. It does not have to be a customer story.</p>
+          <p>Notes, a transcript, or text pulled from a screenshot. It does not have to be a customer story.</p>
         </div>
         <div class="step">
           <p class="num" aria-hidden="true">2</p>
           <h2>Agents draft</h2>
-          <p>They write the plan and the copy files, never the templates, and they cannot approve. Drafting runs through your own coding agents on whatever model you already use with them: Magnetize has no account and calls no API of its own.</p>
+          <p>They write the plan and the copy files, never the templates, and they cannot approve. Drafting runs through your own coding agents on whatever model access you already have; the app itself runs locally with no account.</p>
         </div>
         <div class="step">
           <p class="num" aria-hidden="true">3</p>
           <h2>A person approves</h2>
-          <p>The review page runs at <code>127.0.0.1:4790</code> once started; reachable only on your machine. Export unlocks on the approved version.</p>
+          <p>The review page runs at <code>127.0.0.1:4790</code>, reachable only on this machine. Nothing exports until you approve the exact version.</p>
         </div>
       </div>
     </section>
 
     <section id="try" class="wrap">
       <h2>Run it locally</h2>
-      <p class="lede">You’ll need <a href="https://git-scm.com" target="_blank" rel="noopener">git</a> and <a href="https://bun.sh/docs/installation" target="_blank" rel="noopener">Bun</a> (one install command, about 30 seconds; macOS or Linux, on Windows use WSL). Open a terminal, paste the four commands below, and the <a href="https://github.com/RL22/magnetize/blob/main/examples/source.md" target="_blank" rel="noopener">example story</a> is included:</p>
+      <p class="lede">You’ll need <a href="https://git-scm.com" target="_blank" rel="noopener">git</a> and <a href="https://bun.sh/docs/installation" target="_blank" rel="noopener">Bun</a> (one install command; macOS or Linux, on Windows use WSL). Open a terminal and paste the four commands below; the <a href="https://github.com/RL22/magnetize/blob/main/examples/source.md" target="_blank" rel="noopener">example story</a> is included.</p>
       <div class="terminal">
         <div class="line head">
           <span class="dim">4 commands</span>
@@ -329,9 +329,10 @@
       </div>
       <p class="after">
         Then open <code class="port">127.0.0.1:4790</code> in this machine's browser once
-        <code class="port">serve</code> is running; your review page opens there. MIT-licensed.
-        <a href="https://github.com/RL22/magnetize/blob/main/ROADMAP.md" target="_blank" rel="noopener">Roadmap</a>
-        (compiling brand kits from Figma and PDF is next).
+        <code class="port">serve</code> is running; the example story is on your review page.
+        Drafting runs through your coding agent (step 2, above). MIT licensed. Brand-kit
+        compilation from Figma and PDF is planned for v2 on the
+        <a href="https://github.com/RL22/magnetize/blob/main/ROADMAP.md" target="_blank" rel="noopener">roadmap</a>.
       </p>
     </section>
   </main>
