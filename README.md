@@ -6,6 +6,8 @@ Version 0.1.0. This is an alpha. The command name is `magnetize` (`bun src/cli.t
 
 Collaborators: read [ROADMAP.md](ROADMAP.md) before proposing a paid plan.
 
+Product page: https://rl22.github.io/magnetize/
+
 ## Install
 
 ```sh
