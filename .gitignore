@@ -17,3 +17,6 @@ plan.md
 # Local brand kits are onboarding output. Only the sample kit is tracked.
 brand-kit/*
 !brand-kit/sample/
+
+# The directory listing kit is launch copy. It stays local until the listing goes up.
+docs/listing-kit.json
