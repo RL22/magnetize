@@ -2,7 +2,9 @@
 
 AI-agent tool that turns one customer story into a checked set of on-brand assets. Agents edit copy. A human approves in the browser.
 
-Version 0.1.0. The command name is `magnetize` (`bun src/cli.ts`, or the `magnetize` bin after install).
+Version 0.1.0. This is an alpha. The command name is `magnetize` (`bun src/cli.ts`, or the `magnetize` bin after install).
+
+Collaborators: read [ROADMAP.md](ROADMAP.md) before proposing a paid plan.
 
 ## Install
 
