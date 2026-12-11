@@ -202,7 +202,7 @@
       <!-- Stage 3: Master-Detail Split Workspace -->
       <div id="master-detail-wrap" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <aside id="variant-rail-wrap" class="hidden lg:col-span-4 card p-3 space-y-2.5 lg:sticky lg:top-4" aria-label="Campaign variants">
-          <div id="campaign-context-strip" class="hidden flex flex-row flex-nowrap items-center gap-2 overflow-hidden whitespace-nowrap text-xs text-muted-foreground"></div>
+          <div id="campaign-context-strip" class="hidden space-y-1.5 text-xs"></div>
           <div class="flex items-center justify-between gap-2 px-1">
             <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Assets</h3>
             <span id="rail-count" class="text-[11px] text-muted-foreground tabular-nums">0</span>
@@ -946,11 +946,10 @@
       const brandLabel = activeKitName || view.brandKitSlug || activeKitSlug || 'Active Brand';
       const audience = view.brief?.audience ? String(view.brief.audience).trim() : '';
       const goal = view.brief?.goal ? String(view.brief.goal).trim() : '';
-      const parts = [`<strong class="text-foreground font-semibold whitespace-nowrap">${esc(brandLabel)}</strong>`];
-      if (audience) parts.push(`<span class="whitespace-nowrap"><strong class="text-foreground font-medium">Audience:</strong> ${esc(audience)}</span>`);
-      if (goal) parts.push(`<span class="whitespace-nowrap"><strong class="text-foreground font-medium">Goal:</strong> ${esc(goal)}</span>`);
-      strip.innerHTML = parts.join('<span aria-hidden="true" class="shrink-0 text-muted-foreground/60">·</span>');
-      strip.title = [brandLabel, audience && `Audience: ${audience}`, goal && `Goal: ${goal}`].filter(Boolean).join(' · ');
+      const meta = [];
+      if (audience) meta.push(`<div class="min-w-0 flex-1"><div class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Audience</div><div class="text-xs text-foreground break-words">${esc(audience)}</div></div>`);
+      if (goal) meta.push(`<div class="min-w-0 flex-1"><div class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Goal</div><div class="text-xs text-foreground break-words">${esc(goal)}</div></div>`);
+      strip.innerHTML = `<p class="text-sm font-semibold text-foreground leading-tight">${esc(brandLabel)}</p>${meta.length ? `<div class="flex flex-row flex-wrap gap-x-4 gap-y-2">${meta.join('')}</div>` : ''}`;
       strip.classList.remove('hidden');
     }
 
