@@ -1,6 +1,6 @@
 // Review page and its API. Loopback only. Every human decision (confirm, accept, approve, export) lives here.
 import { strictClaims } from './policy';
-import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { appendEvent, readEvents } from './store';
 import { addStory, confirm, isConfirmed, readMaterial, storyDir } from './source';
@@ -237,6 +237,37 @@ function restoreJobState(snapshots: JobStateSnapshot): void {
   for (const { path, text } of snapshots) writeFileSync(path, text);
 }
 
+// Hash of the last rendered version after current.json is nulled. Prefer the hash recorded in
+// version.created when that versions/<hash> directory is still on disk (the hash stored before
+// the nulling). Otherwise the newest versions/<hash> directory, never the null current hash.
+function previousVersionHash(root: string, storyId: string, jobId: string): string | null {
+  const versions = join(jobDir(root, jobId), 'versions');
+  if (!existsSync(versions)) return null;
+  const dirs: { hash: string; mtime: number }[] = [];
+  for (const name of readdirSync(versions)) {
+    if (!/^[0-9a-f]{16}$/.test(name)) continue;
+    const full = join(versions, name);
+    try {
+      const st = statSync(full);
+      if (!st.isDirectory() || !existsSync(join(full, 'source', 'spec.json'))) continue;
+      dirs.push({ hash: name, mtime: st.mtimeMs });
+    } catch {
+      continue;
+    }
+  }
+  if (!dirs.length) return null;
+  const present = new Set(dirs.map((d) => d.hash));
+  const events = readEvents(storyDir(root, storyId)) as Array<{ type?: string; data?: { jobId?: string; hash?: string } }>;
+  for (let i = events.length - 1; i >= 0; i--) {
+    const hash = events[i].data?.hash;
+    if (events[i].type === 'version.created' && events[i].data?.jobId === jobId && typeof hash === 'string' && present.has(hash)) {
+      return hash;
+    }
+  }
+  dirs.sort((a, b) => b.mtime - a.mtime || (a.hash < b.hash ? 1 : -1));
+  return dirs[0].hash;
+}
+
 function storyView(ctx: Ctx, id: string) {
   const { root } = ctx;
   const dir = storyDir(root, id);
@@ -284,10 +315,12 @@ function storyView(ctx: Ctx, id: string) {
       const bannedWords = (kit.rules?.patterns ?? []).map((p) => p.pattern).filter(Boolean);
       const allowedUrls = [...new Set([...kit.claims.allowedUrls, ...material.urls])];
       return rawAssets.map((a) => {
-        const version = a.hash ? readVersion(root, a.jobId, a.hash) : null;
+        const staleHash = a.hash ? null : previousVersionHash(root, id, a.jobId);
+        const previewHash = a.hash ?? staleHash;
+        const version = previewHash ? readVersion(root, a.jobId, previewHash) : null;
         const spec = specsByJob.get(a.jobId) ?? null;
         let slides = 0;
-        try { if (a.family === 'carousel' && a.hash) slides = slideCount(root, a.jobId, a.hash, kit.dir); } catch {}
+        try { if (a.family === 'carousel' && previewHash) slides = slideCount(root, a.jobId, previewHash, kit.dir); } catch {}
         const slotDefs = spec ? slotsFor(kit, spec.family, spec.layout, spec.channel) : [];
         const slotSources = spec?.slotSources ?? {};
         const slots = spec
@@ -342,6 +375,8 @@ function storyView(ctx: Ctx, id: string) {
           kitSlug: brief?.kit ?? null,
           slots,
           text: a.family === 'text' && version ? version.resolved.values : null,
+          staleHash,
+          changedSinceApproval: a.hash === null && !!staleHash,
         };
       });
     })(),
@@ -794,7 +829,20 @@ async function api(ctx: Ctx, method: string, path: string, body: any, searchPara
     if (!current) throw new HttpError(404, 'no such asset');
     const text = need(body.text, 'text');
     const submittedHash = typeof body.hash === 'string' && body.hash.trim() ? body.hash.trim() : null;
-    if (current.hash !== submittedHash) throw new HttpError(409, 'this version changed; review it again');
+    // A nulled hash is not a version to approve. Changes are allowed only while a BLOCK finding
+    // is current and the accepted plan hash still matches. Do not approve.
+    if (current.hash === null) {
+      if (submittedHash !== null || !current.findings.some((f) => f.sev === 'BLOCK')) {
+        throw new HttpError(409, 'this version changed; review it again');
+      }
+      const planText = read(join(agentDir(root, current.storyId, current.agent), 'plan.md'));
+      const accepted = acceptedPlan(root, current.storyId, current.agent);
+      if (!planText || !accepted || body.planHash !== textHash(planText)) {
+        throw new HttpError(409, 'the plan changed; review it again');
+      }
+    } else if (current.hash !== submittedHash) {
+      throw new HttpError(409, 'this version changed; review it again');
+    }
     const currentSlots = current.hash ? readVersion(root, current.jobId, current.hash).spec.slots : {};
     const directive = buildScopedChangeDirective(current.jobId, current.family, currentSlots, text);
     feedback(root, current.storyId, current.agent, `changes for ${current.jobId}`, directive);

@@ -832,11 +832,22 @@
       return { width: 1080, height: 1350 };
     }
 
+    function previewHashOf(a) {
+      return a.hash || a.staleHash || '';
+    }
+
+    function staleBadge(a) {
+      if (a.hash || !a.staleHash) return '';
+      return '<span class="badge bg-amber-100 text-amber-950 border border-amber-300" data-stale-preview="true">Changed since approval</span>';
+    }
+
     function renderPreview(a) {
+      const hash = previewHashOf(a);
+      const badge = staleBadge(a);
       if (a.family === 'text' && a.text) {
-        return `<div class="p-4 bg-muted/50 rounded-md space-y-3 border">${renderFormattedText(a.text)}</div>`;
+        return `<div class="p-4 bg-muted/50 rounded-md space-y-3 border">${badge}${renderFormattedText(a.text)}</div>`;
       }
-      if (!a.hash) {
+      if (!hash) {
         return '<p class="text-xs text-muted-foreground">No preview yet</p>';
       }
       const sz = (a.size && a.size.width && a.size.height) ? a.size : defaultSizeForFamily(a.family);
@@ -846,10 +857,11 @@
           return `<button type="button" class="slide-dot" data-slide-target="${n}" aria-label="Slide ${n} of ${a.slides}" aria-current="${n === 1 ? 'true' : 'false'}">${n}</button>`;
         }).join('');
         return `
-          <div class="carousel-viewer space-y-2" data-job="${esc(a.jobId)}" data-hash="${esc(a.hash)}" data-total="${a.slides}" data-slide="1" data-channel="${esc(a.channel)}" data-family="${esc(a.family)}">
+          ${badge}
+          <div class="carousel-viewer space-y-2" data-job="${esc(a.jobId)}" data-hash="${esc(hash)}" data-total="${a.slides}" data-slide="1" data-channel="${esc(a.channel)}" data-family="${esc(a.family)}">
             <div class="preview-frame live-iframe-stage" data-w="${sz.width}" data-h="${sz.height}">
               <iframe
-                src="/api/jobs/${esc(a.jobId)}/html/${esc(a.hash)}/slide/1"
+                src="/api/jobs/${esc(a.jobId)}/html/${esc(hash)}/slide/1"
                 title="${esc(a.channel)} ${esc(a.family)} preview for ${esc(a.jobId)} — Slide 1 of ${a.slides}"
                 sandbox="allow-same-origin"
                 loading="lazy"
@@ -870,9 +882,10 @@
         `;
       }
       return `
+        ${badge}
         <div class="preview-frame live-iframe-stage" data-w="${sz.width}" data-h="${sz.height}">
           <iframe
-            src="/api/jobs/${esc(a.jobId)}/html/${esc(a.hash)}"
+            src="/api/jobs/${esc(a.jobId)}/html/${esc(hash)}"
             title="${esc(a.channel)} ${esc(a.family)} preview for ${esc(a.jobId)}"
             sandbox="allow-same-origin"
             loading="lazy"
@@ -1504,10 +1517,10 @@
                 </div>
                 <p class="text-[11px] text-muted-foreground">${esc(subtitle)}</p>
               </div>
-              ${badge}
+              ${badge}${staleBadge(a)}
             </header>
             <section class="flex-1 flex flex-col gap-3">
-              ${isCompactBlocked ? '' : renderPreview(a)}
+              ${isCompactBlocked && !previewHashOf(a) ? '' : renderPreview(a)}
               ${renderFindings(findings)}
               <div class="mt-auto pt-3 border-t flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-2">
@@ -1571,7 +1584,7 @@
                 <textarea id="changes-text-${esc(a.jobId)}" class="textarea text-xs min-h-16" placeholder="e.g. Shorten headline to under 6 words and lead with the customer stat…"></textarea>
                 <p id="changes-error-${esc(a.jobId)}" role="alert" class="hidden text-xs text-destructive"></p>
                 <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" class="btn btn-sm send-changes-btn" data-job="${esc(a.jobId)}" data-hash="${esc(a.hash || '')}" data-agent="${esc(a.agent)}">Send Change Request</button>
+                  <button type="button" class="btn btn-sm send-changes-btn" data-job="${esc(a.jobId)}" data-hash="${esc(a.hash || '')}" data-plan-hash="${esc(planHash)}" data-agent="${esc(a.agent)}">Send Change Request</button>
                   <button type="button" class="btn-aa cancel-changes-btn" data-job="${esc(a.jobId)}">Cancel</button>
                 </div>
               </div>
@@ -1978,7 +1991,7 @@
                 return;
               }
               await apiFetch(`/api/jobs/${encodeURIComponent(jobId)}/changes`, {
-                method: 'POST', headers, body: JSON.stringify({ hash, text }),
+                method: 'POST', headers, body: JSON.stringify({ hash, text, planHash: btn.dataset.planHash || '' }),
               });
               $('review-status').textContent = `Requested changes on ${jobId}. Re-generating…`;
               await loadStoryView(currentStoryId);
