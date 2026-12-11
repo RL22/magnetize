@@ -100,7 +100,11 @@
           <a href="/traces" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">Activity</a>
         </nav>
       </div>
-      <p class="text-sm text-muted-foreground">Brand <span id="kit-badge" class="text-foreground font-medium">…</span></p>
+      <a id="brand-settings" href="/onboarding" class="inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-muted-foreground hover:text-foreground hover:bg-muted/60" aria-label="Brand settings">
+        <img id="kit-logo" alt="" class="h-6 w-auto max-w-28 object-contain" hidden />
+        <span id="kit-badge" class="text-sm font-medium text-foreground">…</span>
+        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </a>
     </div>
   </header>
 
@@ -171,21 +175,18 @@
 
     <!-- Active Sources & Asset Review -->
     <section id="campaign-review-section" aria-labelledby="assets-heading" class="space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
+      <div class="flex flex-nowrap items-center justify-between gap-3 min-w-0">
+        <div class="flex flex-nowrap items-center gap-2 min-w-0 flex-1">
           <h2 id="assets-heading" class="sr-only">Campaign Assets</h2>
           <label for="story-select" class="label shrink-0">Campaign</label>
-          <select id="story-select" class="select w-64 max-w-sm truncate"></select>
+          <select id="story-select" class="select min-w-0 flex-1 max-w-sm truncate"></select>
           <button id="new-campaign-btn" type="button" class="btn-aa shrink-0">+ New Campaign</button>
         </div>
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <button id="second-opinion-btn" type="button" class="hidden btn-aa shrink-0">Second Opinion</button>
+        <div class="flex flex-nowrap items-center gap-2 shrink-0">
           <button id="approve-clean-btn" type="button" class="btn-aa shrink-0" disabled>Approve All Ready (0)</button>
           <button id="export-btn" type="button" class="btn-aa shrink-0" disabled>Export Approved Bundle (0/0)</button>
         </div>
       </div>
-
-      <div id="campaign-context-strip" class="hidden rounded-md border bg-muted/25 px-3 py-2 text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1"></div>
       <div id="campaign-summary" class="hidden"></div>
       <div id="run-progress-banner" role="status" aria-live="polite" class="hidden card bg-muted/30 p-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2 text-sm">
@@ -201,6 +202,7 @@
       <!-- Stage 3: Master-Detail Split Workspace -->
       <div id="master-detail-wrap" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <aside id="variant-rail-wrap" class="hidden lg:col-span-4 card p-3 space-y-2.5 lg:sticky lg:top-4" aria-label="Campaign variants">
+          <div id="campaign-context-strip" class="hidden flex flex-row flex-nowrap items-center gap-2 overflow-hidden whitespace-nowrap text-xs text-muted-foreground"></div>
           <div class="flex items-center justify-between gap-2 px-1">
             <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Assets</h3>
             <span id="rail-count" class="text-[11px] text-muted-foreground tabular-nums">0</span>
@@ -577,7 +579,24 @@
         activeKitSlug = kit.slug || activeKitSlug;
         activeKitName = kit.brandName || activeKitSlug;
         serverMode = kit.mode || 'serve';
-        $('kit-badge').textContent = kit.brandName + (kit.isSample ? ' (sample)' : '');
+        const brandLabel = kit.brandName + (kit.isSample ? ' (sample)' : '');
+        $('kit-badge').textContent = brandLabel;
+        const logo = $('kit-logo');
+        const settings = $('brand-settings');
+        if (settings) settings.href = '/onboarding';
+        if (logo && activeKitSlug) {
+          logo.alt = brandLabel;
+          logo.hidden = true;
+          logo.onload = () => {
+            logo.hidden = false;
+            $('kit-badge').classList.add('sr-only');
+          };
+          logo.onerror = () => {
+            logo.hidden = true;
+            $('kit-badge').classList.remove('sr-only');
+          };
+          logo.src = `/api/brand-logo?kit=${encodeURIComponent(activeKitSlug)}`;
+        }
 
         if (Array.isArray(kit.audiences) && kit.audiences.length) {
           $('audience-select').innerHTML = kit.audiences
@@ -927,10 +946,11 @@
       const brandLabel = activeKitName || view.brandKitSlug || activeKitSlug || 'Active Brand';
       const audience = view.brief?.audience ? String(view.brief.audience).trim() : '';
       const goal = view.brief?.goal ? String(view.brief.goal).trim() : '';
-      const parts = [`<strong class="text-foreground font-semibold">${esc(brandLabel)}</strong>`];
-      if (audience) parts.push(`<span><strong class="text-foreground font-medium">Audience:</strong> ${esc(audience)}</span>`);
-      if (goal) parts.push(`<span><strong class="text-foreground font-medium">Goal:</strong> ${esc(goal)}</span>`);
-      strip.innerHTML = parts.join('<span aria-hidden="true" class="text-muted-foreground/60">·</span>');
+      const parts = [`<strong class="text-foreground font-semibold whitespace-nowrap">${esc(brandLabel)}</strong>`];
+      if (audience) parts.push(`<span class="whitespace-nowrap"><strong class="text-foreground font-medium">Audience:</strong> ${esc(audience)}</span>`);
+      if (goal) parts.push(`<span class="whitespace-nowrap"><strong class="text-foreground font-medium">Goal:</strong> ${esc(goal)}</span>`);
+      strip.innerHTML = parts.join('<span aria-hidden="true" class="shrink-0 text-muted-foreground/60">·</span>');
+      strip.title = [brandLabel, audience && `Audience: ${audience}`, goal && `Goal: ${goal}`].filter(Boolean).join(' · ');
       strip.classList.remove('hidden');
     }
 
@@ -1174,7 +1194,7 @@
     async function refreshSecondOpinionAvailability(view) {
       const btn = $('second-opinion-btn');
       const assets = view?.assets || [];
-      if (!assets.length) {
+      if (!btn || !assets.length) {
         secondOpinionAvailable = false;
         syncToolbarActions();
         return;
@@ -1196,7 +1216,7 @@
       syncToolbarActions();
     }
 
-    $('second-opinion-btn').addEventListener('click', async () => {
+    $('second-opinion-btn')?.addEventListener('click', async () => {
       const btn = $('second-opinion-btn');
       const agent = btn.dataset.agent || currentView?.assets?.[0]?.agent || 'claude';
       clearReviewError();
@@ -1566,7 +1586,6 @@
               : st === 'blocked'
                 ? '<span class="w-2 h-2 rounded-full bg-destructive shrink-0" aria-hidden="true"></span>'
                 : '<span class="w-2 h-2 rounded-full bg-zinc-400 shrink-0" aria-hidden="true"></span>';
-            const stLabel = st === 'approved' ? 'Approved' : st === 'blocked' ? 'Needs Fix' : 'Ready';
             const isSel = a.jobId === selectedJobId;
             return `
               <button type="button" class="rail-item ${isSel ? 'selected' : ''}" data-select-job="${esc(a.jobId)}" aria-current="${isSel ? 'true' : 'false'}">
@@ -1575,7 +1594,6 @@
                     ${dot}
                     <span class="font-semibold text-xs truncate">${esc(humanAssetTitle(a))}</span>
                   </span>
-                  <span class="text-[10px] font-medium ${st === 'blocked' ? 'text-destructive' : st === 'approved' ? 'text-emerald-800' : 'text-muted-foreground'} shrink-0">${stLabel}</span>
                 </div>
                 <div class="text-[11px] text-muted-foreground truncate pl-4 mt-0.5 font-mono">${esc(a.jobId)}${a.set ? ` · Shared copy: ${esc(a.set)}` : ''}</div>
               </button>

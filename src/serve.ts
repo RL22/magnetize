@@ -40,7 +40,6 @@ import { rewriteSlot, type RewriteMode } from './slot-rewrite';
 import { reorderCarouselSlides, duplicateCarouselSlide, addCarouselSlide, deleteCarouselSlide } from './carousel-ops';
 import { sanitizeMediaPosition } from './families/shared';
 import type { MediaRole } from './kit';
-import { readBrandLogo } from './onboarding';
 import * as detect from './reviewer-detect';
 import * as runner from './reviewer';
 import type { Provider, ReviewFile } from './reviewer-types';
@@ -1283,13 +1282,19 @@ export function serve(rootDir: string, port = 4790, reviewerDeps: Partial<Review
           }
         }
         if (req.method === 'GET' && url.pathname === '/api/brand-logo') {
-          try {
-            const bytes = readBrandLogo(activeKitDir());
-            return new Response(new Uint8Array(bytes), { headers: { 'content-type': 'image/png', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new HttpError(404, 'no brand logo');
-            throw error;
+          const kitDir = resolveKitDirForRequest(url.searchParams.get('kit'));
+          const base = realpathSync(kitDir);
+          for (const name of ['logo.svg', 'logo.png']) {
+            const candidate = join(base, 'assets', name);
+            if (!existsSync(candidate)) continue;
+            const file = realpathSync(candidate);
+            if (!file.startsWith(base + '/')) throw new HttpError(400, 'logo is outside brand kit');
+            const type = name.endsWith('.svg') ? 'image/svg+xml' : 'image/png';
+            return new Response(new Uint8Array(readFileSync(file)), {
+              headers: { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+            });
           }
+          throw new HttpError(404, 'no brand logo');
         }
         if (req.method === 'GET' && url.pathname === '/api/onboarding/media-proxy') {
           const target = url.searchParams.get('url') || '';
