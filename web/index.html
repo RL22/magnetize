@@ -5,159 +5,390 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Magnetize — checked brand assets from any source</title>
   <meta name="description" content="Local alpha for a B2B SaaS marketing team. Give it notes, a transcript, or a screenshot. A person approves. The app does not post or send." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b3bd0'/%3E%3C/svg%3E" />
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@0.3.2/dist/basecoat.cdn.min.css" />
+  <meta property="og:title" content="Magnetize — checked brand assets from any source" />
+  <meta property="og:description" content="Agents draft the copy. A person approves the exact version. The app does not post or send." />
+  <meta property="og:image" content="https://rl22.github.io/magnetize/share-card.png" />
+  <meta property="og:url" content="https://rl22.github.io/magnetize/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b3bd0'/%3E%3Cpath d='M11 7v9a5 5 0 0 0 10 0V7' fill='none' stroke='%23f2d3a8' stroke-width='4'/%3E%3C/svg%3E" />
+  <link rel="preload" href="fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
   <style>
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+      font-weight: 200 800; font-style: normal; font-display: swap;
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('fonts/plus-jakarta-sans-latin-ext.woff2') format('woff2');
+      font-weight: 200 800; font-style: normal; font-display: swap;
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    }
+    @font-face {
+      font-family: 'IBM Plex Mono';
+      src: url('fonts/ibm-plex-mono-400-latin.woff2') format('woff2');
+      font-weight: 400; font-style: normal; font-display: swap;
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    @font-face {
+      font-family: 'IBM Plex Mono';
+      src: url('fonts/ibm-plex-mono-400-latin-ext.woff2') format('woff2');
+      font-weight: 400; font-style: normal; font-display: swap;
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    }
+    @font-face {
+      font-family: 'IBM Plex Mono';
+      src: url('fonts/ibm-plex-mono-700-latin.woff2') format('woff2');
+      font-weight: 700; font-style: normal; font-display: swap;
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    @font-face {
+      font-family: 'IBM Plex Mono';
+      src: url('fonts/ibm-plex-mono-700-latin-ext.woff2') format('woff2');
+      font-weight: 700; font-style: normal; font-display: swap;
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    }
+
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     :root {
-      --color-base-100: #f5f6f7;
-      --color-base-200: #e8eaed;
-      --color-base-300: #d8dde3;
-      --color-base-content: #1c2733;
-      --color-primary: #3b3bd0;
-      --color-primary-content: #ffffff;
-      --color-secondary: #dedefa;
-      --color-secondary-content: #1c2733;
-      --color-accent: #f2d3a8;
-      --color-accent-content: #1c2733;
-      --color-neutral: #10151b;
-      --color-neutral-content: #ffffff;
-      --color-info: #1378d1;
-      --color-info-content: #ffffff;
-      --color-success: #2f9e6e;
-      --color-success-content: #ffffff;
-      --color-warning: #f2b441;
-      --color-warning-content: #1c2733;
-      --color-error: #d64545;
-      --color-error-content: #ffffff;
-      --sample-night: #10131f;
-      --sample-night-2: #0e1120;
-      --sample-violet: #a3a3f5;
-      --sample-grey-dark: #444;
-      --sample-purple-strong: #2c2ca8;
-      --sample-lilac-deep: #a9b8c2;
-      --background: #f5f6f7;
-      --dark-background: #10131f;
+      --paper: #f3f3f9;
+      --cream: #faf6ec;
+      --ink: #16212e;
+      --muted: #4a5561;
+      --line: #d8dce4;
+      --night: #10131f;
+      --night-2: #0e1120;
+      --primary: #3b3bd0;
+      --violet: #a3a3f5;
+      --amber: #f2d3a8;
+      --ok: #9fe8bf;
       color-scheme: light;
     }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      background: var(--color-base-100);
-      color: var(--color-base-content);
-      font-family: ui-sans-serif, system-ui, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+      font-size: 16px; line-height: 1.6;
+      caret-color: var(--primary);
     }
-    .wrap { width: min(1080px, calc(100% - 2rem)); margin-inline: auto; }
-    .mark { width: 0.7rem; height: 1.4rem; background: var(--color-accent); display: inline-block; }
-    .night {
-      background: var(--sample-night);
-      color: var(--color-neutral-content);
-    }
+    ::selection { background: var(--primary); color: #fff; }
+    a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 2px; }
+    .wrap { width: min(1080px, calc(100% - 2.5rem)); margin-inline: auto; }
+    .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+
+    .topbar { background: #fff; border-bottom: 1px solid var(--line); }
+    .topbar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .9rem; }
+    .brand { display: flex; align-items: center; gap: .55rem; font-weight: 800; letter-spacing: -0.02em; text-decoration: none; }
+    .brand svg { display: block; }
     .chip {
-      display: inline-flex;
-      align-items: center;
-      border-radius: 999px;
-      padding: 0.2rem 0.65rem;
-      font-size: 0.75rem;
-      font-weight: 650;
+      display: inline-flex; align-items: center; border-radius: 999px;
+      padding: .18rem .7rem; font-size: .75rem; font-weight: 700;
+      background: #e6e6f8; color: var(--night);
     }
+    nav.links { display: flex; align-items: center; gap: 1.1rem; font-size: .9rem; }
+    nav.links a { text-decoration: none; font-weight: 600; }
+    nav.links a:hover { text-decoration: underline; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: .55rem; padding: .62rem 1.15rem;
+      font: inherit; font-weight: 700; font-size: .95rem;
+      text-decoration: none; cursor: pointer; border: 1px solid transparent;
+      transition: background-color .15s ease, border-color .15s ease;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: #3131b4; }
+    .btn-secondary { background: #fff; color: var(--ink); border-color: #c6cbd8; }
+    .btn-secondary:hover { border-color: var(--ink); }
+
+    .hero { padding-block: clamp(3.5rem, 8vw, 6rem) clamp(2.5rem, 5vw, 3.5rem); }
+    .hero h1 {
+      margin: 0; max-width: 17ch;
+      font-size: clamp(2.3rem, 4.5vw + 1rem, 3.55rem);
+      line-height: 1.06; letter-spacing: -0.035em; font-weight: 800;
+    }
+    .hero .sub { margin: 1.35rem 0 0; max-width: 41rem; font-size: 1.13rem; color: var(--muted); }
+    .hero .sub strong { color: var(--ink); font-weight: 700; }
+    .cta { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
+
+    @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+    .hero h1, .hero .sub, .cta { animation: rise .6s cubic-bezier(.16, 1, .3, 1) both; }
+    .hero .sub { animation-delay: .08s; }
+    .cta { animation-delay: .16s; }
+
+    section { padding-block: clamp(2.5rem, 5vw, 4rem); }
+    h2 { margin: 0 0 .5rem; font-size: 1.65rem; letter-spacing: -0.025em; font-weight: 800; }
+    .lede { margin: 0 0 1.75rem; max-width: 44rem; color: var(--muted); font-size: .98rem; }
+
     .shot {
-      background: white;
-      border: 1px solid var(--color-base-300);
-      border-radius: 0.9rem;
-      overflow: hidden;
+      background: #fff; border: 1px solid var(--line); border-radius: .9rem;
+      overflow: hidden; margin: 0;
+      box-shadow: 0 1px 2px rgba(16,19,31,.05), 0 18px 44px -18px rgba(16,19,31,.22);
     }
-    .shot img { display: block; width: 100%; height: auto; }
-    a:focus-visible, button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+    .shot .media { aspect-ratio: 1440 / 1000; background: #fff; }
+    .shot .media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    @media (max-width: 640px) { .shot .media { aspect-ratio: 732 / 960; } }
+    .shot figcaption {
+      display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-items: baseline;
+      padding: .65rem .95rem; border-top: 1px solid var(--line); background: #fff;
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
+      font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+    }
+    .shot figcaption b { color: var(--ink); font-weight: 700; }
+    .shot figcaption .state {
+      font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+      font-size: .85rem; letter-spacing: 0; text-transform: none; color: var(--muted);
+    }
+
+    .frames { display: grid; gap: 1.1rem; grid-template-columns: 1fr; margin-top: 1.1rem; }
+    @media (min-width: 640px) { .frames { grid-template-columns: repeat(3, 1fr); } }
+    .frame { margin: 0; border: 1px solid var(--line); border-radius: .9rem; overflow: hidden; background: #fff; }
+    .frame .pane { aspect-ratio: 4 / 3; background: var(--cream); }
+    .frame .pane img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .frame figcaption {
+      padding: .55rem .9rem; border-top: 1px solid var(--line); background: #fff;
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
+      font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+    }
+    .frame figcaption span { color: var(--primary); }
+
+    .band { background: var(--night); color: #fff; }
+    .band .wrap { display: grid; gap: 2.2rem; grid-template-columns: 1fr; padding-block: 3.2rem; }
+    @media (min-width: 760px) { .band .wrap { grid-template-columns: repeat(3, 1fr); gap: 2rem; } }
+    .step .num {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 1.65rem; height: 1.65rem; border-radius: 999px;
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
+      font-size: .8rem; font-weight: 700;
+    }
+    .step:nth-child(1) .num { background: var(--primary); color: #fff; outline: 1px solid rgba(217, 222, 250, .45); outline-offset: 2px; }
+    .step:nth-child(2) .num { background: var(--violet); color: var(--night); }
+    .step:nth-child(3) .num { background: var(--amber); color: var(--night); }
+    .step h2 { color: #fff; font-size: 1.25rem; margin: .8rem 0 .4rem; }
+    .step p { margin: 0; font-size: .93rem; color: #b9c2cf; }
+    .step code { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: .85em; color: #d9defa; }
+    .step a { color: #d9defa; }
+
+    .terminal { position: relative; background: var(--night-2); border-radius: .8rem; padding: 1rem .9rem; overflow: hidden; }
+    #try:target .terminal { outline: 2px solid var(--primary); outline-offset: 4px; }
+    .line { display: flex; align-items: center; gap: .75rem; padding: .28rem 0; }
+    .line code {
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
+      font-size: .86rem; color: #e8ebf2; white-space: pre; overflow-x: auto; min-width: 0; flex: 1;
+      scrollbar-width: thin;
+    }
+    .copy {
+      flex: none; border: 1px solid #3a4152; background: transparent; color: #b9c2cf;
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
+      font-size: .68rem; letter-spacing: .08em; text-transform: uppercase;
+      border-radius: .4rem; padding: .28rem .6rem; cursor: pointer;
+    }
+    .copy:hover { border-color: #6a7386; color: #e8ebf2; }
+    .line .dim { flex: 1; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: #8a92a6; }
+    .line.head { padding-bottom: .45rem; border-bottom: 1px solid #232939; margin-bottom: .35rem; }
+    .terminal :focus-visible { outline-color: #d9defa; }
+    .copy[data-copied="true"] { border-color: transparent; color: var(--ok); }
+    .copy[data-copied="false"] { border-color: transparent; color: var(--amber); }
+    @media (pointer: coarse) {
+      .copy { min-height: 44px; padding-block: .5rem; }
+      nav.links a, nav.links .chip { min-height: 44px; display: inline-flex; align-items: center; }
+      .brand { min-height: 44px; }
+      footer .wrap a { display: inline-block; padding-block: .7rem; }
+    }
+    .after { margin: 1.1rem 0 0; font-size: .95rem; color: var(--muted); }
+    .after .port { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: .85em; color: var(--ink); }
+    .after a { font-weight: 600; }
+
+    footer { border-top: 1px solid var(--line); }
+    footer .wrap {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem;
+      padding-block: 1.4rem; font-size: .9rem; color: var(--muted);
+    }
+    footer a { font-weight: 600; }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .hero h1, .hero .sub, .cta { animation: none; }
+    }
   </style>
 </head>
 <body>
-  <header class="border-b" style="border-color: var(--color-base-300); background: white;">
-    <div class="wrap flex items-center justify-between gap-4 py-4">
-      <a href="./" class="flex items-center gap-2 font-extrabold tracking-tight no-underline" style="color: var(--color-base-content);">
-        <span class="mark" aria-hidden="true"></span> Magnetize
+  <header class="topbar">
+    <div class="wrap">
+      <a href="./" class="brand" aria-label="Magnetize home">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7.5 3.5v8a4.5 4.5 0 0 0 9 0v-8" fill="none" stroke="#f2d3a8" stroke-width="4.6" />
+          <rect x="5.2" y="3" width="4.6" height="4.2" fill="#10131f" />
+          <rect x="14.2" y="3" width="4.6" height="4.2" fill="#10131f" />
+        </svg>
+        Magnetize
       </a>
-      <nav class="flex items-center gap-3 text-sm">
-        <span class="chip" style="background: var(--color-secondary); color: var(--color-secondary-content);">Alpha</span>
-        <a href="https://github.com/RL22/magnetize">GitHub</a>
+      <nav class="links" aria-label="Site">
+        <a class="chip" href="https://github.com/RL22/magnetize/blob/main/ROADMAP.md" target="_blank" rel="noopener" style="text-decoration: none;">Alpha</a>
+        <a href="https://github.com/RL22/magnetize" target="_blank" rel="noopener">GitHub</a>
       </nav>
     </div>
   </header>
 
   <main>
-    <section class="wrap py-14">
-      <p class="text-sm font-semibold" style="color: var(--sample-purple-strong);">Local tool for a B2B SaaS marketing team</p>
-      <h1 class="mt-3 text-4xl font-extrabold tracking-tight" style="max-width: 16ch;">Checked brand assets from any source.</h1>
-      <p class="mt-4 text-lg" style="max-width: 42rem; color: var(--sample-grey-dark);">
-        Give it notes, a brief, a pasted transcript, or a screenshot the model can read. Agents draft the copy. A person approves the exact version. The app does not post or send.
+    <section class="hero wrap">
+      <h1>Checked brand assets from any source.</h1>
+      <p class="sub">
+        Built for B2B SaaS marketing teams. Give it notes, a brief, a pasted transcript, or a
+        screenshot the model can read. Agents draft the copy. <strong>A person approves the exact
+        version.</strong> The app does not post or send.
       </p>
-      <div class="mt-6 flex flex-wrap gap-3">
-        <a class="btn btn-primary" href="https://github.com/RL22/magnetize">View the repo</a>
-        <a class="btn" href="#try" style="background: var(--color-secondary); color: var(--color-secondary-content);">Run it locally</a>
+      <div class="cta">
+        <a class="btn btn-primary" href="#try">Run it locally</a>
+        <a class="btn btn-secondary" href="https://github.com/RL22/magnetize" target="_blank" rel="noopener">View the repo</a>
       </div>
     </section>
 
-    <section class="wrap pb-14" aria-labelledby="demo-heading">
-      <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
-        <h2 id="demo-heading" class="text-2xl font-bold">A real render</h2>
-        <p class="text-sm" style="color: var(--sample-grey-dark); max-width: 36rem;">From a private kit used to prove the loop. The names in the cards belong to that kit.</p>
-      </div>
+    <section class="wrap" aria-labelledby="demo-heading">
+      <h2 id="demo-heading">A real render</h2>
+      <p class="lede">
+        The review page below is the product: every asset is inspected before anything leaves the
+        machine. One story renders as posts, carousels, web link previews, OG cards, email banners,
+        one-pagers, and written copy. Rendered from the Suki AI sample kit — the names and the skin
+        belong to that kit.
+      </p>
       <figure class="shot">
-        <img src="demo/review.png" alt="Magnetize review page for a Suki AI kit, showing an Alder Lantern Home Health stat card ready to approve." />
+        <div class="media">
+          <picture>
+            <source media="(max-width: 640px)" srcset="demo/review-mobile.png" />
+            <img src="demo/review.png" width="1440" height="1000" alt="Magnetize review page for a Suki AI kit, showing an Alder Lantern Home Health stat card ready to approve." />
+          </picture>
+        </div>
+        <figcaption><b>Campaign review</b> <span class="state">0 of 6 approved · 6 ready (1 flagged). A flagged asset is held for a person's review: export unlocks only after a person approves.</span></figcaption>
       </figure>
-      <div class="mt-4 grid gap-4 sm:grid-cols-2">
-        <figure class="shot">
-          <img src="demo/post-card.png" alt="LinkedIn stat card: median charting time fell 27 percent at Alder Lantern Home Health, with a Suki AI mark." />
-          <figcaption class="px-3 py-2 text-xs" style="background: var(--color-base-200);">Post card</figcaption>
+      <div class="frames">
+        <figure class="frame">
+          <div class="pane"><img src="demo/post-card.png" width="1080" height="1350" alt="LinkedIn stat card: median charting time fell 27 percent at Alder Lantern Home Health, with a Suki AI mark." loading="lazy" /></div>
+          <figcaption>Post card <span>· Suki AI kit</span></figcaption>
         </figure>
-        <figure class="shot">
-          <img src="demo/carousel.png" alt="First slide of a carousel rendered from the same private kit." />
-          <figcaption class="px-3 py-2 text-xs" style="background: var(--color-accent); color: var(--color-accent-content);">Carousel slide</figcaption>
+        <figure class="frame">
+          <div class="pane"><img src="demo/carousel.png" width="1080" height="1350" alt="First slide of a carousel rendered from the same private kit." loading="lazy" /></div>
+          <figcaption>Carousel slide <span>· Suki AI kit</span></figcaption>
         </figure>
-        <figure class="shot">
-          <img src="demo/og-card.png" alt="Open Graph card rendered from the same private kit." />
-          <figcaption class="px-3 py-2 text-xs" style="background: var(--sample-violet); color: var(--sample-night);">OG card</figcaption>
-        </figure>
-        <figure class="shot">
-          <img src="demo/banner.png" alt="Email banner rendered from the same private kit." />
-          <figcaption class="px-3 py-2 text-xs" style="background: var(--color-info); color: var(--color-info-content);">Email banner</figcaption>
+        <figure class="frame">
+          <div class="pane"><img src="demo/banner.png" width="1200" height="400" alt="Email banner rendered from the same private kit." loading="lazy" /></div>
+          <figcaption>Email banner <span>· Suki AI kit</span></figcaption>
         </figure>
       </div>
     </section>
 
-    <section class="night">
-      <div class="wrap py-12 grid gap-8 md:grid-cols-3">
-        <div>
-          <p class="chip" style="background: var(--color-success); color: var(--color-success-content);">1</p>
-          <h2 class="mt-3 text-xl font-bold">Add a source</h2>
-          <p class="mt-2 text-sm" style="color: var(--sample-lilac-deep);">Notes, a brief, a pasted transcript, or a screenshot. It does not have to be a customer story.</p>
+    <section class="band">
+      <div class="wrap">
+        <div class="step">
+          <p class="num" aria-hidden="true">1</p>
+          <h2>Add a story</h2>
+          <p>Notes, a brief, a pasted transcript, or a screenshot. It does not have to be a customer story.</p>
         </div>
-        <div>
-          <p class="chip" style="background: var(--color-warning); color: var(--color-warning-content);">2</p>
-          <h2 class="mt-3 text-xl font-bold">Agents draft copy</h2>
-          <p class="mt-2 text-sm" style="color: var(--sample-lilac-deep);">They edit the plan and the copy. They do not edit the HTML, and they cannot approve.</p>
+        <div class="step">
+          <p class="num" aria-hidden="true">2</p>
+          <h2>Agents draft</h2>
+          <p>They write the plan and the copy files, never the templates, and they cannot approve. Drafting runs through your own coding agents on whatever model you already use with them: Magnetize has no account and calls no API of its own.</p>
         </div>
-        <div>
-          <p class="chip" style="background: var(--color-error); color: var(--color-error-content);">3</p>
-          <h2 class="mt-3 text-xl font-bold">A person approves</h2>
-          <p class="mt-2 text-sm" style="color: var(--sample-lilac-deep);">The review page binds to 127.0.0.1. Export is a click on the approved version.</p>
+        <div class="step">
+          <p class="num" aria-hidden="true">3</p>
+          <h2>A person approves</h2>
+          <p>The review page runs at <code>127.0.0.1:4790</code> once started; reachable only on your machine. Export unlocks on the approved version.</p>
         </div>
       </div>
     </section>
 
-    <section id="try" class="wrap py-14">
-      <h2 class="text-2xl font-bold">Run the alpha</h2>
-      <pre class="mt-4 overflow-x-auto rounded-lg p-4 text-sm" style="background: var(--sample-night-2); color: var(--color-neutral-content);"><code>bun install
-bun src/cli.ts story add path/to/source.md
-bun src/cli.ts serve</code></pre>
-      <p class="mt-3 text-sm" style="color: var(--sample-grey-dark);">Then open http://127.0.0.1:4790. MIT license. The skin compiler is not in this release. <a href="https://github.com/RL22/magnetize/blob/main/ROADMAP.md">Roadmap</a>.</p>
+    <section id="try" class="wrap">
+      <h2>Run it locally</h2>
+      <p class="lede">You’ll need <a href="https://git-scm.com" target="_blank" rel="noopener">git</a> and <a href="https://bun.sh/docs/installation" target="_blank" rel="noopener">Bun</a> (one install command, about 30 seconds; macOS or Linux, on Windows use WSL). Open a terminal, paste the four commands below, and the <a href="https://github.com/RL22/magnetize/blob/main/examples/source.md" target="_blank" rel="noopener">example story</a> is included:</p>
+      <div class="terminal">
+        <div class="line head">
+          <span class="dim">4 commands</span>
+          <button class="copy" type="button" id="copy-all" aria-label="Copy all four commands">copy all</button>
+        </div>
+        <div class="line">
+          <code id="cmd-0">git clone https://github.com/RL22/magnetize.git &amp;&amp; cd magnetize</code>
+          <button class="copy" type="button" data-for="cmd-0" aria-label="Copy command: git clone the magnetize repo and cd into it">copy</button>
+        </div>
+        <div class="line">
+          <code id="cmd-1">bun install</code>
+          <button class="copy" type="button" data-for="cmd-1" aria-label="Copy command: bun install">copy</button>
+        </div>
+        <div class="line">
+          <code id="cmd-2">bun src/cli.ts story add examples/source.md</code>
+          <button class="copy" type="button" data-for="cmd-2" aria-label="Copy command: bun src/cli.ts story add examples/source.md">copy</button>
+        </div>
+        <div class="line">
+          <code id="cmd-3">bun src/cli.ts serve</code>
+          <button class="copy" type="button" data-for="cmd-3" aria-label="Copy command: bun src/cli.ts serve">copy</button>
+        </div>
+      </div>
+      <p class="after">
+        Then open <code class="port">127.0.0.1:4790</code> in this machine's browser once
+        <code class="port">serve</code> is running; your review page opens there. MIT-licensed.
+        <a href="https://github.com/RL22/magnetize/blob/main/ROADMAP.md" target="_blank" rel="noopener">Roadmap</a>
+        (compiling brand kits from Figma and PDF is next).
+      </p>
     </section>
   </main>
 
-  <footer class="border-t" style="border-color: var(--color-base-300);">
-    <div class="wrap py-6 text-sm flex flex-wrap justify-between gap-2" style="color: var(--sample-grey-dark);">
-      <span>Magnetize 0.1.0</span>
+  <footer>
+    <div class="wrap">
+      <span>Magnetize 0.1.0 · <a href="https://github.com/RL22/magnetize/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a></span>
       <span>Local only. No hosted signup.</span>
     </div>
   </footer>
+
+  <span class="sr" role="status" id="copy-status"></span>
+  <textarea id="all-commands" class="sr" readonly aria-hidden="true"></textarea>
+  <script>
+    const allCommands = () => ['cmd-0', 'cmd-1', 'cmd-2', 'cmd-3'].map((id) => document.getElementById(id).textContent).join('\n');
+    for (const btn of document.querySelectorAll('.copy[data-for]')) {
+      btn.addEventListener('click', async () => {
+        const code = document.getElementById(btn.dataset.for);
+        let copied = false;
+        try { await navigator.clipboard.writeText(code.textContent); copied = true; } catch {}
+        if (copied) {
+          btn.dataset.copied = 'true';
+          btn.textContent = 'copied';
+          status.textContent = 'Copied: ' + text;
+        } else {
+          const range = document.createRange();
+          range.selectNodeContents(code);
+          const sel = getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          btn.dataset.copied = 'false';
+          btn.textContent = 'selected: copy it';
+          status.textContent = 'Command text selected on the page. Copy it with your device’s copy shortcut.';
+        }
+        setTimeout(() => { btn.dataset.copied = ''; btn.textContent = 'copy'; status.textContent = ''; }, 1800);
+      });
+    }
+    const status = document.getElementById('copy-status');
+    const copyAll = document.getElementById('copy-all');
+    copyAll.addEventListener('click', async () => {
+      let copied = false;
+      try { await navigator.clipboard.writeText(allCommands()); copied = true; } catch {}
+      if (copied) {
+        copyAll.dataset.copied = 'true';
+        copyAll.textContent = 'copied all';
+        status.textContent = 'Copied: all four commands.';
+      } else {
+        const sel = getSelection();
+        sel.removeAllRanges();
+        document.getElementById('all-commands').value = allCommands();
+        document.getElementById('all-commands').select();
+        copyAll.dataset.copied = 'false';
+        copyAll.textContent = 'selected: copy it';
+        status.textContent = 'All four commands selected for copying. Apply your device’s copy shortcut.';
+      }
+      setTimeout(() => { copyAll.dataset.copied = ''; copyAll.textContent = 'copy all'; status.textContent = ''; }, 1800);
+    });
+  </script>
 </body>
 </html>
