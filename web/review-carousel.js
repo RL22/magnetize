@@ -11,10 +11,14 @@ function ensureStyles() {
   style.textContent = `
     .mag-filmstrip {
       display: flex;
+      flex-direction: column;
       align-items: stretch;
-      gap: 0.625rem;
-      overflow-x: auto;
-      padding: 0.5rem 0.25rem 0.625rem;
+      gap: 0.5rem;
+      overflow-x: hidden;
+      overflow-y: auto;
+      height: 100%;
+      max-height: 100%;
+      padding: 0.15rem 0.15rem 0.4rem;
       scrollbar-width: thin;
     }
     .mag-filmstrip-item {

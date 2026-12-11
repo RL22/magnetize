@@ -62,6 +62,21 @@
       position: absolute; top: 0; left: 0; border: 0;
       transform-origin: top left; display: block; pointer-events: none;
     }
+    .carousel-viewer {
+      display: grid;
+      grid-template-columns: 96px minmax(0, auto);
+      grid-template-rows: minmax(0, 1fr) auto;
+      grid-template-areas: "strip stage" ". nav";
+      justify-content: start;
+      align-items: stretch;
+      gap: 0.75rem;
+      min-height: 0;
+      max-height: calc(100vh - 220px);
+      overflow: hidden;
+    }
+    .carousel-viewer .live-iframe-stage { grid-area: stage; }
+    .carousel-viewer .carousel-filmstrip-host { grid-area: strip; min-height: 0; height: 100%; overflow: hidden; }
+    .carousel-viewer > .flex { grid-area: nav; }
 
     .step-pill {
       display: inline-flex; align-items: center; gap: 0.375rem;
@@ -906,7 +921,11 @@
         const h = Number(stage.dataset.h || 630);
         const frame = stage.querySelector('iframe');
         if (!frame || !w || !h) return;
-        const column = stage.parentElement?.clientWidth || stage.clientWidth;
+        const viewer = stage.closest('.carousel-viewer');
+        const host = stage.parentElement;
+        const film = viewer?.querySelector('.carousel-filmstrip-host');
+        const filmW = film ? film.getBoundingClientRect().width + 12 : 0;
+        const column = Math.max(120, (viewer?.clientWidth || host?.clientWidth || stage.clientWidth) - filmW);
         if (!column) return;
         const top = stage.getBoundingClientRect().top;
         const room = Math.max(160, window.innerHeight - top - 148);
@@ -914,10 +933,15 @@
         frame.style.width = `${w}px`;
         frame.style.height = `${h}px`;
         frame.style.transform = `scale(${scale})`;
+        const scaledH = Math.round(h * scale);
         stage.style.width = `${Math.round(w * scale)}px`;
-        stage.style.height = `${Math.round(h * scale)}px`;
+        stage.style.height = `${scaledH}px`;
         stage.style.flex = '0 0 auto';
         stage.style.marginInline = 'auto';
+        if (film) {
+          film.style.maxHeight = `${scaledH}px`;
+          film.style.overflow = 'hidden';
+        }
       };
       const stages = Array.from(container.querySelectorAll('.live-iframe-stage'));
       stages.forEach(applyScale);
