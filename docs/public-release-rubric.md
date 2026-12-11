@@ -38,6 +38,6 @@ Score each item 0 or full points. Pass mark is 90 of 100. Re-score after each fi
 
 ## Score
 
-2026-12-11, pass 1: 100/100.
+2026-12-11, pass 2: 100/100. Threshold is 90.
 
-Evidence: LICENSE is MIT. package.json is 0.1.0, not private, bin is magnetize. README covers install, one story, the skill, and limits. Tracked leak scan for client names, home paths, and keys was clean. Only brand-kit/sample is tracked. Sample wordmark is Magnetize. Skill frontmatter has license MIT and does not claim create. bun test 448 pass. bunx tsc --noEmit passed. CI uses bun install --frozen-lockfile. Compiler and blueprint are marked unshipped. Printed command is magnetize. DIALED_* remains an env name.
+Evidence: LICENSE is MIT. package.json is 0.1.0, not private, bin is magnetize. README covers install, one story, the skill, and limits. Working tree and history are clean of client names, home paths, and keys. Only brand-kit/sample is tracked. Sample wordmark is Magnetize. Skill frontmatter has license MIT and does not claim create. bun test 448 pass. bunx tsc --noEmit passed. CI uses bun install --frozen-lockfile. Compiler and blueprint are marked unshipped. No editor and no Promote button are claimed. Printed command is magnetize. DIALED_* remains an env name.
