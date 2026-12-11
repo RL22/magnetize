@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import type { KitFont } from './fonts';
 
 export type Family = 'post-card' | 'carousel' | 'og-card' | 'text' | 'banner' | 'one-pager';
 export type MediaRole = 'product' | 'lifestyle' | 'decoration' | 'client.logo' | 'employee.avatar' | 'og:image';
@@ -65,7 +66,7 @@ export type BannedPattern = { label: string; pattern: string; flags?: string };
 export type KitRules = { patterns: BannedPattern[] };
 export type KitConfig = {
   name: string; brandName: string; theme: string; logoAlt: string; homeUrl: string; footer: string; figureNote: string;
-  fonts: { family: string; file: string; weight: string }[];
+  fonts: KitFont[];
 };
 // Brand facts the claim checks need; see src/engine/claims.js (brandOf).
 export type BrandRules = { allowedUrls: string[]; allowedEmails?: string[]; placeholderEmails?: string[]; productNames?: string[]; [key: string]: unknown };

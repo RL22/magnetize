@@ -57,7 +57,11 @@ test('a comment or query string inside @font-face does not break the family rewr
     tokens.fonts = { ...(tokens.fonts ?? {}), sans: 'Inter' };
     writeFileSync(tokensPath, JSON.stringify(tokens, null, 2) + '\n');
 
-    const shipped = JSON.parse(readFileSync(join(kitDir, 'kit.json'), 'utf8')).fonts[0];
+    const kitPath = join(kitDir, 'kit.json');
+    const kitJson = JSON.parse(readFileSync(kitPath, 'utf8'));
+    kitJson.fonts[0] = { ...kitJson.fonts[0], file: 'FaceTest-latin.woff2' };
+    writeFileSync(kitPath, JSON.stringify(kitJson, null, 2) + '\n');
+    const shipped = kitJson.fonts[0];
     const face = [
       '/* a comment with a brace } before any rule */',
       `@font-face { font-family: "Inter", ui-sans-serif, system-ui; font-style: normal; src: url('fonts/${shipped.file}?v=1'); }`,
@@ -117,6 +121,43 @@ test('a detected font with no embedded file never becomes the rendered font', ()
       expect(block).toMatch(/font-family:\s*"[^",]+";/);
     }
     expect(themeCss).not.toContain('font-family: "Haffer Mono",');
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('syncKitTheme writes crawled font file URLs onto kit.json and does not download them', () => {
+  const tmpDir = mkdtempSync(join(tmpdir(), 'magnetize-kit-url-'));
+  try {
+    const kitDir = initBrandKit('url-test', { brandName: 'Url Test', primary: '#123456' }, tmpDir);
+    const tokensPath = join(kitDir, 'tokens.json');
+    const tokens = JSON.parse(readFileSync(tokensPath, 'utf8'));
+    tokens.fonts = {
+      ...(tokens.fonts ?? {}),
+      sans: 'Newsreader',
+      details: [{
+        family: 'Newsreader',
+        role: 'body',
+        weights: ['400', '700'],
+        url: 'https://fonts.example/newsreader-400.woff2',
+        weight: '400',
+        faces: [
+          { family: 'Newsreader', weight: '400', url: 'https://fonts.example/newsreader-400.woff2' },
+          { family: 'Newsreader', weight: '700', url: 'https://fonts.example/newsreader-700.woff2' },
+          { family: 'Newsreader', weight: '400', url: 'http://fonts.example/insecure.woff2' },
+        ],
+      }],
+    };
+    writeFileSync(tokensPath, JSON.stringify(tokens, null, 2) + '\n');
+
+    syncKitTheme(kitDir, { writeLogos: false });
+
+    const fonts = JSON.parse(readFileSync(join(kitDir, 'kit.json'), 'utf8')).fonts;
+    expect(fonts).toEqual([
+      { family: 'Newsreader', weight: '400', url: 'https://fonts.example/newsreader-400.woff2' },
+      { family: 'Newsreader', weight: '700', url: 'https://fonts.example/newsreader-700.woff2' },
+    ]);
+    expect(fonts.some((font: { file?: string }) => font.file)).toBe(false);
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }

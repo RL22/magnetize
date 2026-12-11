@@ -41,7 +41,11 @@ export function checkKit(dir: string): string[] {
   for (const key of ['name', 'brandName', 'theme', 'logoAlt', 'homeUrl', 'footer', 'figureNote'] as const) {
     if (!kit.config[key]) problems.push(`kit.json: "${key}" is empty`);
   }
-  for (const font of kit.config.fonts ?? []) need('tokens', 'fonts', font.file);
+  // A named family with no local file is not a failure. fontCss skips a missing file
+  // and the card uses the system font stack. Completeness states that fallback.
+  for (const font of kit.config.fonts ?? []) {
+    if (!font.family?.trim()) problems.push('kit.json: a font is missing its family');
+  }
   if (!kit.claims.allowedUrls?.includes(kit.config.homeUrl)) problems.push('rules: claims.json allowedUrls must include homeUrl');
   for (const p of kit.rules.patterns) {
     try {

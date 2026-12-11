@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { remoteFontFaceCss } from './fonts';
 import { monoFontFor, sansFontFor } from './kit';
 import type { Kit, MediaRole } from './kit';
 import { contrastRatio, pickReadableText } from './kit-completeness';
@@ -406,6 +407,12 @@ function fileToDataUri(absPath: string): string | null {
 function buildFontFaceCss(kit: Kit): string {
   const rules: string[] = [];
   for (const font of kit.config.fonts) {
+    const remote = remoteFontFaceCss(font);
+    if (remote) {
+      rules.push(remote);
+      continue;
+    }
+    if (!font.file) continue;
     const absPath = join(kit.dir, 'fonts', font.file);
     const uri = fileToDataUri(absPath);
     if (!uri) continue;

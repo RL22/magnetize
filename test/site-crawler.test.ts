@@ -364,4 +364,34 @@ describe('site-crawler', () => {
     expect(testimonials.some((t) => t.quote === 'Sarah Johnson Home Health Nurse')).toBe(false);
     expect(testimonials.every((t) => t.quote.length >= 40)).toBe(true);
   });
+
+  test('records @font-face file URLs and does not download the font', async () => {
+    const fetchFn = mockFetch({
+      'https://acme.com/': {
+        body: `<!doctype html><html><head>
+          <title>Acme</title>
+          <style>
+            @font-face { font-family: "Acme Sans"; font-weight: 400; src: url("/fonts/acme-sans.woff2") format("woff2"); }
+          </style>
+          <link rel="stylesheet" href="/styles/app.css" />
+        </head><body><main><h1>Acme charts the day.</h1><p>A sentence long enough to count as copy for the crawler.</p></main></body></html>`,
+      },
+      'https://acme.com/styles/app.css': {
+        contentType: 'text/css',
+        body: `@font-face { font-family: "Acme Mono"; font-weight: 500; src: url("./acme-mono.woff") format("woff"), url("./acme-mono.woff2") format("woff2"); }
+@font-face { font-family: "Skip Me"; font-weight: 400; src: url("data:font/woff2;base64,AAAA") format("woff2"); }`,
+      },
+    });
+    const result = await crawlSite('https://acme.com/', { maxPages: 1, fetchFn });
+    expect(result.tokens.fontFaces).toEqual([
+      { family: 'Acme Sans', weight: '400', url: 'https://acme.com/fonts/acme-sans.woff2' },
+      { family: 'Acme Mono', weight: '500', url: 'https://acme.com/styles/acme-mono.woff2' },
+    ]);
+    const sans = result.tokens.fontDetails?.find((d) => d.family === 'Acme Sans');
+    expect(sans).toMatchObject({
+      url: 'https://acme.com/fonts/acme-sans.woff2',
+      weight: '400',
+    });
+    expect(result.tokens.fontFaces?.some((face) => face.url.startsWith('data:'))).toBe(false);
+  });
 });
